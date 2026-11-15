@@ -1,0 +1,41 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Calculating task graph as configuration cache cannot be reused because Gradle property 'version' has changed.
+
+> Configure project :
+Fabric Loom: 1.19.4
+
+> Task :validateAccessWidener NO-SOURCE
+> Task :processTestResources NO-SOURCE
+> Task :processIncludeJars UP-TO-DATE
+> Task :processResources
+
+> Task :compileJava FAILED
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/mod/src/main/java/io/github/lasimeri/phioffload/mixin/SmearedPerlinNoiseTrace.java:13: warning: [deprecation] SmearedPerlinNoise in net.minecraft.world.level.levelgen.synth has been deprecated
+@Mixin(SmearedPerlinNoise.class)
+       ^
+error: warnings found and -Werror specified
+1 error
+1 warning
+
+[Incubating] Problems report is available at: file:///media/1TB-NVMe/Xeon-Phi/Intel%20Phi%20Offload/mod/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':compileJava' (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin').
+> Compilation failed; see the compiler output below.
+  /media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/mod/src/main/java/io/github/lasimeri/phioffload/mixin/SmearedPerlinNoiseTrace.java:13: warning: [deprecation] SmearedPerlinNoise in net.minecraft.world.level.levelgen.synth has been deprecated
+  @Mixin(SmearedPerlinNoise.class)
+         ^
+  error: warnings found and -Werror specified
+  1 error
+  1 warning
+
+* Try:
+> Check your code and dependencies to fix the compilation error(s)
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 5s
+3 actionable tasks: 2 executed, 1 up-to-date
+Configuration cache entry stored.

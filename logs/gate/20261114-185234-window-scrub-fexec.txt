@@ -1,0 +1,36 @@
+# did my large polynomial runs break the slot areas of the window? 2026-11-14 18:52:34
+window: 2147483648 bytes
+## what lies in the slot areas now
+  [  32,   48) MiB: 16384000 non-zero bytes
+  [  48,   64) MiB: 16379707 non-zero bytes
+  [  64,   80) MiB: 16750464 non-zero bytes
+  [  80,   96) MiB: 16777216 non-zero bytes
+  [  96,  112) MiB: 16777216 non-zero bytes
+  [ 112,  128) MiB: 16777216 non-zero bytes
+  [ 128,  144) MiB: 16664559 non-zero bytes
+winscrub: [32, 144) MiB holds 116510378 non-zero bytes
+## control: a range I never wrote
+winscrub: [144, 256) MiB holds 116596956 non-zero bytes
+## fexec before the scrub
+fexec: blob loaded at card address 7fed47f00000
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 227.8 us median 568 us p99 4667 us max 4667.4 us, wrong results 100
+ggml-phi: fexec: FAIL
+## scrub [32, 144) MiB
+winscrub: [32, 144) MiB holds 116510378 non-zero bytes
+winscrub: zeroed; 0 non-zero bytes left (want 0); file still 2147483648 bytes
+window: 2147483648 bytes
+## fexec after the scrub
+fexec: blob loaded at card address 7fed47f00040
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 469.0 us median 576 us p99 767 us max 767.0 us, wrong results 100
+ggml-phi: fexec: FAIL
+## the mod's kind still answers
+round 1: status 0, slices 120, wrong 0 of 318740, control 1 (want 1); ms compute 18.463 pull 1.273 push 2.370 total 22.112 wall 22.217; 57.92 ns a point on the pool
+PASS

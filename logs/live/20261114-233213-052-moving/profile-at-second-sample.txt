@@ -1,0 +1,41 @@
+written 2026-11-14T23:34:34.698360595
+flight recorder: sampling Java stacks every 10 ms, with CPU-time samples
+view distance limit 32 (the game's own is 32)
+server: view distance 24, simulation distance 24, overworld chunks loaded 4566
+offload: on, the host waits for the card, no fallback to its own code
+offload stages: biomes 6932, terrain 6709, column 530; lattices learned 2904; asks 18532 of 127.0 lattices each, built in 0.425 ms; internal faults 0
+offload ahead of need: asked 11085, used 6689 (2524 already answered when the stage began), dropped 4351; held now 45 (94.4 MB)
+offload fills: served from a lattice 1610640; sent to the card on demand 7332 in a stage + 2436 outside one (0.863 ms each); run by the host's code 0 in a stage + 0 outside one; points from the card 1003002192
+offload a stage waited 4.467 ms for its floats; errors 0; fills the game's code finished while the server closed 0
+offload check: 0 card floats compared with the game's own, 0 different
+offload fills no lattice covered, inside a stage: 512 kinds, 1080 more not listed; the most frequent:
+       148  terrain, 2 x 2 x 2 step 4,8,4 scale 0.03125 0.03125: it lies outside its lattice
+       148  terrain, 2 x 2 x 2 step 4,8,4 scale 0.031816464 0.031816464: it lies outside its lattice
+       135  terrain, 5 x 49 x 5 step 4,8,4 scale 0.003977058 0.003977058: the stage had no floats from the card
+       135  terrain, 5 x 49 x 5 step 4,8,4 scale 0.00390625 0.00390625: the stage had no floats from the card
+        81  column, 2 x 49 x 2 step 4,8,4 scale 0.003977058 0.003977058: the stage had no floats from the card
+        81  column, 2 x 49 x 2 step 4,8,4 scale 0.00390625 0.00390625: the stage had no floats from the card
+        74  terrain, 2 x 2 x 2 step 4,8,4 scale 0.005859375 0.005859375: it lies outside its lattice
+        74  terrain, 2 x 2 x 2 step 4,8,4 scale 0.005965587 0.005965587: it lies outside its lattice
+        48  column, 7 x 7 x 1 step 4,4,1 scale 0.12726586 0.12726586 sampled at (z, x, 0): it lies outside its lattice
+        48  column, 7 x 7 x 1 step 4,4,1 scale 0.031816464 0.031816464 sampled at (z, x, 0): it lies outside its lattice
+        48  column, 7 x 1 x 7 step 4,1,4 scale 0.12726586 0.0: it lies outside its lattice
+        48  column, 7 x 7 x 1 step 4,4,1 scale 0.06363293 0.06363293 sampled at (z, x, 0): it lies outside its lattice
+card link: answering
+card requests 13872 carrying 28300 tickets (2.04 a request; 17215 of them urgent), 201.2 records and 230389 floats a request; waiting now 0; retries 0, tickets failed 0
+card request, host side: stage 0.050 ms, round trip 1.378 ms, copy out 0.145 ms; a ticket waited 5.279 ms in the queue; 266.5 kB in a request
+card request, the card's own clocks: total 1.258 ms = pull 0.406 + compute 0.314 + push 0.515 + rest 0.023
+card link: waited for the card 0 times, 0.0 s in all; the host waits for the card, it never takes over
+phioffload trace 0.5.2, 195.8 s since reset
+card check at server start: n 1048576, slices 119, status 0, wrong 0, control 1 (want 1); ms compute 1.803 pull 1.885 push 1.515 total 5.207 wall 9.710
+PerlinNoise.addToVolume                    calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+SmearedPerlinNoise.addToVolume             calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+NoiseStack.addToVolume                     calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+NoiseBasedChunkGenerator.doFill            calls       6709  total    78230.635 ms  mean  11660.551 us  max 568624.225 us  threads 30
+NoiseBasedChunkGenerator.buildSurface      calls       6709  total    86427.630 ms  mean  12882.342 us  max 491455.793 us  threads 30
+NoiseBasedChunkGenerator.generateCarvers   calls       6709  total     8499.447 ms  mean   1266.872 us  max 148943.482 us  threads 30
+ServerLevel.tick                           calls       6288  total    34596.593 ms  mean   5502.003 us  max 446205.451 us  threads 1
+ServerLevel.tickChunk                      calls    4535901  total     5172.000 ms  mean      1.140 us  max   9314.018 us  threads 0
+DensitySampler.Bound.sampleVolume          calls     204837  total    51424.215 ms  mean    251.049 us  max 446343.646 us  threads 30  points 1837565751  27.985 ns a point
+per doFill: 0.00 Perlin fills, 0.00 smeared fills, 0.00 stack fills, 0 Perlin points, 30.53 volume samplings
+Perlin fill shapes: 0 distinct (grid, steps, scales), 0 fills past the cap of 2048 not listed

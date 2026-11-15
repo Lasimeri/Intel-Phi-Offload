@@ -1,0 +1,5 @@
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/out/harness/gate5src/OffloadGate5.java:210: error: ';' expected
+                    && lattice >= sum.lateFills + sum.columnLate
+                                                                ^
+1 error
+rc 1

@@ -1,0 +1,28 @@
+CPU-time samples 38996; world generation 9168 (23.5 %)
+-- generation by stage
+  3379  36.9 % of generation   8.7 % of all  terrain: buildSurface (material rules)
+  3081  33.6 % of generation   7.9 % of all  terrain: doFill (density, interpolation, aquifer, blocks)
+  1352  14.7 % of generation   3.5 % of all  features (trees, ores, plants)
+   772   8.4 % of generation   2.0 % of all  other generation
+   332   3.6 % of generation   0.9 % of all  terrain: carvers
+   130   1.4 % of generation   0.3 % of all  structures
+    68   0.7 % of generation   0.2 % of all  biomes
+    54   0.6 % of generation   0.1 % of all  terrain: noise chunk setup
+-- generation by what the innermost 6 frames do
+  1846  20.1 % of generation   4.7 % of all  surface material rules
+  1633  17.8 % of generation   4.2 % of all  block storage, heightmaps
+  1073  11.7 % of generation   2.8 % of all  density program: splines, ops
+   940  10.3 % of generation   2.4 % of all  features, structures, carvers code
+   808   8.8 % of generation   2.1 % of all  other
+   730   8.0 % of generation   1.9 % of all  density interpolation, volume indexing
+   697   7.6 % of generation   1.8 % of all  aquifer (water, lava placement)
+   332   3.6 % of generation   0.9 % of all  point noise evaluated on the host
+   303   3.3 % of generation   0.8 % of all  random numbers
+   299   3.3 % of generation   0.8 % of all  structure beard (terrain under structures)
+   280   3.1 % of generation   0.7 % of all  biome lookup
+   227   2.5 % of generation   0.6 % of all  the mod's own code (serve, copy floats)
+-- samples with the mod's code anywhere in the stack: 1392 (3.6 % of all)
+   920  phioffload-card
+   412  Worker-Main
+    32  Server thread
+    28  phioffload-card-check

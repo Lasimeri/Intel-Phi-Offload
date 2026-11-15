@@ -1,0 +1,23 @@
+start 17:36:17
+worker started on card 0 with 121 threads; log: /opt/phi/vpu/worker.log on the card
+start rc=0
+started 17:36:19
+--ps
+ 4788     1 S     2:01 ./phi-vpu-worker -v -e 0 -O -S 1 -C 59 -T 2 -R 128 -s 1000 121
+ 4789  4788 S     1:59 ./phi-vpu-worker -v -e 0 -O -S 1 -C 59 -T 2 -R 128 -s 1000 121
+4788 State:	S (sleeping) VmRSS:	    1172 kB HugetlbPages:	  272384 kB Threads:	121 
+4789 State:	S (sleeping) VmRSS:	    1692 kB HugetlbPages:	       0 kB Threads:	119 
+HugePages_Total:     768 HugePages_Free:      635 HugePages_Rsvd:        0 HugePages_Surp:        0 
+--worker.log
+cdma: channel 7 carries the pull: ring and landing area at 0x185a00000, the window at 0x8100000000; DCR found 0x810d, tail 0
+cdma: channel 7: DCR 0x810d, head 4, tail 4, DSTAT 0x4, DCHERR 0, DRAR 0x1001/0x85a00000; submitted 1, status word 1, error 0
+resident: pool of 128 huge page(s), 256 MiB, frames read; address reservation (1 GiB pieces, or the error): 43967
+slots: 1 slot processes of 59 core(s), 2 thread(s) a core; the wide pool keeps 60 core(s)
+slot 0: cores 0 to 58, pool threads 118, polling
+exec: 0 huge pages pooled
+phi-vpu-worker: 121 threads pinned (120 in the pool plus this one), polling
+--dmesg
+[730064.296711] pollmove: phiblk1-poll (1333) to cpu 238: 0
+[731002.229852] phi-vpu-worker[39830]: segfault at 7e0000200000 ip 00000000004158d5 sp 00007ffd3dc2d0c8 error 4 in phi-vpu-worker[158d5,401000+21000] likely on CPU 242 (core 60, socket 0)
+[731002.230685] Code: 00 00 00 62 f1 78 08 29 9f c0 00 00 00 48 81 c6 00 01 00 00 48 81 c7 00 01 00 00 48 83 ea 04 48 83 fa 04 73 98 48 85 d2 74 21 <62> f1 78 08 28 86 00 00 00 00 62 f1 78 08 29 87 00 00 00 00 48 83
+read rc=0

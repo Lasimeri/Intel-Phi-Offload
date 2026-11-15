@@ -1,0 +1,42 @@
+CPU-time samples: 38996
+-- by kind of work
+  11750  30.1 %  client: frame rendering
+   9098  23.3 %  world generation
+   8496  21.8 %  client: Sodium chunk meshing
+   3270   8.4 %  other
+   2152   5.5 %  load from disk: read, inflate, NBT, palettes
+   1717   4.4 %  server tick: chunks, entities, spawning
+   1053   2.7 %  light
+    717   1.8 %  minimap (Xaero)
+    552   1.4 %  Essential
+    191   0.5 %  chunk packets: build, send, read
+-- by thread group
+  12206  31.3 %  Worker-Main
+  11640  29.8 %  Chunk Render Task Executor
+   7461  19.1 %  Render thread
+   3088   7.9 %  Sodium Async Cull Thread
+   2189   5.6 %  Server thread
+    927   2.4 %  IO-Worker
+    920   2.4 %  phioffload-card
+    168   0.4 %  ForkJoinPool.commonPool-worker
+    148   0.4 %  Netty Local IO
+     87   0.2 %  pool-4-thread
+     57   0.1 %  DefaultDispatcher-worker
+     40   0.1 %  Sound engine
+-- thread group x work, top
+   8916  22.9 %  Worker-Main | world generation
+   6330  16.2 %  Chunk Render Task Executor | client: frame rendering
+   4994  12.8 %  Chunk Render Task Executor | client: Sodium chunk meshing
+   4749  12.2 %  Render thread | client: frame rendering
+   2785   7.1 %  Sodium Async Cull Thread | client: Sodium chunk meshing
+   1578   4.0 %  Server thread | server tick: chunks, entities, spawning
+   1459   3.7 %  Worker-Main | other
+    920   2.4 %  phioffload-card | other
+    916   2.3 %  Worker-Main | load from disk: read, inflate, NBT, palettes
+    895   2.3 %  IO-Worker | load from disk: read, inflate, NBT, palettes
+    717   1.8 %  Render thread | minimap (Xaero)
+    717   1.8 %  Render thread | client: Sodium chunk meshing
+    702   1.8 %  Worker-Main | light
+    499   1.3 %  Render thread | other
+    361   0.9 %  Render thread | Essential
+    299   0.8 %  Sodium Async Cull Thread | client: frame rendering

@@ -1,0 +1,18 @@
+# Intel-Phi-LLVM generic float32 (fadd fsub fmul fma on v16f32), new clang build-clang/bin/clang-23 of 18:53, card 0, 2026-11-14 18:55:07
+phictl put: 42896 bytes
+phictl put: 29360144 bytes
+phictl put: 60648 bytes
+## the four operations, 1,048,576 random cases each, against this host's IEEE results
+add  no denormal: 976668 cases, wrong 0; NaN expected: 36181, not NaN on the card 0; denormal involved: 35727, differing 0
+sub  no denormal: 976673 cases, wrong 0; NaN expected: 36177, not NaN on the card 0; denormal involved: 35726, differing 0
+mul  no denormal: 955165 cases, wrong 0; NaN expected: 36561, not NaN on the card 0; denormal involved: 56850, differing 0
+fma  no denormal: 941820 cases, wrong 0; NaN expected: 54333, not NaN on the card 0; denormal involved: 52423, differing 0
+ctl  no denormal: 976668 cases, wrong 1; NaN expected: 36181, not NaN on the card 0; denormal involved: 35727, differing 0
+     first wrong at 1: a 981f5647 b bc19b075 c 00000000 card bc19b074 host bc19b075
+control: a flipped answer was seen
+PASS
+rc=0
+## the Perlin kernel written with plain operators, against the game
+perlin_replay: 9 fills, 318740 points, wrong 0, control 1 (want 1); best of 3: 60380.4 us, 189.43 ns a point, one thread
+PASS
+rc=0

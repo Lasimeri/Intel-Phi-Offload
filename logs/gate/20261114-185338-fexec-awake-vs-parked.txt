@@ -1,0 +1,91 @@
+# slot K_FEXEC: awake against parked, worker phi-vpu-worker-mc, 2026-11-14 18:53:38
+round 1, ping then fexec at once:
+ping: 200 x 1 slots on card 0
+slot 0: 200 done min 7.1 us median 9 us p99 625 us max 674.7 us mean 16.4 us, timeouts 0
+all slots: 200 done min 7.1 us median 9 us p99 625 us max 674.7 us mean 16.4 us, timeouts 0
+fexec: blob loaded at card address 7fed47f00080
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 465.9 us median 573 us p99 3235 us max 3235.5 us, wrong results 100
+ggml-phi: fexec: FAIL
+
+round 1, fexec again at once:
+fexec: blob loaded at card address 7fed47f000c0
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 424.4 us median 572 us p99 753 us max 753.0 us, wrong results 100
+ggml-phi: fexec: FAIL
+
+round 1, after 3 s of silence:
+fexec: blob loaded at card address 7fed47f00100
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 534.8 us median 576 us p99 4111 us max 4111.3 us, wrong results 100
+ggml-phi: fexec: FAIL
+
+round 2, ping then fexec at once:
+ping: 200 x 1 slots on card 0
+slot 0: 200 done min 7.2 us median 9 us p99 34 us max 36.3 us mean 10.1 us, timeouts 0
+all slots: 200 done min 7.2 us median 9 us p99 34 us max 36.3 us mean 10.1 us, timeouts 0
+fexec: blob loaded at card address 7fed47f00140
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 321.1 us median 574 us p99 619 us max 619.3 us, wrong results 100
+ggml-phi: fexec: FAIL
+
+round 2, fexec again at once:
+fexec: blob loaded at card address 7fed47f00180
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 381.1 us median 574 us p99 673 us max 673.1 us, wrong results 100
+ggml-phi: fexec: FAIL
+
+round 2, after 3 s of silence:
+fexec: blob loaded at card address 7fed47f001c0
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 179.8 us median 570 us p99 3756 us max 3756.8 us, wrong results 100
+ggml-phi: fexec: FAIL
+
+round 3, ping then fexec at once:
+ping: 200 x 1 slots on card 0
+slot 0: 200 done min 8.5 us median 9 us p99 32 us max 35.8 us mean 10.0 us, timeouts 0
+all slots: 200 done min 8.5 us median 9 us p99 32 us max 35.8 us mean 10.0 us, timeouts 0
+fexec: blob loaded at card address 7fed47f00200
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 358.2 us median 568 us p99 1344 us max 1344.9 us, wrong results 100
+ggml-phi: fexec: FAIL
+
+round 3, fexec again at once:
+fexec: blob loaded at card address 7fed47f00240
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 465.8 us median 567 us p99 903 us max 903.4 us, wrong results 100
+ggml-phi: fexec: FAIL
+
+round 3, after 3 s of silence:
+fexec: blob loaded at card address 7fed47f00280
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 463.0 us median 571 us p99 4212 us max 4212.0 us, wrong results 100
+ggml-phi: fexec: FAIL
+

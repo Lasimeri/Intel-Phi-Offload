@@ -1,0 +1,42 @@
+--ps
+PID   PPID  STAT TIME  COMMAND
+ 4762  1639 S     0:00 sh -c echo "--ps"; ps -o pid,ppid,stat,time,args | grep -v "\]$" | grep -E "phi-vpu|PID"; echo "--threads"; for p in 39829 39830; do echo "$p $(grep -E "^(State|Threads|HugetlbPages|VmRSS)" /proc/$p/status 2>&1 | tr "\n" " ")"; done; echo "--huge"; grep -E "^HugePages_(Total|Free|Rsvd|Surp)" /proc/meminfo | tr "\n" " "; echo; cat /proc/sys/vm/nr_hugepages /proc/sys/vm/nr_overcommit_hugepages; echo "--dmesg since the probe"; dmesg | tail -n 14; echo "--worker log"; ls -la /opt/phi/vpu/ | head -12; tail -n 12 /opt/phi/vpu/*.log 2>/dev/null | cut -c1-220; echo "@@end"
+ 4765  4762 S     0:00 grep -E phi-vpu|PID
+39829     1 S     6d10 ./phi-vpu-worker -v -e 0 -O -S 1 -C 59 -T 2 -R 128 -s 1000 121
+--threads
+39829 State:	S (sleeping) VmRSS:	    8484 kB HugetlbPages:	  446464 kB Threads:	121 
+39830 State:	Z (zombie) Threads:	1 
+--huge
+HugePages_Total:     219 HugePages_Free:        1 HugePages_Rsvd:        1 HugePages_Surp:        1 
+218
+0
+--dmesg since the probe
+[631849.418190] pollmove: phiblk0-poll (1332) to cpu 241: 0
+[631849.418253] pollmove: phiblk1-poll (1333) to cpu 242: 0
+[658896.037016] pollmove: phiblk0-poll (1332) to cpu 239: 0
+[658896.037077] pollmove: phiblk1-poll (1333) to cpu 238: 0
+[658961.146743] pollmove: phiblk0-poll (1332) to cpu 241: 0
+[658961.146802] pollmove: phiblk1-poll (1333) to cpu 242: 0
+[676242.597086] pollmove: phiblk0-poll (1332) to cpu 239: 0
+[676242.597152] pollmove: phiblk1-poll (1333) to cpu 238: 0
+[676301.973147] pollmove: phiblk0-poll (1332) to cpu 241: 0
+[676301.973210] pollmove: phiblk1-poll (1333) to cpu 242: 0
+[730064.296647] pollmove: phiblk0-poll (1332) to cpu 239: 0
+[730064.296711] pollmove: phiblk1-poll (1333) to cpu 238: 0
+[731002.229852] phi-vpu-worker[39830]: segfault at 7e0000200000 ip 00000000004158d5 sp 00007ffd3dc2d0c8 error 4 in phi-vpu-worker[158d5,401000+21000] likely on CPU 242 (core 60, socket 0)
+[731002.230685] Code: 00 00 00 62 f1 78 08 29 9f c0 00 00 00 48 81 c6 00 01 00 00 48 81 c7 00 01 00 00 48 83 ea 04 48 83 fa 04 73 98 48 85 d2 74 21 <62> f1 78 08 28 86 00 00 00 00 62 f1 78 08 29 87 00 00 00 00 48 83
+--worker log
+total 276
+drwxr-xr-x    2 root     root            80 Nov 10 06:06 .
+drwxr-xr-x    3 root     root            60 Nov  6 11:29 ..
+-rwxr-xr-x    1 root     root        277312 Nov 10 06:06 phi-vpu-worker
+-rw-r--r--    1 root     root           720 Nov 10 06:06 worker.log
+cdma: channel 7 carries the pull: ring and landing area at 0x154c00000, the window at 0x8100000000; DCR found 0x995d, tail 0
+cdma: channel 7: DCR 0x995d, head 4, tail 4, DSTAT 0x4, DCHERR 0, DRAR 0x1001/0x54c00000; submitted 1, status word 1, error 0
+resident: pool of 128 huge page(s), 256 MiB, frames read; address reservation (1 GiB pieces, or the error): 43967
+slots: 1 slot processes of 59 core(s), 2 thread(s) a core; the wide pool keeps 60 core(s)
+exec: 0 huge pages pooled
+phi-vpu-worker: 121 threads pinned (120 in the pool plus this one), polling
+slot 0: cores 0 to 58, pool threads 118, polling
+matmul: a matrix in the window comes by the card's DMA engine straight into its buffer's frames (no block device)
+@@end

@@ -1,0 +1,17 @@
+mcsoft: polling $SCRATCH/softwin (64 MiB) for 600 s
+# gate5 soft, jar phioffload-0.5.0.jar sha256 f766e7f02e9d0ef6, 2026-11-14 21:54:16
+ON, no fallback            6 threads x 30 chunks in 1.24 s: fills 8844, floats differing from the game 0; from a lattice 7992, on demand 852, by the host 0; predictable fills after warm-up 7728 (by the host 0), unpredictable 564 (by the host 0); check compared 0, different 0; errors 0: ok
+ON, fallback to the host   6 threads x 30 chunks in 0.49 s: fills 8844, floats differing from the game 0; from a lattice 7986, on demand 0, by the host 858; predictable fills after warm-up 7728 (by the host 0), unpredictable 564 (by the host 564); check compared 0, different 0; errors 0: ok
+CHECK                      6 threads x 30 chunks in 0.53 s: fills 8844, floats differing from the game 0; from a lattice 7998, on demand 0, by the host 846; predictable fills after warm-up 7728 (by the host 0), unpredictable 564 (by the host 564); check compared 37324474, different 0; errors 0: ok
+offload: check
+offload stages: biomes 540, terrain 540; lattices learned 140; asks 1048 of 29.2 lattices each, built in 0.091 ms
+offload ahead of need: asked 522, used 522 (0 already answered when the stage began), dropped 0; held now 0 (0.0 MB)
+offload fills: served from a lattice 23976; sent to the card on demand 492 in a stage + 360 outside one (5.179 ms each); run by the host's code 984 in a stage + 720 outside one; points from the card 113305410
+offload a stage waited 5.614 ms for its floats; errors 0
+offload check: 37324474 card floats compared with the game's own, 0 different
+card link: answering
+card requests 878 carrying 1900 tickets (2.16 a request; 1378 of them urgent), 111.7 records and 148561 floats a request; waiting now 0; retries 0, tickets failed 0
+card request, host side: stage 0.068 ms, round trip 1.719 ms, copy out 0.047 ms; a ticket waited 1.346 ms in the queue; 44.4 kB in a request
+card request, the card's own clocks: total 1.638 ms = pull 0.044 + compute 1.540 + push 0.051 + rest 0.003
+PASS
+rc 0

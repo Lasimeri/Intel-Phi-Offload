@@ -1,0 +1,20 @@
+written 2026-11-14T19:29:23.740603821
+flight recorder: sampling Java stacks every 10 ms, with CPU-time samples
+view distance limit 96 (the game's own is 32)
+server: view distance 96, simulation distance 96, overworld chunks loaded 913
+offload: on
+offload chunks 0, card requests 0, fills asked 0 (0.0 a request), served 0, run by the game 0, points served 0
+offload a request: build 0.000 ms, wait for the card's turn 0.000 ms, card round trip 0.000 ms; errors 0
+offload check: 0 card floats compared with the game's own, 0 different
+phioffload trace 0.4.0, 5.3 s since reset
+card check at server start: n 1048576, slices 119, status 0, wrong 0, control 1 (want 1); ms compute 0.819 pull 2.432 push 1.498 total 4.752 wall 9.007
+PerlinNoise.addToVolume                    calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+SmearedPerlinNoise.addToVolume             calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+NoiseStack.addToVolume                     calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+NoiseBasedChunkGenerator.doFill            calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+NoiseBasedChunkGenerator.buildSurface      calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+NoiseBasedChunkGenerator.generateCarvers   calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+ServerLevel.tick                           calls        270  total      584.965 ms  mean   2166.535 us  max 153772.103 us  threads 1
+ServerLevel.tickChunk                      calls       1510  total       31.227 ms  mean     20.680 us  max   2148.375 us  threads 0
+DensitySampler.Bound.sampleVolume          calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+Perlin fill shapes: 0 distinct (grid, steps, scales), 0 fills past the cap of 2048 not listed

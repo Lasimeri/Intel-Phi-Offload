@@ -1,0 +1,12 @@
+  221.2 % of a core   15 threads  Worker-Main-#
+   73.7 % of a core    8 threads  Chunk Render Ta
+   56.2 % of a core   12 threads  Render thread
+   43.0 % of a core    4 threads  ZWorkerOld##
+   22.0 % of a core    1 threads  phioffload-card
+   21.6 % of a core    4 threads  ZWorkerYoung##
+   19.0 % of a core    1 threads  Sodium Async Cu
+   17.6 % of a core    1 threads  Server thread
+   16.4 % of a core    2 threads  C# CompilerThre
+    8.7 % of a core    8 threads  IO-Worker-#
+    1.0 % of a core    3 threads  Netty Local IO
+TOTAL 503.0 % of a core over 20 s

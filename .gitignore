@@ -1,0 +1,30 @@
+# The wrapper is a repository of its own (Intel-Phi-AVX-512-C); see patches/ and the README.
+/wrapper/
+# Built, fetched or generated
+/mod/build/
+/mod/.gradle/
+/mod/run/
+/out/card/
+/out/host/
+/out/soft/
+/out/java/
+/out/ref/
+/out/installed-archive/
+/out/last-*-log
+/out/launcher_profiles.before-heap.json
+/out/harness/cls/
+/out/harness/gate/
+/out/harness/gate4/
+/out/harness/gate5/
+/out/harness/classpath.txt
+/out/tools/jfrtick
+/out/tools/winscrub
+*.class
+# Game logs, crash reports and flight recordings (a recording stores the JVM command line and environment)
+*.jfr
+*.log
+*.log.gz
+crash.txt
+cputime.txt
+# Untouched originals of logs whose paths were replaced by $HOME and $SCRATCH before publication
+/logs/unscrubbed/

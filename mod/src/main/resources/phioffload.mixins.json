@@ -1,0 +1,23 @@
+{
+	"required": true,
+	"package": "io.github.lasimeri.phioffload.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"ChunkGeneratorBiomes",
+		"ChunkGeneratorTrace",
+		"ChunkMapDistance",
+		"ChunkTaskQueueLanes",
+		"DistanceManagerDistance",
+		"DensitySamplerTrace",
+		"NoiseStackTrace",
+		"PerlinNoiseTrace",
+		"ServerLevelTrace",
+		"SmearedPerlinNoiseTrace"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

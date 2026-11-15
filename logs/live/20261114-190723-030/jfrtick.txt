@@ -1,0 +1,43 @@
+INPUT  18261 sample blocks (compare with jfr summary), 0 without a thread, 0 marked failed; 18261 counted
+THREADS  CPU by thread group, 10 ms a sample:
+  Render thread                         8205 samples     82.05 CPU-s   44.9 %
+  Sodium Async Cull Thread              2679 samples     26.79 CPU-s   14.7 %
+  Chunk Render Task Executor            2537 samples     25.37 CPU-s   13.9 %
+  Server thread                         1968 samples     19.68 CPU-s   10.8 %
+  Worker-Main                           1933 samples     19.33 CPU-s   10.6 %
+  IO-Worker                              388 samples      3.88 CPU-s    2.1 %
+  ForkJoinPool.commonPool-worker         194 samples      1.94 CPU-s    1.1 %
+  pool-4-thread                           96 samples      0.96 CPU-s    0.5 %
+  Netty Local IO                          93 samples      0.93 CPU-s    0.5 %
+  Sound engine                            47 samples      0.47 CPU-s    0.3 %
+CHECK  thread groups sum to 18261 of 18261
+SERVER THREAD  1968 samples = 19.68 CPU-s over 1102 server ticks = 17.858 ms of CPU a tick
+  chunk ticks (ServerLevel.tickChunk)                     302   15.3 %    2.740 ms a tick
+  mob spawning                                            188    9.6 %    1.706 ms a tick
+  chunk loop outside tickChunk                            121    6.1 %    1.098 ms a tick
+  block entities                                           11    0.6 %    0.100 ms a tick
+  entities                                                920   46.7 %    8.348 ms a tick
+  scheduled block and fluid ticks                           4    0.2 %    0.036 ms a tick
+  chunk map (load, unload, tracking)                       97    4.9 %    0.880 ms a tick
+  chunk cache tick, other                                  24    1.2 %    0.218 ms a tick
+  level tick, other                                         7    0.4 %    0.064 ms a tick
+  network                                                  19    1.0 %    0.172 ms a tick
+  players (list, saving, broadcast)                         7    0.4 %    0.064 ms a tick
+  saving                                                    4    0.2 %    0.036 ms a tick
+  server tick, other                                       28    1.4 %    0.254 ms a tick
+  terrain generation on the server thread                   2    0.1 %    0.018 ms a tick
+  chunk tasks between ticks                               181    9.2 %    1.642 ms a tick
+  none of the markers (idle polling, startup, other)       53    2.7 %    0.481 ms a tick
+CHECK  parts sum to 1968 of 1968
+INSIDE tickChunk (302 samples):  randomTick( 56  tickPrecipitation 34  tickThunder 0  isRandomlyTicking 139  getBlockState 45  other 28
+TOP FRAMES inside tickChunk:
+    139  net.minecraft.world.level.chunk.LevelChunkSection.isRandomlyTickingFluids()
+     47  net.minecraft.world.level.chunk.PalettedContainer.get(int)
+     19  java.util.concurrent.CompletableFuture.reportJoin(Object, String)
+     13  java.util.concurrent.ConcurrentHashMap.putVal(Object, Object, boolean)
+      9  net.caffeinemc.mods.lithium.common.world.chunk.LithiumHashPalette.valueFor(int)
+      8  java.util.concurrent.ConcurrentHashMap$KeySetView.add(Object)
+      7  net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase.randomTick(ServerLevel, BlockPos, RandomSource)
+      5  it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get(long)
+      5  net.minecraft.server.level.ServerLevel.handler$cgf000$lithium$skipIfAllBiomesDoNotCreateIceOrSnowAtPos(BlockPos, CallbackInfo, BlockPos)
+      5  net.minecraft.server.level.ServerChunkCache.getChunk(int, int, ChunkStatus, boolean)

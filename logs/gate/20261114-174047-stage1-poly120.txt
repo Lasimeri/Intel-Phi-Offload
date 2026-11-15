@@ -1,0 +1,31 @@
+# stage 1: K_POLY30 through src/host/pvc.c, card 0, worker pids 5051+5052, 2026-11-14 17:40:47
+## interleave round 1, n 1048576, 17:40:47
+poly120: n 1048576, threads asked 120, window offsets in 1048576 coef 5242880 out 5246976
+round 1: status 0, slices 119, wrong 0 of 1048576, control 1 (want 1); ms compute 1.380 pull 3.016 push 1.478 total 38.850 wall 39.280; 45.61 GFLOP/s on the units
+PASS
+rc=0
+## interleave round 1, n 16777216, 17:40:47
+poly120: n 16777216, threads asked 120, window offsets in 1048576 coef 68157440 out 68161536
+round 1: status 0, slices 120, wrong 0 of 16777216, control 1 (want 1); ms compute 1.426 pull 22.188 push 20.162 total 350.891 wall 352.492; 705.99 GFLOP/s on the units
+PASS
+rc=0
+## interleave round 2, n 1048576, 17:40:47
+poly120: n 1048576, threads asked 120, window offsets in 1048576 coef 5242880 out 5246976
+round 1: status 0, slices 119, wrong 0 of 1048576, control 1 (want 1); ms compute 0.140 pull 3.322 push 1.421 total 4.886 wall 4.910; 449.79 GFLOP/s on the units
+PASS
+rc=0
+## interleave round 2, n 16777216, 17:40:47
+poly120: n 16777216, threads asked 120, window offsets in 1048576 coef 68157440 out 68161536
+round 1: status 0, slices 120, wrong 0 of 16777216, control 1 (want 1); ms compute 1.482 pull 24.625 push 24.751 total 50.863 wall 51.096; 679.36 GFLOP/s on the units
+PASS
+rc=0
+## interleave round 3, n 1048576, 17:40:47
+poly120: n 1048576, threads asked 120, window offsets in 1048576 coef 5242880 out 5246976
+round 1: status 0, slices 119, wrong 0 of 1048576, control 1 (want 1); ms compute 0.113 pull 1.507 push 1.329 total 2.952 wall 2.972; 555.42 GFLOP/s on the units
+PASS
+rc=0
+## interleave round 3, n 16777216, 17:40:47
+poly120: n 16777216, threads asked 120, window offsets in 1048576 coef 68157440 out 68161536
+round 1: status 0, slices 120, wrong 0 of 16777216, control 1 (want 1); ms compute 1.450 pull 22.212 push 20.220 total 43.887 wall 44.089; 694.47 GFLOP/s on the units
+PASS
+rc=0

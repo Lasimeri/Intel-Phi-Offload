@@ -1,0 +1,25 @@
+# stage 5a: mc_perlin_fill alone on card 0 against the game's PerlinNoise.addToVolume (out/ref/perlin), 2026-11-14 18:40:09
+phictl put: 75768 bytes
+phictl put: 16640 bytes
+phictl put: 1550720 bytes
+  fill 0 first difference at column 0 y 2: card be9373c8 game be9373c9
+fill 0: 16 x 384 x 16, 98304 points, wrong 52647
+  fill 1 first difference at column 0 y 1: card be1970e1 game be1970e2
+fill 1: 5 x 49 x 5, 1225 points, wrong 502
+  fill 2 first difference at column 0 y 0: card bd3d4988 game bd3d49a0
+fill 2: 5 x 49 x 5, 1225 points, wrong 501
+  fill 3 first difference at column 0 y 0: card 3e35b305 game 3e35b304
+fill 3: 5 x 49 x 5, 1225 points, wrong 779
+  fill 4 first difference at column 0 y 0: card 3e9e369a game 3e9e369c
+fill 4: 17 x 33 x 17, 9537 points, wrong 4747
+  fill 5 first difference at column 0 y 0: card 3fcdf904 game 3fcdf905
+fill 5: 1 x 1 x 1, 1 points, wrong 1
+  fill 6 first difference at column 0 y 0: card b98f7f89 game b98f7f8a
+fill 6: 3 x 16 x 2, 96 points, wrong 76
+  fill 7 first difference at column 0 y 0: card bc72cbc8 game bc72cbd1
+fill 7: 2 x 17 x 3, 102 points, wrong 61
+  fill 8 first difference at column 0 y 1: card bda1e938 game bda1e937
+fill 8: 65 x 49 x 65, 207025 points, wrong 109682
+perlin_replay: 9 fills, 318740 points, wrong 168996, control 168997 (want 168997); best of 3: 185604.4 us, 582.31 ns a point, one thread
+FAIL
+rc=1

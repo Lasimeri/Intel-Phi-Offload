@@ -1,0 +1,191 @@
+package io.github.lasimeri.phioffload;
+
+import io.github.lasimeri.phioffload.card.CardLink;
+import io.github.lasimeri.phioffload.card.NativeLib;
+import io.github.lasimeri.phioffload.card.PolyGate;
+import io.github.lasimeri.phioffload.card.Pvc;
+import io.github.lasimeri.phioffload.limits.Limits;
+import io.github.lasimeri.phioffload.offload.Offload;
+import io.github.lasimeri.phioffload.trace.Recorder;
+import io.github.lasimeri.phioffload.trace.Trace;
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Properties;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The mod's entry. Offloads the Perlin noise volume fills of world generation to the card (see
+ * Offload) in the mode config/phioffload.properties names (offload=check, on or off; check when the
+ * file is new; fallback=host or off decides whether the game's own noise code may still run), and measures: counters (Trace) and the offload's own numbers go to
+ * phioffload-profile.txt in the game folder every 30 s of wall clock and when a world closes;
+ * stack samples (Recorder) go to phioffload-trace.jfr when a world closes. Once at server start it
+ * checks that the card answers. Commands: /phi profile (anyone), /phi poly (operators).
+ */
+public final class PhiOffload implements ModInitializer {
+    public static final String MOD_ID = "phioffload";
+    private static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
+    private static final String WINDOW = "/dev/shm/phi-hostmem";
+    private static final String PROFILE_FILE = "phioffload-profile.txt";
+    private static final String RECORDING_FILE = "phioffload-trace.jfr";
+    private static final String CONFIG_FILE = "phioffload.properties";
+    private static final long WRITE_EVERY_MS = 30_000;
+    private static final int CHAT_LINES = 16;
+    private static volatile MinecraftServer running;
+
+    @Override
+    public void onInitialize() {
+        Recorder.start();
+        configure();
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> dispatcher.register(
+            Commands.literal("phi")
+                .then(Commands.literal("poly").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .executes(context -> {
+                        PolyGate.Result result = poly();
+                        context.getSource().sendSuccess(() -> Component.literal("phi poly: " + result.line()), false);
+                        return result.pass() ? 1 : 0;
+                    }))
+                .then(Commands.literal("profile").executes(context -> {
+                    List<String> lines = dump();
+                    for (int i = 0; i < lines.size() && i < CHAT_LINES; i++) {
+                        String line = lines.get(i);
+                        context.getSource().sendSuccess(() -> Component.literal(line), false);
+                    }
+                    return 1;
+                }))));
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> CardLink.stopping(false));
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            running = server;
+            Thread check = new Thread(() -> Trace.card("card check at server start: " + poly().line()), "phioffload-card-check");
+            check.setDaemon(true);
+            check.start();
+        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            CardLink.stopping(true); // from here on nothing waits for a silent card: the world must be saved
+            LOG.info("phioffload: {}", Recorder.dump(FabricLoader.getInstance().getGameDir().resolve(RECORDING_FILE)));
+            dump();
+            running = null;
+        });
+        Thread writer = new Thread(PhiOffload::writeForever, "phioffload-profile-writer");
+        writer.setDaemon(true);
+        writer.start();
+        LOG.info("phioffload 0.5.2: offload mode {}, {}; view distance limit {}; {}; the profile goes to {} in the game folder",
+            Offload.mode().name().toLowerCase(Locale.ROOT),
+            Offload.hostFallback() ? "fallback to the host's code allowed" : "the host waits for the card, no fallback to its own code",
+            Limits.maxViewDistance(), Recorder.state(), PROFILE_FILE);
+    }
+
+    /**
+     * config/phioffload.properties, written with its defaults when missing: offload = check | on | off, and
+     * maxViewDistance, the view distance the server accepts (32 is the game's own limit).
+     */
+    private static void configure() {
+        Path file = FabricLoader.getInstance().getConfigDir().resolve(CONFIG_FILE);
+        try {
+            if (Files.notExists(file)) {
+                Files.write(file, List.of(
+                    "# Phi Offload. offload = check | on | off",
+                    "#   check: the card computes, the game's own result goes into the world, every card float is compared with it",
+                    "#   on:    the card's floats go into the world",
+                    "#   off:   nothing is sent to the card",
+                    "offload=check",
+                    "# fallback = host | off, for offload=on: what happens to a noise fill the card was not asked for ahead of time",
+                    "#   host: the game's own code computes it on the host",
+                    "#   off:  it is sent to the card and the host WAITS for the card, as long as the card takes; no noise",
+                    "#         fill runs on the host; a card that is late or unreachable makes generation stand still until it answers",
+                    "fallback=host",
+                    "# maxViewDistance: the view distance the server accepts, 32 (the game's limit) to 124",
+                    "maxViewDistance=32"));
+            }
+            Properties p = new Properties();
+            try (Reader in = Files.newBufferedReader(file)) {
+                p.load(in);
+            }
+            Limits.setMaxViewDistance(Integer.parseInt(p.getProperty("maxViewDistance", "32").trim()));
+            String fallback = p.getProperty("fallback", "host").trim().toLowerCase(Locale.ROOT);
+            if (!fallback.equals("host") && !fallback.equals("off")) {
+                throw new IllegalArgumentException("fallback=" + fallback);
+            }
+            Offload.configure(Offload.Mode.valueOf(p.getProperty("offload", "check").trim().toUpperCase(Locale.ROOT)), fallback.equals("host"));
+        } catch (IOException | IllegalArgumentException e) {
+            LOG.warn("phioffload: {} is unreadable or holds a value it does not know; the offload stays off, the view distance limit 32", file, e);
+            Offload.configure(Offload.Mode.OFF, true);
+            Limits.setMaxViewDistance(Limits.VANILLA);
+        }
+    }
+
+    private static void writeForever() {
+        while (true) {
+            try {
+                Thread.sleep(WRITE_EVERY_MS);
+            } catch (InterruptedException e) {
+                return;
+            }
+            dump();
+        }
+    }
+
+    /** Writes the trace to the profile file and returns its lines. */
+    private static synchronized List<String> dump() {
+        List<String> lines = new ArrayList<>();
+        lines.add("written " + LocalDateTime.now());
+        lines.add(Recorder.state());
+        lines.add("view distance limit " + Limits.maxViewDistance() + " (the game's own is 32)");
+        lines.add(distances());
+        lines.addAll(Offload.report());
+        lines.addAll(Trace.report());
+        Path file = FabricLoader.getInstance().getGameDir().resolve(PROFILE_FILE);
+        try {
+            Files.write(file, lines);
+        } catch (IOException e) {
+            LOG.warn("phioffload: could not write {}", file, e);
+        }
+        return lines;
+    }
+
+    /** What the running server holds: its view and simulation distance and the overworld's loaded chunks. */
+    private static String distances() {
+        MinecraftServer server = running;
+        if (server == null) {
+            return "server: none running";
+        }
+        try {
+            return "server: view distance " + server.getPlayerList().getViewDistance() + ", simulation distance "
+                + server.getPlayerList().getSimulationDistance() + ", overworld chunks loaded "
+                + server.overworld().getChunkSource().getLoadedChunksCount();
+        } catch (RuntimeException e) {
+            return "server: " + e;
+        }
+    }
+
+    /** The card's own polynomial operator as a self-test; under the card lock, since it stages data where the offload does. */
+    private static PolyGate.Result poly() {
+        String lib = NativeLib.path();
+        if (lib == null) {
+            return new PolyGate.Result(false, NativeLib.why());
+        }
+        Pvc.LOCK.lock();
+        try (Pvc card = Pvc.open(lib, WINDOW)) {
+            card.lock(10.0); // the window's own lock, for the whole exchange; close() frees it
+            return PolyGate.run(card, 1048576, 120);
+        } catch (RuntimeException e) {
+            LOG.warn("phioffload: the card did not answer", e);
+            return new PolyGate.Result(false, "the card did not answer: " + e.getMessage());
+        } finally {
+            Pvc.LOCK.unlock();
+        }
+    }
+}

@@ -1,0 +1,21 @@
+# final jar 0.4.0 sha256 d4db28cbe1f0e25c, 2026-11-14 19:27:58
+ON    chunk 0 at  -320,  176: fills 48, served by the card 0 (want 0), floats differing from the game 0
+ON    chunk 1 at  -208,   96: fills 48, served by the card 48 (want 48), floats differing from the game 0
+ON    chunk 2 at   -96,   16: fills 48, served by the card 48 (want 48), floats differing from the game 0
+ON    chunk 3 at    16,  -64: fills 48, served by the card 48 (want 48), floats differing from the game 0
+ON    chunk 4 at   128, -144: fills 48, served by the card 48 (want 48), floats differing from the game 0
+ON    chunk 5 at   240, -224: fills 48, served by the card 48 (want 48), floats differing from the game 0
+CHECK chunk 0 at  -320,  176: fills 48, served by the card 0 (want 0), floats differing from the game 0
+CHECK chunk 1 at  -208,   96: fills 48, served by the card 48 (want 48), floats differing from the game 0
+CHECK chunk 2 at   -96,   16: fills 48, served by the card 48 (want 48), floats differing from the game 0
+CHECK chunk 3 at    16,  -64: fills 48, served by the card 48 (want 48), floats differing from the game 0
+CHECK chunk 4 at   128, -144: fills 48, served by the card 48 (want 48), floats differing from the game 0
+CHECK chunk 5 at   240, -224: fills 48, served by the card 48 (want 48), floats differing from the game 0
+offload: check
+offload chunks 12, card requests 10, fills asked 480 (48.0 a request), served 480, run by the game 96, points served 7186330
+offload a request: build 0.880 ms, wait for the card's turn 0.306 ms, card round trip 12.248 ms; errors 0
+offload check: 3593165 card floats compared with the game's own, 0 different
+PASS
+engine rc=0
+[19:28:02] [main/INFO] (FabricLoader) Loading 45 mods:
+PHIOFFLOAD AUDIT PASS

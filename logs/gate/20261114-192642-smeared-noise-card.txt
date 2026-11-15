@@ -1,0 +1,19 @@
+# SmearedPerlinNoise through the unchanged Perlin kernel (worker phi-vpu-worker-mc), y table from the mod's PerlinRequest 0.4.0, 2026-11-14 19:26:42
+case  0: SmearedPerlinNoise smear given 8.000, the noise's fudgeYScale 8.0000000000000000
+case  1: SmearedPerlinNoise smear given 0.05000, the noise's fudgeYScale 0.050000000000000000
+case  2: SmearedPerlinNoise smear given 1.500, the noise's fudgeYScale 1.5000000000000000
+case  3: SmearedPerlinNoise smear given 12.00, the noise's fudgeYScale 12.000000000000000
+case  4: PerlinNoise smear given 0.000, the noise's fudgeYScale NaN
+case  5: SmearedPerlinNoise smear given 8.000, the noise's fudgeYScale 8.0000000000000000
+case  6: SmearedPerlinNoise smear given 0.2500, the noise's fudgeYScale 0.25000000000000000
+case  7: SmearedPerlinNoise smear given 160.0, the noise's fudgeYScale 160.00000000000000
+case  8: SmearedPerlinNoise smear given 4.000, the noise's fudgeYScale 4.0000000000000000
+case  9: PerlinNoise smear given 0.000, the noise's fudgeYScale NaN
+case 10: SmearedPerlinNoise smear given 2.500, the noise's fudgeYScale 2.5000000000000000
+SmearedRef: 11 fills (9 smeared), 321717 points, request 27648 bytes, expect 391584 floats
+mcfills: 11 fills, 321717 points, request 27648 bytes, output 1566336 bytes, threads asked 120
+round 1: status 0, slices 120, wrong 0 of 321717, control 1 (want 1); ms compute 17.076 pull 1.865 push 9.364 total 28.311 wall 28.784; 53.08 ns a point on the pool
+round 2: status 0, slices 120, wrong 0 of 321717, control 1 (want 1); ms compute 16.691 pull 0.974 push 1.113 total 18.783 wall 18.871; 51.88 ns a point on the pool
+round 3: status 0, slices 120, wrong 0 of 321717, control 1 (want 1); ms compute 16.711 pull 0.107 push 1.323 total 18.143 wall 18.228; 51.94 ns a point on the pool
+PASS
+rc=0

@@ -1,0 +1,31 @@
+# the game's own PerlinNoise.addToVolume, one thread, Ryzen 7 5800X, OpenJDK 25.0.5, 26.3.jar, 2026-11-14 17:54:11
+## run 1
+shape   5 x  49 x   5 step 4,8,4  scale 0.12500 0.12500  points     1225  best     23.680 us   19.331 ns a point
+shape   5 x  49 x   5 step 4,8,4  scale 0.01563 0.01563  points     1225  best     11.200 us    9.143 ns a point
+shape   5 x  49 x   5 step 4,8,4  scale 1.37000 0.71000  points     1225  best     23.830 us   19.453 ns a point
+shape  16 x 384 x  16 step 1,1,1  scale 0.12500 0.12500  points    98304  best    867.329 us    8.823 ns a point
+shape  16 x 384 x  16 step 1,1,1  scale 0.01563 0.01563  points    98304  best    746.869 us    7.598 ns a point
+shape  16 x 384 x  16 step 1,1,1  scale 1.37000 0.71000  points    98304  best   1526.247 us   15.526 ns a point
+shape  65 x  49 x  65 step 4,8,4  scale 0.12500 0.12500  points   207025  best   3941.212 us   19.037 ns a point
+shape  65 x  49 x  65 step 4,8,4  scale 0.01563 0.01563  points   207025  best   1882.236 us    9.092 ns a point
+shape  65 x  49 x  65 step 4,8,4  scale 1.37000 0.71000  points   207025  best   3953.893 us   19.099 ns a point
+shape 128 x 384 x 128 step 1,1,1  scale 0.12500 0.12500  points  6291456  best  57180.030 us    9.089 ns a point
+shape 128 x 384 x 128 step 1,1,1  scale 0.01563 0.01563  points  6291456  best  49653.154 us    7.892 ns a point
+shape 128 x 384 x 128 step 1,1,1  scale 1.37000 0.71000  points  6291456  best 101429.434 us   16.122 ns a point
+reference: perms 256 bytes, offsets 144.50934774006853 207.88245091976380 202.83925542879206, 98304 floats -> /media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/out/ref/perlin-ref-1.bin
+rc=0
+## run 2
+shape   5 x  49 x   5 step 4,8,4  scale 0.12500 0.12500  points     1225  best     23.680 us   19.331 ns a point
+shape   5 x  49 x   5 step 4,8,4  scale 0.01563 0.01563  points     1225  best     11.240 us    9.176 ns a point
+shape   5 x  49 x   5 step 4,8,4  scale 1.37000 0.71000  points     1225  best     23.690 us   19.339 ns a point
+shape  16 x 384 x  16 step 1,1,1  scale 0.12500 0.12500  points    98304  best    869.338 us    8.843 ns a point
+shape  16 x 384 x  16 step 1,1,1  scale 0.01563 0.01563  points    98304  best    740.849 us    7.536 ns a point
+shape  16 x 384 x  16 step 1,1,1  scale 1.37000 0.71000  points    98304  best   1533.007 us   15.595 ns a point
+shape  65 x  49 x  65 step 4,8,4  scale 0.12500 0.12500  points   207025  best   3981.632 us   19.233 ns a point
+shape  65 x  49 x  65 step 4,8,4  scale 0.01563 0.01563  points   207025  best   1861.547 us    8.992 ns a point
+shape  65 x  49 x  65 step 4,8,4  scale 1.37000 0.71000  points   207025  best   3968.393 us   19.169 ns a point
+shape 128 x 384 x 128 step 1,1,1  scale 0.12500 0.12500  points  6291456  best  56693.311 us    9.011 ns a point
+shape 128 x 384 x 128 step 1,1,1  scale 0.01563 0.01563  points  6291456  best  50011.204 us    7.949 ns a point
+shape 128 x 384 x 128 step 1,1,1  scale 1.37000 0.71000  points  6291456  best 102739.473 us   16.330 ns a point
+reference: perms 256 bytes, offsets 144.50934774006853 207.88245091976380 202.83925542879206, 98304 floats -> /media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/out/ref/perlin-ref-1.bin
+rc=0

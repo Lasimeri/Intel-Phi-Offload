@@ -1,0 +1,29 @@
+{
+	"schemaVersion": 1,
+	"id": "phioffload",
+	"version": "${version}",
+	"name": "Phi Offload",
+	"description": "Moves terrain noise onto the vector units of a Xeon Phi (Knights Corner) card, and measures where world generation and updates spend their time.",
+	"authors": [
+		"Lasimeri"
+	],
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"io.github.lasimeri.phioffload.PhiOffload"
+		],
+		"preLaunch": [
+			"io.github.lasimeri.phioffload.PhiAudit"
+		]
+	},
+	"mixins": [
+		"phioffload.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

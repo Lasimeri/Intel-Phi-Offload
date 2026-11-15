@@ -1,0 +1,65 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base {
+	archivesName = 'phioffload'
+}
+
+loom {
+	mods {
+		"phioffload" {
+			sourceSet sourceSets.main
+		}
+	}
+	runs {
+		// ./gradlew runAudit: the game's classes loaded with the mixins applied, a verdict, no world (PhiAudit).
+		audit {
+			server()
+			vmArg "-Dphioffload.audit=true"
+			runDir "run/audit"
+			ideConfigGenerated false
+		}
+		// ./gradlew runAuditControl: the same, with the queue lanes left unfolded: the reach gate must show the crash.
+		auditControl {
+			server()
+			vmArg "-Dphioffload.audit=true"
+			vmArg "-Dphioffload.audit.noQueueClamp=true"
+			runDir "run/audit"
+			ideConfigGenerated false
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// -PbesideMod=/path/to/other-mod.jar: the audit beside another mod that touches the same classes.
+	if (project.hasProperty('besideMod')) {
+		runtimeOnly files(project.property('besideMod'))
+	}
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+	// The card client library, built by the project's host build (out/host/libpvc.so), rides in the jar.
+	from(layout.projectDirectory.file("../out/host/libpvc.so")) {
+		into "natives/linux-x86_64"
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.compilerArgs.addAll(['-Xlint:all', '-Werror'])
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}

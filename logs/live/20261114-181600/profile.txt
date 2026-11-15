@@ -1,0 +1,37 @@
+written 2026-11-14T18:12:33.607789933
+phioffload trace 0.2.0, 378.9 s since reset
+card check at server start: n 1048576, slices 119, status 0, wrong 0, control 1 (want 1); ms compute 1.005 pull 3.685 push 24.338 total 29.033 wall 34.038
+PerlinNoise.addToVolume                    calls     574662  total     6202.063 ms  mean     10.793 us  max  17784.037 us  threads 30  points 273488256  22.678 ns a point
+SmearedPerlinNoise.addToVolume             calls     117720  total     7201.792 ms  mean     61.177 us  max  14203.643 us  threads 30  points 135416400  53.183 ns a point
+NoiseStack.addToVolume                     calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+NoiseBasedChunkGenerator.doFill            calls       2736  total    41880.045 ms  mean  15307.034 us  max 529308.234 us  threads 30
+NoiseBasedChunkGenerator.buildSurface      calls       2736  total    41329.816 ms  mean  15105.927 us  max 196264.122 us  threads 30
+NoiseBasedChunkGenerator.generateCarvers   calls       2736  total     3282.580 ms  mean   1199.774 us  max  33052.909 us  threads 30
+ServerLevel.tick                           calls      10800  total    69726.445 ms  mean   6456.152 us  max 114541.303 us  threads 1
+ServerLevel.tickChunk                      calls   10930264  total    11515.148 ms  mean      1.054 us  max   6852.310 us  threads 1
+per doFill: 210.04 Perlin fills, 43.03 smeared fills, 0.00 stack fills, 99959 Perlin points
+Perlin fill shapes: 590 distinct (grid, steps, scales), 0 fills past the cap of 2048 not listed
+    5 x  49 x   5 step 4,8,4 scale 0.00397706 0.00397706  fills     24624  total    576.717 ms  19.119 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.00390625 0.00390625  fills     24624  total    572.177 ms  18.969 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.000994265 0.000497132  fills      8208  total    224.996 ms  22.377 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.0106055 0.0106055  fills      8208  total    210.981 ms  20.983 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.000976563 0.000488281  fills      8208  total    202.224 ms  20.112 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.0104167 0.0104167  fills      8208  total    201.439 ms  20.034 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.00795412 0.00795412  fills      8208  total    188.073 ms  18.705 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.00781250 0.00781250  fills      8208  total    184.277 ms  18.327 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.500000 0.333333  fills      2736  total    177.720 ms  53.025 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.509063 0.339376  fills      2736  total    171.943 ms  51.302 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.0208333 0.0208333  fills      5472  total    170.594 ms  25.450 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.0212110 0.0212110  fills      5472  total    155.379 ms  23.180 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.00530274 0.00530274  fills      5472  total    135.332 ms  20.189 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.125000 0.0833333  fills      2736  total    132.401 ms  39.504 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.127266 0.0848439  fills      2736  total    111.518 ms  33.273 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.00520833 0.00520833  fills      5472  total    108.401 ms  16.172 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.0636329 0.0424220  fills      2736  total    100.645 ms  30.029 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.0312500 0.0208333  fills      2736  total     92.650 ms  27.643 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.0156250 0.0156250  fills      2736  total     92.223 ms  27.516 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.00390625 0.0312500  fills      2736  total     86.701 ms  25.869 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.0159082 0.0106055  fills      2736  total     86.521 ms  25.815 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.0312500 0.0312500  fills      2736  total     85.583 ms  25.535 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.0159082 0.0159082  fills      2736  total     84.035 ms  25.073 ns a point
+    5 x  49 x   5 step 4,8,4 scale 0.0318165 0.0212110  fills      2736  total     81.942 ms  24.449 ns a point

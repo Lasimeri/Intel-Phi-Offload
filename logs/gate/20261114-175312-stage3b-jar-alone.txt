@@ -1,0 +1,12 @@
+# the mod jar alone (sha256 edbaa5ba96b84845...), no PHIOFFLOAD_LIB, no -Dphioffload.lib, 2026-11-14 17:53:12
+library: /tmp/phioffload-libpvc-15740295230554768275.so
+WARNING: A restricted method in java.lang.foreign.SymbolLookup has been called
+WARNING: java.lang.foreign.SymbolLookup::libraryLookup has been called by io.github.lasimeri.phioffload.card.Pvc in an unnamed module (file:/media/1TB-NVMe/Xeon-Phi/Intel%20Phi%20Offload/mod/build/libs/phioffload-0.1.0.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+round 1: n 1048576, slices 119, status 0, wrong 0, control 1 (want 1); ms compute 0.832 pull 2.146 push 1.512 total 4.493 wall 7.368
+round 2: n 1048576, slices 119, status 0, wrong 0, control 1 (want 1); ms compute 0.093 pull 2.565 push 1.306 total 3.967 wall 4.093
+round 3: n 1048576, slices 119, status 0, wrong 0, control 1 (want 1); ms compute 0.091 pull 1.811 push 1.354 total 3.259 wall 3.374
+PASS
+rc=0

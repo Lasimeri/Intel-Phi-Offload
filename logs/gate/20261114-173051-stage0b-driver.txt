@@ -1,0 +1,30 @@
+# round 1 17:30:51
+## ping
+ping: 200 x 1 slots on card 0
+slot 0: 200 done min 6.7 us median 9 us p99 796 us max 871.4 us mean 18.2 us, timeouts 0
+all slots: 200 done min 6.7 us median 9 us p99 796 us max 871.4 us mean 18.2 us, timeouts 0
+rc=0
+## fexec
+fexec: blob loaded at card address 54ffc8000240
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 200 runs on slot 0 of card 0: min 423.6 us median 567 us p99 627 us max 3196.3 us, wrong results 200
+ggml-phi: fexec: FAIL
+rc=1
+## resident
+resident: chunk at 7e0000000000 is pool page 0 after 624.1 us
+resident: chunk at 7e0000200000 is pool page 65535 after 24.0 us
+resident: blob loaded at card address 54ffc8000000
+phi-vpu-resident: a request failed: kind 13 status 0
+rc=1
+# round 2 17:30:54
+## ping
+rc=124
+## fexec
+phi-vpu-fexec: K_LOAD failed, status 0
+rc=1
+## resident
+phi-vpu-resident: a request failed: kind 12 status 0
+rc=1

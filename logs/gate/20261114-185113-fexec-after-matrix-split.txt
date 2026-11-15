@@ -1,0 +1,49 @@
+# does a matrix request break the slot's K_FEXEC, and is it my worker? card 0, 2026-11-14 18:51:13
+## fresh phi-vpu-worker-mc
+ 5567 ./phi-vpu-worker-mc -v -e 0 -O -S 
+fexec before any matrix request:
+fexec: blob loaded at card address 7f9e03bb0000
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 450.9 us median 570 us p99 4666 us max 4666.2 us, wrong results 100
+ggml-phi: fexec: FAIL
+
+one K_POLY30 (matrix service):
+PASS
+fexec after it:
+fexec: blob loaded at card address 7f9e03bb0040
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 477.4 us median 573 us p99 619 us max 619.9 us, wrong results 100
+ggml-phi: fexec: FAIL
+
+## fresh phi-vpu-worker
+ 5816 ./phi-vpu-worker -v -e 0 -O -S 1 -
+fexec before any matrix request:
+fexec: blob loaded at card address 54ffc8000000
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 409.4 us median 579 us p99 4705 us max 4705.4 us, wrong results 100
+ggml-phi: fexec: FAIL
+
+one K_POLY30 (matrix service):
+PASS
+fexec after it:
+fexec: blob loaded at card address 54ffc8000040
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 475.4 us median 581 us p99 701 us max 701.0 us, wrong results 100
+ggml-phi: fexec: FAIL
+
+## back to the mod's worker
+ 6065 ./phi-vpu-worker-mc -v -e 0 -O -S 
+round 1: status 0, slices 120, wrong 0 of 318740, control 1 (want 1); ms compute 16.169 pull 1.622 push 1.019 total 28.407 wall 28.868; 50.73 ns a point on the pool
+PASS

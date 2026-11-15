@@ -1,0 +1,28 @@
+written 2026-11-14T22:13:41.935109911
+flight recorder: sampling Java stacks every 10 ms, with CPU-time samples
+view distance limit 32 (the game's own is 32)
+server: view distance 24, simulation distance 24, overworld chunks loaded 5625
+offload: on, the host waits for the card, no fallback to its own code
+offload stages: biomes 5126, terrain 4958, column 83; lattices learned 1476; asks 13971 of 118.4 lattices each, built in 0.345 ms; internal faults 0
+offload ahead of need: asked 8774, used 4952 (1511 already answered when the stage began), dropped 3737; held now 85 (89.1 MB)
+offload fills: served from a lattice 1005534; sent to the card on demand 129546 in a stage + 1872 outside one (1.217 ms each); run by the host's code 0 in a stage + 0 outside one; points from the card 735278964
+offload a stage waited 2.934 ms for its floats; errors 0; fills the game's code finished while the server closed 0
+offload check: 0 card floats compared with the game's own, 0 different
+card link: answering
+card requests 51650 carrying 145389 tickets (2.81 a request; 136615 of them urgent), 42.6 records and 52499 floats a request; waiting now 0; retries 0, tickets failed 0
+card request, host side: stage 0.010 ms, round trip 0.474 ms, copy out 0.030 ms; a ticket waited 0.737 ms in the queue; 57.8 kB in a request
+card request, the card's own clocks: total 0.441 ms = pull 0.174 + compute 0.087 + push 0.174 + rest 0.006
+card link: waited for the card 0 times, 0.0 s in all; the host waits for the card, it never takes over
+phioffload trace 0.5.1, 241.6 s since reset
+card check at server start: n 1048576, slices 119, status 0, wrong 0, control 1 (want 1); ms compute 0.882 pull 3.241 push 1.510 total 5.636 wall 5.975
+PerlinNoise.addToVolume                    calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+SmearedPerlinNoise.addToVolume             calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+NoiseStack.addToVolume                     calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+NoiseBasedChunkGenerator.doFill            calls       4958  total    74654.868 ms  mean  15057.456 us  max 368029.295 us  threads 15
+NoiseBasedChunkGenerator.buildSurface      calls       4958  total    93685.456 ms  mean  18895.816 us  max 332072.751 us  threads 15
+NoiseBasedChunkGenerator.generateCarvers   calls       4958  total     9087.663 ms  mean   1832.929 us  max 111579.771 us  threads 15
+ServerLevel.tick                           calls       8346  total    46525.578 ms  mean   5574.596 us  max 184700.735 us  threads 2
+ServerLevel.tickChunk                      calls    6186688  total     9519.013 ms  mean      1.539 us  max  11528.899 us  threads 0
+DensitySampler.Bound.sampleVolume          calls     146169  total   189105.934 ms  mean   1293.749 us  max 321399.795 us  threads 15  points 1334398502  141.716 ns a point
+per doFill: 0.00 Perlin fills, 0.00 smeared fills, 0.00 stack fills, 0 Perlin points, 29.48 volume samplings
+Perlin fill shapes: 0 distinct (grid, steps, scales), 0 fills past the cap of 2048 not listed

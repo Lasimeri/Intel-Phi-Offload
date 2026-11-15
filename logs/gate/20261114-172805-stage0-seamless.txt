@@ -1,0 +1,111 @@
+# control without the wrapper (expect SIGILL, rc 132)
+timeout: the monitored command dumped core
+rc=132
+# N=65536 under libphi512-c.so, card 0, 17:28:05
+phi512: init: environment read
+phi512: init: cpuid done
+phi512: init: executable mapped
+phi512: card 0: blob poly_avx512 at 54ffc8000000
+phi512: card 0: blob dot_avx512 at 54ffc8000080
+phi512: card 0: blob ints_avx512 at 54ffc8000100
+phi512: init: cards opened
+phi512: 1 card(s), the handler installed; seeds: 3
+phi512: init: environment read
+phi512: init: cpuid done
+phi512: init: executable mapped
+phi512: card 0: blob poly_avx512 at 54ffc8000000
+phi512: card 0: blob dot_avx512 at 54ffc8000080
+phi512: card 0: blob ints_avx512 at 54ffc8000100
+phi512: init: cards opened
+phi512: 1 card(s), the handler installed; seeds: 3
+phi512: poly_avx512: translated: 23 instructions, 192 bytes of blob, 0 constants
+phi512: card 0: blob poly_avx512 at 54ffc8000180
+phi512: fill chunk 7fd176c00000 slot 0 off 70000 len 50000: copied 299008 bytes, the probe copy 36864; words differing 3584, first at +0: staging 394df3b737e1d411 probe 0
+phi512: fill chunk 557b80c00000 slot 2 off 1d0000 len 10000: copied 57344 bytes, the probe copy 57344; words differing 1024, first at +0: staging 364b7f573908014c probe 0
+phi512: card 0 refused an instance of poly_avx512: status 0, exit kind 0, step rc 1004, exit rip 0, fault address 0
+timeout: the monitored command dumped core
+rc=132
+# N=1048576 under libphi512-c.so, card 0, 17:28:06
+phi512: init: environment read
+phi512: init: cpuid done
+phi512: init: executable mapped
+phi512: card 0: blob poly_avx512 at 54ffc8000000
+phi512: card 0: blob dot_avx512 at 54ffc8000080
+phi512: card 0: blob ints_avx512 at 54ffc8000100
+phi512: init: cards opened
+phi512: 1 card(s), the handler installed; seeds: 3
+phi512: init: environment read
+phi512: init: cpuid done
+phi512: init: executable mapped
+phi512: card 0: blob poly_avx512 at 54ffc8000000
+phi512: card 0: blob dot_avx512 at 54ffc8000080
+phi512: card 0: blob ints_avx512 at 54ffc8000100
+phi512: init: cards opened
+phi512: 1 card(s), the handler installed; seeds: 3
+phi512: poly_avx512: translated: 23 instructions, 192 bytes of blob, 0 constants
+phi512: card 0: blob poly_avx512 at 54ffc8000180
+phi512: fill chunk 7f0dca800000 slot 0 off 1f0000 len 10000: copied 65536 bytes, the probe copy 65536; words differing 0, first at +ffffffffffffffff
+phi512: fill chunk 7f0dcaa00000 slot 1 off 0 len 200000: copied 2097152 bytes, the probe copy 65536; words differing 0, first at +ffffffffffffffff
+phi512: fill chunk 7f0dcac00000 slot 2 off 0 len 200000: copied 2097152 bytes, the probe copy 65536; words differing 0, first at +ffffffffffffffff
+phi512: fill chunk 55c137800000 slot 6 off 1b0000 len 10000: copied 24576 bytes, the probe copy 24576; words differing 5120, first at +0: staging b833e6ddb79b20cd probe 3f22b600be06b800
+phi512: card 0 refused an instance of poly_avx512: status 0, exit kind 0, step rc 1004, exit rip 0, fault address 0
+timeout: the monitored command dumped core
+rc=132
+# N=65536 under libphi512-c.so, card 0, 17:28:06
+phi512: init: environment read
+phi512: init: cpuid done
+phi512: init: executable mapped
+phi512: card 0: blob poly_avx512 at 54ffc8000000
+phi512: card 0: blob dot_avx512 at 54ffc8000080
+phi512: card 0: blob ints_avx512 at 54ffc8000100
+phi512: init: cards opened
+phi512: 1 card(s), the handler installed; seeds: 3
+phi512: init: environment read
+phi512: init: cpuid done
+phi512: init: executable mapped
+phi512: card 0: blob poly_avx512 at 54ffc8000000
+phi512: card 0: blob dot_avx512 at 54ffc8000080
+phi512: card 0: blob ints_avx512 at 54ffc8000100
+phi512: init: cards opened
+phi512: 1 card(s), the handler installed; seeds: 3
+phi512: poly_avx512: translated: 23 instructions, 192 bytes of blob, 0 constants
+phi512: card 0: blob poly_avx512 at 54ffc8000180
+phi512: fill chunk 7f1b59a00000 slot 0 off 1b0000 len 50000: copied 327680 bytes, the probe copy 65536; words differing 0, first at +ffffffffffffffff
+phi512: fill chunk 562908e00000 slot 1 off 160000 len 10000: copied 61440 bytes, the probe copy 61440; words differing 512, first at +0: staging bf6852003e9a3c00 probe bdd390003f47d000
+phi512: poly_avx512: 65536 elements in 1 stripe(s) on 1 card(s), 2 fill(s), 384 KiB, 4592 us (resident 310, run 3893, push 211 us; a card's run at most 76 us
+phi512: dot_avx512: translated: 19 instructions, 1216 bytes of blob, 0 constants
+phi512: card 0: blob dot_avx512 at 54ffc8000240
+phi512: fill chunk 7f1b59a00000 slot 3 off 130000 len 80000: copied 524288 bytes, the probe copy 65536; words differing 0, first at +ffffffffffffffff
+phi512: dot_avx512: 65536 elements in 1 stripe(s) on 1 card(s), 1 fill(s), 896 KiB, 1266 us (resident 358, run 820, push 1 us; a card's run at most 448 us
+phi512: ints_avx512: translated: 22 instructions, 320 bytes of blob, 1 constants
+phi512: card 0: blob ints_avx512 at 54ffc8000700
+phi512: fill chunk 7f1b59a00000 slot 4 off 70000 len 50000: copied 286720 bytes, the probe copy 24576; words differing 5120, first at +0: staging bb95c67f3b87a1ad probe 3f9aa5673f3c87f0
+phi512: card 0 refused an instance of ints_avx512: status 0, exit kind 0, step rc 1004, exit rip 0, fault address 0
+timeout: the monitored command dumped core
+rc=132
+# N=1048576 under libphi512-c.so, card 0, 17:28:07
+phi512: init: environment read
+phi512: init: cpuid done
+phi512: init: executable mapped
+phi512: card 0: blob poly_avx512 at 54ffc8000000
+phi512: card 0: blob dot_avx512 at 54ffc8000080
+phi512: card 0: blob ints_avx512 at 54ffc8000100
+phi512: init: cards opened
+phi512: 1 card(s), the handler installed; seeds: 3
+phi512: init: environment read
+phi512: init: cpuid done
+phi512: init: executable mapped
+phi512: card 0: blob poly_avx512 at 54ffc8000000
+phi512: card 0: blob dot_avx512 at 54ffc8000080
+phi512: card 0: blob ints_avx512 at 54ffc8000100
+phi512: init: cards opened
+phi512: 1 card(s), the handler installed; seeds: 3
+phi512: poly_avx512: translated: 23 instructions, 192 bytes of blob, 0 constants
+phi512: card 0: blob poly_avx512 at 54ffc8000180
+phi512: fill chunk 7f9f57400000 slot 0 off 1f0000 len 10000: copied 65536 bytes, the probe copy 65536; words differing 0, first at +ffffffffffffffff
+phi512: fill chunk 7f9f57600000 slot 1 off 0 len 200000: copied 2097152 bytes, the probe copy 65536; words differing 0, first at +ffffffffffffffff
+phi512: fill chunk 7f9f57800000 slot 2 off 0 len 200000: copied 2097152 bytes, the probe copy 65536; words differing 0, first at +ffffffffffffffff
+phi512: fill chunk 5581d6e00000 slot 6 off 1c0000 len 10000: copied 36864 bytes, the probe copy 36864; words differing 3584, first at +0: staging 0 probe 3f22b600be06b800
+phi512: card 0 refused an instance of poly_avx512: status 0, exit kind 0, step rc 1004, exit rip 0, fault address 0
+timeout: the monitored command dumped core
+rc=132

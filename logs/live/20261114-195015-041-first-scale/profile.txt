@@ -1,0 +1,45 @@
+written 2026-11-14T19:47:20.144340623
+flight recorder: sampling Java stacks every 10 ms, with CPU-time samples
+view distance limit 32 (the game's own is 32)
+server: view distance 96, simulation distance 96, overworld chunks loaded 8281
+offload: on
+offload chunks 4343, card requests 4342, fills asked 703404 (162.0 a request), served 677352, run by the game 26214, points served 621340200
+offload a request: build 0.207 ms, wait for the card's turn 6.144 ms, card round trip 1.713 ms; errors 0
+offload check: 0 card floats compared with the game's own, 0 different
+phioffload trace 0.4.1, 261.6 s since reset
+card check at server start: n 1048576, slices 119, status 0, wrong 0, control 1 (want 1); ms compute 0.822 pull 1.843 push 1.424 total 4.092 wall 6.977
+PerlinNoise.addToVolume                    calls     442588  total      761.409 ms  mean      1.720 us  max   3790.102 us  threads 15  points 29779282  25.568 ns a point
+SmearedPerlinNoise.addToVolume             calls      20720  total      123.081 ms  mean      5.940 us  max   1313.386 us  threads 9  points 2779280  44.285 ns a point
+NoiseStack.addToVolume                     calls          0  total        0.000 ms  mean      0.000 us  max      0.000 us  threads 0
+NoiseBasedChunkGenerator.doFill            calls       4343  total    78959.476 ms  mean  18180.860 us  max 175957.071 us  threads 15
+NoiseBasedChunkGenerator.buildSurface      calls       4343  total    63671.938 ms  mean  14660.819 us  max  80869.381 us  threads 15
+NoiseBasedChunkGenerator.generateCarvers   calls       4343  total     4975.346 ms  mean   1145.601 us  max  27546.907 us  threads 15
+ServerLevel.tick                           calls       4083  total    36333.652 ms  mean   8898.764 us  max 116179.941 us  threads 1
+ServerLevel.tickChunk                      calls    4769793  total     8648.910 ms  mean      1.813 us  max   9955.350 us  threads 0
+DensitySampler.Bound.sampleVolume          calls     178070  total    32807.177 ms  mean    184.238 us  max 168079.928 us  threads 15  points 1266737213  25.899 ns a point
+per doFill: 101.91 Perlin fills, 4.77 smeared fills, 0.00 stack fills, 6857 Perlin points, 41.00 volume samplings
+Perlin fill shapes: 624 distinct (grid, steps, scales), 0 fills past the cap of 2048 not listed
+   11 x   1 x  11 step 4,1,4 scale 0.0312500 0.00000  fills      4343  total     30.867 ms  58.738 ns a point
+   11 x   1 x  11 step 4,1,4 scale 0.0636329 0.00000  fills      4343  total     28.932 ms  55.055 ns a point
+   11 x   1 x  11 step 4,1,4 scale 0.125000 0.00000  fills      4343  total     27.448 ms  52.232 ns a point
+   11 x   1 x  11 step 4,1,4 scale 0.0625000 0.00000  fills      4343  total     24.590 ms  46.793 ns a point
+   11 x   1 x  11 step 4,1,4 scale 0.0318165 0.00000  fills      4343  total     24.575 ms  46.765 ns a point
+   11 x   1 x  11 step 4,1,4 scale 0.127266 0.00000  fills      4343  total     23.407 ms  44.543 ns a point
+    5 x  21 x   5 step 4,8,4 scale 0.0312500 0.0312500  fills      1472  total     20.206 ms  26.147 ns a point
+    5 x  19 x   5 step 4,8,4 scale 0.0318165 0.0318165  fills      1616  total     19.431 ms  25.314 ns a point
+    5 x  19 x   5 step 4,8,4 scale 0.0312500 0.0312500  fills      1616  total     17.924 ms  23.351 ns a point
+   11 x  11 x   1 step 4,4,1 scale 0.127266 0.127266  fills      4343  total     15.930 ms  30.314 ns a point
+    5 x  21 x   5 step 4,8,4 scale 0.0318165 0.0318165  fills      1472  total     15.280 ms  19.772 ns a point
+    5 x  25 x   5 step 4,8,4 scale 0.0312500 0.0312500  fills      1192  total     14.579 ms  19.569 ns a point
+    5 x  25 x   5 step 4,8,4 scale 0.0318165 0.0318165  fills      1192  total     14.118 ms  18.950 ns a point
+    5 x  27 x   5 step 4,8,4 scale 0.0318165 0.0318165  fills       656  total     13.359 ms  30.170 ns a point
+   11 x  11 x   1 step 4,4,1 scale 0.125000 0.125000  fills      4343  total     13.025 ms  24.785 ns a point
+    5 x  23 x   5 step 4,8,4 scale 0.0318165 0.0318165  fills      1104  total     12.918 ms  20.350 ns a point
+    5 x  31 x   5 step 4,8,4 scale 0.0318165 0.0318165  fills       524  total     12.076 ms  29.737 ns a point
+    5 x  23 x   5 step 4,8,4 scale 0.0312500 0.0312500  fills      1104  total     11.989 ms  18.887 ns a point
+   11 x  11 x   1 step 4,4,1 scale 0.0318165 0.0318165  fills      4343  total     11.722 ms  22.306 ns a point
+   11 x  11 x   1 step 4,4,1 scale 0.0625000 0.0625000  fills      4343  total     11.311 ms  21.524 ns a point
+    5 x  27 x   5 step 4,8,4 scale 0.0312500 0.0312500  fills       656  total     11.305 ms  25.532 ns a point
+   11 x  11 x   1 step 4,4,1 scale 0.0312500 0.0312500  fills      4343  total     10.997 ms  20.926 ns a point
+   11 x  11 x   1 step 4,4,1 scale 0.0636329 0.0636329  fills      4343  total     10.614 ms  20.198 ns a point
+    5 x  33 x   5 step 4,8,4 scale 0.0318165 0.0318165  fills       380  total      9.176 ms  29.270 ns a point

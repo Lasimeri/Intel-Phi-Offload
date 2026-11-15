@@ -1,0 +1,61 @@
+# request floor: K_POLY30 through pvc at small n, 120 threads asked, 2026-11-14 17:54:51
+## round 1 n 128
+round 1: status 0, slices 1, wrong 0 of 128, control 1 (want 1); ms compute 0.734 pull 1.751 push 25.944 total 28.433 wall 28.566; 0.01 GFLOP/s on the units
+round 2: status 0, slices 1, wrong 0 of 128, control 1 (want 1); ms compute 0.023 pull 1.072 push 0.245 total 1.343 wall 1.382; 0.33 GFLOP/s on the units
+round 3: status 0, slices 1, wrong 0 of 128, control 1 (want 1); ms compute 0.023 pull 1.635 push 0.398 total 2.057 wall 2.084; 0.34 GFLOP/s on the units
+PASS
+## round 1 n 1280
+round 1: status 0, slices 10, wrong 0 of 1280, control 1 (want 1); ms compute 0.026 pull 0.692 push 0.082 total 0.802 wall 0.808; 2.92 GFLOP/s on the units
+round 2: status 0, slices 10, wrong 0 of 1280, control 1 (want 1); ms compute 0.044 pull 0.149 push 0.079 total 0.274 wall 0.286; 1.73 GFLOP/s on the units
+round 3: status 0, slices 10, wrong 0 of 1280, control 1 (want 1); ms compute 0.046 pull 0.149 push 0.081 total 0.277 wall 0.289; 1.66 GFLOP/s on the units
+PASS
+## round 1 n 12800
+round 1: status 0, slices 100, wrong 0 of 12800, control 1 (want 1); ms compute 0.036 pull 0.364 push 0.080 total 0.482 wall 0.487; 21.11 GFLOP/s on the units
+round 2: status 0, slices 100, wrong 0 of 12800, control 1 (want 1); ms compute 0.053 pull 0.165 push 0.076 total 0.296 wall 0.298; 14.45 GFLOP/s on the units
+round 3: status 0, slices 100, wrong 0 of 12800, control 1 (want 1); ms compute 0.054 pull 0.157 push 0.077 total 0.289 wall 0.292; 14.30 GFLOP/s on the units
+PASS
+## round 1 n 131072
+round 1: status 0, slices 114, wrong 0 of 131072, control 1 (want 1); ms compute 0.053 pull 0.590 push 0.219 total 0.864 wall 0.869; 148.00 GFLOP/s on the units
+round 2: status 0, slices 114, wrong 0 of 131072, control 1 (want 1); ms compute 0.058 pull 0.288 push 0.206 total 0.554 wall 0.559; 135.58 GFLOP/s on the units
+round 3: status 0, slices 114, wrong 0 of 131072, control 1 (want 1); ms compute 0.054 pull 0.404 push 0.215 total 0.674 wall 0.679; 146.76 GFLOP/s on the units
+PASS
+## round 2 n 128
+round 1: status 0, slices 1, wrong 0 of 128, control 1 (want 1); ms compute 0.072 pull 0.239 push 0.156 total 0.469 wall 0.473; 0.11 GFLOP/s on the units
+round 2: status 0, slices 1, wrong 0 of 128, control 1 (want 1); ms compute 0.032 pull 0.162 push 0.062 total 0.257 wall 0.268; 0.24 GFLOP/s on the units
+round 3: status 0, slices 1, wrong 0 of 128, control 1 (want 1); ms compute 0.043 pull 0.129 push 0.063 total 0.237 wall 0.249; 0.18 GFLOP/s on the units
+PASS
+## round 2 n 1280
+round 1: status 0, slices 10, wrong 0 of 1280, control 1 (want 1); ms compute 0.035 pull 0.279 push 0.079 total 0.393 wall 0.397; 2.20 GFLOP/s on the units
+round 2: status 0, slices 10, wrong 0 of 1280, control 1 (want 1); ms compute 0.028 pull 0.148 push 0.073 total 0.250 wall 0.261; 2.73 GFLOP/s on the units
+round 3: status 0, slices 10, wrong 0 of 1280, control 1 (want 1); ms compute 0.046 pull 0.142 push 0.066 total 0.255 wall 0.261; 1.68 GFLOP/s on the units
+PASS
+## round 2 n 12800
+round 1: status 0, slices 100, wrong 0 of 12800, control 1 (want 1); ms compute 0.073 pull 0.316 push 0.159 total 0.549 wall 0.554; 10.58 GFLOP/s on the units
+round 2: status 0, slices 100, wrong 0 of 12800, control 1 (want 1); ms compute 0.042 pull 0.141 push 0.083 total 0.267 wall 0.271; 18.34 GFLOP/s on the units
+round 3: status 0, slices 100, wrong 0 of 12800, control 1 (want 1); ms compute 0.053 pull 0.153 push 0.084 total 0.291 wall 0.294; 14.54 GFLOP/s on the units
+PASS
+## round 2 n 131072
+round 1: status 0, slices 114, wrong 0 of 131072, control 1 (want 1); ms compute 0.040 pull 0.402 push 0.226 total 0.670 wall 0.675; 198.97 GFLOP/s on the units
+round 2: status 0, slices 114, wrong 0 of 131072, control 1 (want 1); ms compute 0.053 pull 0.294 push 0.213 total 0.562 wall 0.567; 147.01 GFLOP/s on the units
+round 3: status 0, slices 114, wrong 0 of 131072, control 1 (want 1); ms compute 0.047 pull 0.292 push 0.274 total 0.616 wall 0.620; 167.15 GFLOP/s on the units
+PASS
+## round 3 n 128
+round 1: status 0, slices 1, wrong 0 of 128, control 1 (want 1); ms compute 0.025 pull 0.382 push 0.072 total 0.481 wall 0.486; 0.31 GFLOP/s on the units
+round 2: status 0, slices 1, wrong 0 of 128, control 1 (want 1); ms compute 0.044 pull 0.147 push 0.066 total 0.258 wall 0.269; 0.18 GFLOP/s on the units
+round 3: status 0, slices 1, wrong 0 of 128, control 1 (want 1); ms compute 0.044 pull 0.161 push 0.077 total 0.284 wall 0.295; 0.17 GFLOP/s on the units
+PASS
+## round 3 n 1280
+round 1: status 0, slices 10, wrong 0 of 1280, control 1 (want 1); ms compute 0.035 pull 0.231 push 0.074 total 0.342 wall 0.345; 2.18 GFLOP/s on the units
+round 2: status 0, slices 10, wrong 0 of 1280, control 1 (want 1); ms compute 0.047 pull 0.147 push 0.077 total 0.273 wall 0.283; 1.63 GFLOP/s on the units
+round 3: status 0, slices 10, wrong 0 of 1280, control 1 (want 1); ms compute 0.048 pull 0.149 push 0.090 total 0.287 wall 0.298; 1.61 GFLOP/s on the units
+PASS
+## round 3 n 12800
+round 1: status 0, slices 100, wrong 0 of 12800, control 1 (want 1); ms compute 0.047 pull 0.293 push 0.092 total 0.433 wall 0.437; 16.32 GFLOP/s on the units
+round 2: status 0, slices 100, wrong 0 of 12800, control 1 (want 1); ms compute 0.052 pull 0.147 push 0.091 total 0.292 wall 0.295; 14.71 GFLOP/s on the units
+round 3: status 0, slices 100, wrong 0 of 12800, control 1 (want 1); ms compute 0.032 pull 0.142 push 0.107 total 0.282 wall 0.286; 24.21 GFLOP/s on the units
+PASS
+## round 3 n 131072
+round 1: status 0, slices 114, wrong 0 of 131072, control 1 (want 1); ms compute 0.047 pull 0.597 push 0.234 total 0.880 wall 0.886; 166.47 GFLOP/s on the units
+round 2: status 0, slices 114, wrong 0 of 131072, control 1 (want 1); ms compute 0.051 pull 0.300 push 0.281 total 0.634 wall 0.639; 154.58 GFLOP/s on the units
+round 3: status 0, slices 114, wrong 0 of 131072, control 1 (want 1); ms compute 0.038 pull 0.333 push 0.225 total 0.598 wall 0.601; 204.91 GFLOP/s on the units
+PASS

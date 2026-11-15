@@ -1,0 +1,22 @@
+--worker.log
+cdma: channel 7 carries the pull: ring and landing area at 0x1b2400000, the window at 0x8100000000; DCR found 0x810d, tail 0
+cdma: channel 7: DCR 0x810d, head 4, tail 4, DSTAT 0x4, DCHERR 0, DRAR 0x1001/0xb2400000; submitted 1, status word 1, error 0
+resident: pool of 128 huge page(s), 256 MiB, frames read; address reservation (1 GiB pieces, or the error): 43967
+slots: 1 slot processes of 59 core(s), 2 thread(s) a core; the wide pool keeps 60 core(s)
+slot 0: cores 0 to 58, pool threads 118, polling
+exec: 0 huge pages pooled
+phi-vpu-worker: 121 threads pinned (120 in the pool plus this one), polling
+seq=1 kernel=48 n=9 threads=120 status=0 pull=1.622ms compute=16.169ms push=1.019ms
+seq=2 kernel=48 n=9 threads=120 status=0 pull=1.273ms compute=18.463ms push=2.370ms
+--dmesg tail
+[731002.229852] phi-vpu-worker[39830]: segfault at 7e0000200000 ip 00000000004158d5 sp 00007ffd3dc2d0c8 error 4 in phi-vpu-worker[158d5,401000+21000] likely on CPU 242 (core 60, socket 0)
+[731002.230685] Code: 00 00 00 62 f1 78 08 29 9f c0 00 00 00 48 81 c6 00 01 00 00 48 81 c7 00 01 00 00 48 83 ea 04 48 83 fa 04 73 98 48 85 d2 74 21 <62> f1 78 08 28 86 00 00 00 00 62 f1 78 08 29 87 00 00 00 00 48 83
+[731340.699106] phi-vpu-worker[4789]: segfault at 7e0000200000 ip 00000000004158d5 sp 00007ffd9e9582e8 error 4 in phi-vpu-worker[158d5,401000+21000] likely on CPU 242 (core 60, socket 0)
+[731340.699910] Code: 00 00 00 62 f1 78 08 29 9f c0 00 00 00 48 81 c6 00 01 00 00 48 81 c7 00 01 00 00 48 83 ea 04 48 83 fa 04 73 98 48 85 d2 74 21 <62> f1 78 08 28 86 00 00 00 00 62 f1 78 08 29 87 00 00 00 00 48 83
+--locks
+-rw-------    1 root     root             0 Nov  6 11:29 /tmp/phi-cdma.lock
+-rw-------    1 root     root             0 Nov 13 18:44 /tmp/phi-cdma2.lock
+-rw-------    1 root     root             0 Nov 13 18:42 /tmp/phi-cdma3.lock
+-rw-------    1 root     root             0 Nov  8 12:13 /tmp/phi-cdma5.lock
+-rw-------    1 root     root             0 Nov 13 18:44 /tmp/phi-cdma6.lock
+HugePages_Total:     768 HugePages_Free:      633 HugePages_Rsvd:        0 

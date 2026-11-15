@@ -1,0 +1,15 @@
+# gate5 card, jar phioffload-0.5.0.jar sha256 d2bc2f5b822dfe30, 2026-11-14 21:59:13
+ON, no fallback            15 threads x 40 chunks in 1.29 s: fills 34290, floats differing from the game 0; from a lattice 31281, on demand 3009, by the host 0; predictable fills after warm-up 26220 (by the host 0), unpredictable 1890 (by the host 0), in column queries 4800 (by the host 0); check compared 0, different 0; errors 0: ok
+ON, fallback to the host   15 threads x 40 chunks in 0.54 s: fills 34290, floats differing from the game 0; from a lattice 26889, on demand 0, by the host 7401; predictable fills after warm-up 26220 (by the host 0), unpredictable 1890 (by the host 1890), in column queries 4800 (by the host 4800); check compared 0, different 0; errors 0: ok
+CHECK                      15 threads x 40 chunks in 0.55 s: fills 34290, floats differing from the game 0; from a lattice 26901, on demand 0, by the host 7389; predictable fills after warm-up 26220 (by the host 0), unpredictable 1890 (by the host 1890), in column queries 4800 (by the host 4800); check compared 125495114, different 0; errors 0: ok
+offload: check
+offload stages: biomes 1800, terrain 1800, column 600; lattices learned 214; asks 4080 of 34.4 lattices each, built in 0.073 ms; internal faults 0
+offload ahead of need: asked 1755, used 1755 (0 already answered when the stage began), dropped 0; held now 0 (0.0 MB)
+offload fills: served from a lattice 85071; sent to the card on demand 1809 in a stage + 1200 outside one (3.639 ms each); run by the host's code 2790 in a stage + 12000 outside one; points from the card 380263706
+offload a stage waited 3.355 ms for its floats; errors 0
+offload check: 125495114 card floats compared with the game's own, 0 different
+card link: answering
+card requests 1271 carrying 7089 tickets (5.58 a request; 5334 of them urgent), 288.2 records and 365079 floats a request; waiting now 0; retries 0, tickets failed 0
+card request, host side: stage 0.058 ms, round trip 1.185 ms, copy out 0.142 ms; a ticket waited 1.143 ms in the queue; 126.0 kB in a request
+card request, the card's own clocks: total 1.161 ms = pull 0.207 + compute 0.317 + push 0.607 + rest 0.030
+PASS

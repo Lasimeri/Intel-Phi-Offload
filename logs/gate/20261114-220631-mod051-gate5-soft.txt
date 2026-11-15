@@ -1,0 +1,18 @@
+mcsoft: polling $SCRATCH/softwin (64 MiB) for 600 s
+# gate5 soft, jar phioffload-0.5.1.jar sha256 c408a9c4101a1cf6, 2026-11-14 22:06:32
+ON, no fallback            6 threads x 30 chunks in 0.91 s: fills 10284, floats differing from the game 0; from a lattice 9306, on demand 978, by the host 0; predictable fills after warm-up 7728 (by the host 0), unpredictable 564 (by the host 0), in column queries 1440 (by the host 0); check compared 0, different 0; errors 0: ok
+ON, fallback to the host   6 threads x 30 chunks in 0.46 s: fills 10284, floats differing from the game 0; from a lattice 7998, on demand 0, by the host 2286; predictable fills after warm-up 7728 (by the host 0), unpredictable 564 (by the host 564), in column queries 1440 (by the host 1440); check compared 0, different 0; errors 0: ok
+CHECK                      6 threads x 30 chunks in 0.48 s: fills 10284, floats differing from the game 0; from a lattice 7995, on demand 0, by the host 2289; predictable fills after warm-up 7728 (by the host 0), unpredictable 564 (by the host 564), in column queries 1440 (by the host 1440); check compared 37323322, different 0; errors 0: ok
+offload: check
+offload stages: biomes 540, terrain 540, column 180; lattices learned 172; asks 1216 of 26.3 lattices each, built in 0.060 ms; internal faults 0
+offload ahead of need: asked 522, used 522 (0 already answered when the stage began), dropped 0; held now 0 (0.0 MB)
+offload fills: served from a lattice 25299; sent to the card on demand 618 in a stage + 360 outside one (2.724 ms each); run by the host's code 975 in a stage + 3600 outside one; points from the card 113431266
+offload a stage waited 4.628 ms for its floats; errors 0; fills the game's code finished while the server closed 0
+offload check: 37323322 card floats compared with the game's own, 0 different
+card link: answering
+card requests 995 carrying 2194 tickets (2.21 a request; 1672 of them urgent), 100.0 records and 131247 floats a request; waiting now 0; retries 0, tickets failed 0
+card request, host side: stage 0.066 ms, round trip 1.468 ms, copy out 0.040 ms; a ticket waited 1.304 ms in the queue; 41.8 kB in a request
+card request, the card's own clocks: total 1.385 ms = pull 0.030 + compute 1.311 + push 0.042 + rest 0.001
+card link: waited for the card 0 times, 0.0 s in all; a request fails after 3 attempts
+PASS
+rc 0

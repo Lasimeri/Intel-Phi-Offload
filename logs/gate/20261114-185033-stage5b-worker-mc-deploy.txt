@@ -1,0 +1,35 @@
+# stage 5b: worker with K_MC_PERLIN (md5 da9dbbb922bb) on card 0, 2026-11-14 18:50:33
+phictl put: 277944 bytes
+ 5315 R    ./phi-vpu-worker-mc -v -e 0 -O -S 1 -C 59 -T 2 -R 128 -s 10
+ 5316 R    ./phi-vpu-worker-mc -v -e 0 -O -S 1 -C 59 -T 2 -R 128 -s 10
+ 5555 S    sh -c ps -o pid,stat,args | grep "phi-vpu-worke[r]" | cut -
+da9dbbb922bb1f7a37552039e3d8aef2  /opt/phi/vpu/phi-vpu-worker-mc
+26bb6811e274f1912b8142304d53aef0  /opt/phi/vpu/phi-vpu-worker
+HugePages_Total:     768 HugePages_Free:      635 
+slot 0: cores 0 to 58, pool threads 118, polling
+exec: 0 huge pages pooled
+phi-vpu-worker: 121 threads pinned (120 in the pool plus this one), polling
+## ping
+ping: 100 x 1 slots on card 0
+slot 0: 100 done min 7.3 us median 8 us p99 861 us max 861.9 us mean 16.8 us, timeouts 0
+all slots: 100 done min 7.3 us median 8 us p99 861 us max 861.9 us mean 16.8 us, timeouts 0
+## old kind, regression: K_POLY30
+round 1: status 0, slices 119, wrong 0 of 1048576, control 1 (want 1); ms compute 2.677 pull 3.619 push 1.843 total 42.149 wall 42.340; 23.51 GFLOP/s on the units
+round 2: status 0, slices 119, wrong 0 of 1048576, control 1 (want 1); ms compute 0.675 pull 2.084 push 1.511 total 4.273 wall 4.294; 93.19 GFLOP/s on the units
+PASS
+## slot: K_LOAD + K_FEXEC
+fexec: blob loaded at card address 54ffb7460000
+fexec: WRONG result at run 1: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 2: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 3: rax 0 lane0 bits 0 exit kind 0
+fexec: WRONG result at run 4: rax 0 lane0 bits 0 exit kind 0
+fexec: 100 runs on slot 0 of card 0: min 470.0 us median 580 us p99 4213 us max 4213.4 us, wrong results 100
+ggml-phi: fexec: FAIL
+## new kind: K_MC_PERLIN against the game
+mcfills: 9 fills, 318740 points, request 16640 bytes, output 1550720 bytes, threads asked 120
+round 1: status 0, slices 120, wrong 0 of 318740, control 1 (want 1); ms compute 17.638 pull 0.722 push 2.434 total 20.799 wall 20.895; 55.34 ns a point on the pool
+round 2: status 0, slices 120, wrong 0 of 318740, control 1 (want 1); ms compute 17.666 pull 0.525 push 0.854 total 19.049 wall 19.136; 55.43 ns a point on the pool
+round 3: status 0, slices 120, wrong 0 of 318740, control 1 (want 1); ms compute 17.694 pull 0.589 push 1.566 total 19.853 wall 19.943; 55.51 ns a point on the pool
+round 4: status 0, slices 120, wrong 0 of 318740, control 1 (want 1); ms compute 17.682 pull 0.580 push 1.874 total 20.138 wall 20.231; 55.47 ns a point on the pool
+PASS
+rc=0

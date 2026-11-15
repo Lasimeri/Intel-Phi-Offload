@@ -1,0 +1,23 @@
+mcsoft: polling $SCRATCH/softwin-late (64 MiB) for 1 s
+mcsoft: served 0 requests (0 fills, 0 floats), refused 0
+# gate5 soft-late, jar phioffload-0.5.1.jar sha256 c408a9c4101a1cf6, 2026-11-14 22:06:37
+[22:06:39] [phioffload-card/WARN]: phioffload: the card does not answer (the card did not answer: no reply from the card within 1.0 s); world generation waits for it: 1 tickets in this request, 3 queued behind it
+mcsoft: polling $SCRATCH/softwin-late (64 MiB) for 600 s
+[22:06:44] [phioffload-card/INFO]: phioffload: the card answers again after 5 s; generation goes on
+late card: the link repeated its request 3 times over 6.44 s before the worker came back
+ON, no fallback            4 threads x 12 chunks in 6.44 s: fills 2744, floats differing from the game 0; from a lattice 2332, on demand 412, by the host 0; predictable fills after warm-up 1840 (by the host 0), unpredictable 152 (by the host 0), in column queries 384 (by the host 0); check compared 0, different 0; errors 0: ok
+ON, fallback to the host   4 threads x 12 chunks in 0.14 s: fills 2744, floats differing from the game 0; from a lattice 2015, on demand 0, by the host 729; predictable fills after warm-up 1840 (by the host 0), unpredictable 152 (by the host 152), in column queries 384 (by the host 384); check compared 0, different 0; errors 0: ok
+CHECK                      4 threads x 12 chunks in 0.15 s: fills 2744, floats differing from the game 0; from a lattice 2018, on demand 0, by the host 726; predictable fills after warm-up 1840 (by the host 0), unpredictable 152 (by the host 152), in column queries 384 (by the host 384); check compared 9435470, different 0; errors 0: ok
+offload: check
+offload stages: biomes 144, terrain 144, column 48; lattices learned 140; asks 307 of 22.2 lattices each, built in 0.119 ms; internal faults 0
+offload ahead of need: asked 132, used 132 (0 already answered when the stage began), dropped 0; held now 0 (0.0 MB)
+offload fills: served from a lattice 6365; sent to the card on demand 316 in a stage + 96 outside one (60.596 ms each); run by the host's code 495 in a stage + 960 outside one; points from the card 29217178
+offload a stage waited 3.067 ms for its floats; errors 0; fills the game's code finished while the server closed 0
+offload check: 9435470 card floats compared with the game's own, 0 different
+card link: answering
+card requests 512 carrying 719 tickets (1.40 a request; 587 of them urgent), 47.6 records and 63683 floats a request; waiting now 0; retries 3, tickets failed 0
+card request, host side: stage 0.019 ms, round trip 0.810 ms, copy out 0.023 ms; a ticket waited 34.259 ms in the queue; 19.6 kB in a request
+card request, the card's own clocks: total 0.736 ms = pull 0.017 + compute 0.696 + push 0.021 + rest 0.001
+card link: waited for the card 1 times, 5.0 s in all; a request fails after 3 attempts
+PASS
+rc 0

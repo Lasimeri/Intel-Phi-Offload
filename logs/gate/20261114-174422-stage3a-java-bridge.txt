@@ -1,0 +1,21 @@
+# stage 3a: Java 25 FFM -> libpvc.so -> K_POLY30 on the pool, card 0, 2026-11-14 17:44:22
+## interleave round 1, n 1048576
+round 1: n 1048576, slices 119, status 0, wrong 0, control 1 (want 1); ms compute 1.369 pull 2.792 push 1.570 total 5.735 wall 8.266
+round 2: n 1048576, slices 119, status 0, wrong 0, control 1 (want 1); ms compute 0.091 pull 2.222 push 1.375 total 3.691 wall 3.796
+PASS
+rc=0
+## interleave round 1, n 16777216
+round 1: n 16777216, slices 120, status 0, wrong 0, control 1 (want 1); ms compute 2.084 pull 20.583 push 20.009 total 42.682 wall 44.958
+round 2: n 16777216, slices 120, status 0, wrong 0, control 1 (want 1); ms compute 2.087 pull 20.910 push 20.447 total 43.450 wall 43.816
+PASS
+rc=0
+## interleave round 2, n 1048576
+round 1: n 1048576, slices 119, status 0, wrong 0, control 1 (want 1); ms compute 0.113 pull 3.994 push 1.402 total 5.512 wall 7.595
+round 2: n 1048576, slices 119, status 0, wrong 0, control 1 (want 1); ms compute 0.100 pull 2.938 push 5.600 total 8.643 wall 8.787
+PASS
+rc=0
+## interleave round 2, n 16777216
+round 1: n 16777216, slices 120, status 0, wrong 0, control 1 (want 1); ms compute 2.075 pull 20.054 push 20.290 total 42.425 wall 44.843
+round 2: n 16777216, slices 120, status 0, wrong 0, control 1 (want 1); ms compute 2.227 pull 20.303 push 34.480 total 57.016 wall 57.695
+PASS
+rc=0

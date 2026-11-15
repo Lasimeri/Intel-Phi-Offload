@@ -1,0 +1,25 @@
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/fexec.S: Assembler messages:
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/mvex.inc:19: Warning: ignoring incorrect section type for .note.GNU-stack
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/mvex.inc:19: Warning: ignoring changed section type for .note.GNU-stack
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/exec.S: Assembler messages:
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/mvex.inc:19: Warning: ignoring incorrect section type for .note.GNU-stack
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/mvex.inc:19: Warning: ignoring changed section type for .note.GNU-stack
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/matmul.S: Assembler messages:
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/mvex.inc:19: Warning: ignoring incorrect section type for .note.GNU-stack
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/mvex.inc:19: Warning: ignoring changed section type for .note.GNU-stack
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/rows.S: Assembler messages:
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/mvex.inc:19: Warning: ignoring incorrect section type for .note.GNU-stack
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/mvex.inc:19: Warning: ignoring changed section type for .note.GNU-stack
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/dmabench.S: Assembler messages:
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/mvex.inc:19: Warning: ignoring incorrect section type for .note.GNU-stack
+/media/1TB-NVMe/Xeon-Phi/Intel Phi Offload/wrapper/card/vpu/mvex.inc:19: Warning: ignoring changed section type for .note.GNU-stack
+build rc=0
+total 308
+-rwxr-xr-x 1 lasimeri lasimeri  33752 Nov 14 17:41 phi-vpu-dmabench
+-rwxr-xr-x 1 lasimeri lasimeri 277312 Nov 14 17:41 phi-vpu-worker
+26bb6811e274f1912b8142304d53aef0  out/card/base/phi-vpu-worker
+26bb6811e274f1912b8142304d53aef0  $HOME/llama-phi-cuda/Intel-Phi-AVX-512-C/host/asm/out/phi-vpu-worker
+IDENTICAL to the llama clone's worker
+out/card/base/phi-vpu-worker: 1 executable section(s) [.text], 20634 instructions
+severity    count  reason                   example
+result: 0 illegal, 0 suspect, 8349 KNC vector

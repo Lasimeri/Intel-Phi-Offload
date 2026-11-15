@@ -1,0 +1,14 @@
+# stage 5a, builtin mode: mc_perlin_fill on card 0 against the game, 2026-11-14 18:46:26
+phictl put: 52696 bytes
+fill 0: 16 x 384 x 16, 98304 points, wrong 0
+fill 1: 5 x 49 x 5, 1225 points, wrong 0
+fill 2: 5 x 49 x 5, 1225 points, wrong 0
+fill 3: 5 x 49 x 5, 1225 points, wrong 0
+fill 4: 17 x 33 x 17, 9537 points, wrong 0
+fill 5: 1 x 1 x 1, 1 points, wrong 0
+fill 6: 3 x 16 x 2, 96 points, wrong 0
+fill 7: 2 x 17 x 3, 102 points, wrong 0
+fill 8: 65 x 49 x 65, 207025 points, wrong 0
+perlin_replay: 9 fills, 318740 points, wrong 0, control 1 (want 1); best of 3: 21820.6 us, 68.46 ns a point, one thread
+PASS
+rc=0

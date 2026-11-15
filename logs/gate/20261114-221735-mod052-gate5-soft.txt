@@ -1,0 +1,31 @@
+mcsoft: polling $SCRATCH/softwin (64 MiB) for 600 s
+# gate5 soft, jar phioffload-0.5.2.jar sha256 33b7cbf0427e695b, 2026-11-14 22:17:37
+ON, no fallback            6 threads x 30 chunks in 1.02 s: fills 11364, floats differing from the game 0; from a lattice 10355, on demand 1009, by the host 0; predictable fills after warm-up 8664 (by the host 0), unpredictable 564 (by the host 0), in column queries 1440 (by the host 0); check compared 0, different 0; errors 0: ok
+ON, fallback to the host   6 threads x 30 chunks in 0.59 s: fills 11364, floats differing from the game 0; from a lattice 9039, on demand 0, by the host 2325; predictable fills after warm-up 8664 (by the host 0), unpredictable 564 (by the host 564), in column queries 1440 (by the host 1440); check compared 0, different 0; errors 0: ok
+CHECK                      6 threads x 30 chunks in 0.61 s: fills 11364, floats differing from the game 0; from a lattice 9030, on demand 0, by the host 2334; predictable fills after warm-up 8664 (by the host 0), unpredictable 564 (by the host 564), in column queries 1440 (by the host 1440); check compared 37447768, different 0; errors 0: ok
+offload: check
+offload stages: biomes 540, terrain 540, column 180; lattices learned 196; asks 1215 of 31.4 lattices each, built in 0.071 ms; internal faults 0
+offload ahead of need: asked 522, used 522 (0 already answered when the stage began), dropped 0; held now 0 (0.0 MB)
+offload fills: served from a lattice 28424; sent to the card on demand 649 in a stage + 360 outside one (2.989 ms each); run by the host's code 1059 in a stage + 3600 outside one; points from the card 113815778
+offload a stage waited 6.118 ms for its floats; errors 0; fills the game's code finished while the server closed 0
+offload check: 37447768 card floats compared with the game's own, 0 different
+offload fills no lattice covered, inside a stage: 76 kinds, 0 more not listed; the most frequent:
+       540  terrain, 1 x 20 x 1 step 1,8,1 scale 0.0208333 0.125: far from its chunk, never predicted
+        72  terrain, 5 x 49 x 5 step 4,8,4 scale 0.00390625 0.5: the stage had no floats from the card
+        72  terrain, 5 x 49 x 5 step 4,8,4 scale 0.125 0.03125: the stage had no floats from the card
+        36  terrain, 11 x 1 x 11 step 4,1,4 scale 0.03125 0.33333334: the stage had no floats from the card
+        36  terrain, 11 x 11 x 1 step 4,4,1 scale 0.33333334 0.0208333: the stage had no floats from the card
+        36  terrain, 5 x 13 x 5 step 4,8,4 scale 0.0106055 0.00397706: the stage had no floats from the card
+        36  terrain, 5 x 13 x 5 step 4,8,4 scale 0.03125 0.33333334: the stage had no floats from the card
+        36  terrain, 3 x 17 x 3 step 8,4,8 scale 0.33333334 0.0208333: the stage had no floats from the card
+        36  terrain, 16 x 384 x 16 step 1,1,1 scale 0.00397706 0.00390625: the stage had no floats from the card
+        36  terrain, 3 x 17 x 3 step 8,4,8 scale 9.94265E-4 0.0636329: the stage had no floats from the card
+        36  terrain, 11 x 11 x 1 step 4,4,1 scale 9.94265E-4 0.0636329: the stage had no floats from the card
+        36  terrain, 11 x 1 x 11 step 4,1,4 scale 0.0208333 0.125: the stage had no floats from the card
+card link: answering
+card requests 1029 carrying 2224 tickets (2.16 a request; 1702 of them urgent), 125.9 records and 170643 floats a request; waiting now 0; retries 0, tickets failed 0
+card request, host side: stage 0.062 ms, round trip 1.773 ms, copy out 0.054 ms; a ticket waited 1.736 ms in the queue; 50.3 kB in a request
+card request, the card's own clocks: total 1.702 ms = pull 0.039 + compute 1.610 + push 0.051 + rest 0.002
+card link: waited for the card 0 times, 0.0 s in all; a request fails after 3 attempts
+PASS
+rc 0
