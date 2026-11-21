@@ -13,6 +13,40 @@ What was not measured is listed under [Limits and open problems](#limits-and-ope
 
 This project is not affiliated with Mojang or Microsoft. The repository holds no game code.
 
+## Version 0.6.1: the density program on the card
+
+This tree builds mod 0.6.1 (`mod/build/libs/phioffload-0.6.1.jar`). Everything below this section
+describes 0.5.2 and stays true for the Perlin fills. Beyond them, 0.6.1 moves the whole density
+program of a chunk (the game's `finalDensity`, a tree of compiled samplers, 237 nodes in the
+overworld once folded) to the card as worker request kind 49 (`K_MC_DP`, `src/card/dpworker.c`):
+
+- `src/card/dp/`: the kernels, one source for the host (clang) and the card (`-DKNCV_CARD`), on the
+  vector layer `kncv.h`: arithmetic with correctly rounded division and square root built from
+  `vrcp23ps`/`vrsqrt23ps` and fused residuals, splines, interpolation, noise, the flattener and its
+  interpreter (`flatten.c`, `link.c`), aquifers, block storage with heightmaps, the terrain job
+  (`terrain.c`) and a surface-rule evaluator (`surface.c`, not yet used by the mod).
+- `mod/`: the mixin `DensityFillServe` serves `doFill`'s one `finalDensity` volume from the card;
+  `dp/card/` flattens the program once per world, asks for chunks ahead, cuts each chunk into pieces
+  on the program's cell boundaries so that one chunk spreads over several card threads, and predicts
+  which chunks carry structure beards (those the game still computes itself).
+- `src/card/patch-wrapper-kind49.sh` adds kind 49 to the wrapper's worker;
+  `patches/wrapper-kinds-48-49.patch` is the resulting change to Intel-Phi-AVX-512-C `e56d8a5`.
+
+| Claim (2026-11-15 unless stated) | State | Evidence |
+| --- | --- | --- |
+| Every kernel equals the game's classes on the host | spline 16,384,000, blocks 173,953,024, aquifer 114,032,640, arith 355,166,288, flatten 171,857,760, link 160,454,496, terrain 614,727,680 values compared, 0 different | rerun 2026-11-21: `restore/gate-logs/`, `logs/gate/20261121-*` |
+| Whole density programs on one card thread | 51 programs, 357 volumes, 10,568,142 floats, 0 different | session record; log not in the repository |
+| Kind 49 on the card's 120 threads through the worker protocol | 120 chunks, 0 of 11,796,480 floats wrong | session record; log not in the repository |
+| Mod 0.6.1 against the game, real card, check mode | 26,132,480 floats compared, 0 different | session record; log not in the repository |
+| One live session of 0.6.1 (view distance 96) | 2,232 chunks; 2,133 densities from the card, 99 by the game (structure beards); 0 errors | session record; profile not in the repository |
+| Faster than 0.5.2 | **No.** The fill stage took 21.481 ms a chunk (0.5.2: 11.267 ms): the host waited 15.5 ms a chunk for answers, while the card's pool was busy about 3 % of the time | session record (the 3 % is arithmetic from the profile) |
+| The card worker built from this tree | **Not verified.** Built with today's compiler it differs from the worker run on 2026-11-15 (380,144 B against 376,048 B) | `restore/REPORT.md` |
+
+The working tree of 0.6.x was lost before it was committed, and was rebuilt on 2026-11-21 from the
+recorded sessions that wrote it. The mod built from it is byte-identical to the 0.6.1 jar used on
+2026-11-15 (293,764 B, sha256 `a5720daa...4ba1a1`, 79 of 79 entries); most logs of 2026-11-15 could
+not be recovered. Method, proofs and every gap: `restore/REPORT.md`.
+
 ## Status
 
 | Claim | State | Evidence |
@@ -220,16 +254,18 @@ Intel-Phi-AVX-512-C set up as that repository describes.
 git clone https://github.com/Lasimeri/Intel-Phi-AVX-512-C wrapper
 git -C wrapper checkout e56d8a5
 git -C wrapper apply ../patches/wrapper-kind48.patch
+bash src/card/patch-wrapper-kind49.sh
 
-# 2. The host client library (it rides inside the mod's jar)
+# 2. The host libraries (both ride inside the mod's jar) and the software worker out/soft/mcsoft
 mkdir -p out/host
 gcc -std=gnu11 -O2 -Wall -Wextra -Werror -ffp-contract=off -fPIC -shared \
     -I wrapper/card/vpu -o out/host/libpvc.so src/host/pvc.c src/host/pvc_api.c
+bash out/harness/modglue/build-native.sh
 
-# 3. The card worker with kind 48: out/card/mc/phi-vpu-worker-mc
+# 3. The card worker with kinds 48 and 49: out/card/mc/phi-vpu-worker-mc
 bash src/card/build-worker.sh
 
-# 4. The mod: mod/build/libs/phioffload-0.5.2.jar
+# 4. The mod: mod/build/libs/phioffload-0.6.1.jar
 cd mod && ./gradlew build
 ```
 
@@ -238,11 +274,13 @@ wrapper's original worker, and started with `-v -e 0 -O -S 1 -C 59 -T 2 -R 128 -
 huge pages. The jar goes into the game's `mods` folder with Fabric Loader 0.20.1 and Fabric API
 0.166.2+26.3; replace it only while the game is closed.
 
-`build-worker.sh` compiles the kernel with the KNC builtins by default. `MC_GENERIC=1` compiles it
-with plain vector operators instead, which needs the compiler change in
-`out/llvm/0018-x86-knc-generic-float32-vector-arithmetic.patch` (generic `fadd`, `fsub`, `fmul`,
-`fma` on 16 x float32 selected as KNC vector instructions). That patch is not part of the
-Intel-Phi-LLVM repository.
+`build-worker.sh` compiles the Perlin kernel with the KNC builtins by default; `MC_GENERIC=1`
+compiles it with plain vector operators instead. The density kernels of `src/card/dp/` are always
+written with plain vector operators, and need the compiler change that landed in Intel-Phi-LLVM as
+`patches/0018-x86-knc-generic-vector-operations.patch` (commit `81471a8`): generic float32, float64
+and int32 vector operations selected as KNC vector instructions. The file
+`out/llvm/0018-x86-knc-generic-float32-vector-arithmetic.patch` is an earlier, float32-only draft of
+it.
 
 ## Gates
 

@@ -1,0 +1,18 @@
+command: bench.sh ; java -Xmx1g TerrainBench out/harness/terrain/libterrain-native.so 200 5 20261115
+date: 2026-11-15 06:56:25
+check before timing, chunk -1 -4: game loop vs doFill differences 0, stage vs doFill differences 0
+timing on the host (not the card): 200 overworld chunks, 5 interleaved rounds, microseconds a chunk, median (min to max)
+  game doFill loop, density given                    1933.7   (1903.3 to 2528.0)
+  TerrainStage, one kernel call (dp_terrain_chunk)   2457.5   (2343.8 to 2523.7)
+    of which AquiferTables.build (Java sampling)     1607.4   (1551.9 to 1651.5)
+    of which params assembly + density copy in         41.1   (34.4 to 68.4)
+    of which check + per-cell setup (prepare)           8.1   (7.1 to 17.4)
+    of which kernel (aquifer + blocks, one call)      656.0   (620.2 to 659.8)
+    of which BulkSections.install (PUBLIC)            138.4   (129.7 to 139.2)
+  TerrainStage, kernel split in two calls            2394.8   (2345.8 to 2663.0)
+    of which aquifer kernel (dp_aquifer_chunk)        535.0   (519.9 to 590.7)
+    of which blocks kernel (dp_blocks_chunk)          108.3   (104.2 to 123.5)
+    of which tables + assembly + prepare + install   1749.5   (1719.9 to 1946.8)
+  float[] copy out of the game's DensityBuffer        102.3   (3 repetitions a chunk, one pass)
+ratio game loop / stage (host kernel): 0.79; stage plus the density copy: 2559.8 us, ratio 0.76
+exit status of the pipeline: 0

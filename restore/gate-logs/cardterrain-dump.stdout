@@ -1,0 +1,6 @@
+overworld         height 384, program 261632 bytes (237 nodes), chunks 20 (oceans 3, mountains 2, cave-rich 6); stage vs the game's doFill: positions 1,966,080 compared, all quantities different 0, marked positions game 209 stage 209
+nether            height 128, program 48128 bytes (17 nodes), chunks 14 (oceans 0, mountains 0, cave-rich 11); stage vs the game's doFill: positions 458,752 compared, all quantities different 0, marked positions game 0 stage 0
+caves             height 192, program 48128 bytes (17 nodes), chunks 14 (oceans 0, mountains 0, cave-rich 11); stage vs the game's doFill: positions 688,128 compared, all quantities different 0, marked positions game 0 stage 0
+floating_islands  height 256, program 48128 bytes (17 nodes), chunks 14 (oceans 0, mountains 12, cave-rich 12); stage vs the game's doFill: positions 917,504 compared, all quantities different 0, marked positions game 0 stage 0
+DumpTerrain: seed 20261115, presets 4, chunks 62, positions compared stage vs game 4030464, different 0, bytes 39418432
+-rw-r--r-- 1 lasimeri lasimeri 39418432 Nov 21 08:22 /media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/harness/cardterrain/terrain-cases.bin

@@ -1,0 +1,2 @@
+# the aquifer layout generator: compiled and run as the recording did (clang line of the event), binary kept in vscratch
+clang -std=gnu11 -O2 -Wall -Wextra -Werror -Isrc/card/dp -Isrc/card -o "$VS/genlayout-aquifer" out/harness/aquifer/genlayout.c && "$VS/genlayout-aquifer" > mod/src/main/java/io/github/lasimeri/phioffload/dp/aquifer/AquiferLayout.java

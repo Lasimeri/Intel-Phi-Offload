@@ -1,5 +1,6 @@
 package io.github.lasimeri.phioffload.mixin;
 
+import io.github.lasimeri.phioffload.dp.card.DensityCard;
 import io.github.lasimeri.phioffload.offload.Offload;
 import io.github.lasimeri.phioffload.trace.Trace;
 import java.util.OptionalInt;
@@ -37,7 +38,9 @@ public abstract class ChunkGeneratorTrace {
     @Inject(method = "buildTerrain", at = @At("HEAD"))
     private void phioffload$buildTerrainQueued(ChunkAccess chunk, Blender blender, RandomState randomState, StructureManager structureManager,
         BiomeManager biomeManager, WorldGenRegion region, Set<Holder<Biome>> possibleBiomes, CallbackInfoReturnable<CompletableFuture<ChunkAccess>> cir) {
-        Offload.prefetch(Offload.TERRAIN, this, chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ());
+        // The density from the card first: a chunk whose density is asked from it asks the terrain stage's short recipe (no density lattices), any other the full terrain lattices.
+        boolean card = DensityCard.aheadFor(this, randomState, chunk, structureManager);
+        Offload.prefetch(card ? Offload.TERRAIN_DP : Offload.TERRAIN, this, chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ());
     }
 
     @Inject(method = "lambda$buildTerrain$0", at = @At("HEAD"))

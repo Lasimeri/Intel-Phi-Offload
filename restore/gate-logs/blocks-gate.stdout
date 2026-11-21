@@ -1,0 +1,29 @@
+asan_test: 600 chunks compared, 0 different, 0 params refused by the check (must be 0, 0)
+blocks gate: pool of 597 states, 2400 random chunks, 36 real chunks per dimension, JVM 27.0.1.0.3
+  real overworld: 36 chunks, 0.7 s
+  real nether: 36 chunks, 0.1 s
+  real end: 36 chunks, 0.1 s
+chunks compared: 2400 random + 108 real = 2508, 10.8 s
+post_bit chunks compared: 2281 random + 108 real (doFill's per-block fluid-update flag) = 2389
+post_bit kernel (K)    (a) 165,265,408/0  (b) 161,392/0  (c) 4,778/0  (d) 40,348/0  (e) 40,348/0   [compared/different]
+post_bit PUBLIC (H)    (a) 165,265,408/0  (b) 161,392/0  (c) 4,778/0  (d) 40,348/0  (e) 40,348/0   [compared/different]
+post_bit FAST (H)      (a) 165,265,408/0  (b) 161,392/0  (c) 4,778/0  (d) 40,348/0  (e) 40,348/0   [compared/different]
+post_bit reference vs vector kernel, used output bytes: compared 2389 chunks, different 0
+kernel (K)             (a) 173,953,024/0  (b) 169,876/0  (c) 5,016/0  (d) 42,469/0  (e) 42,469/0   [compared/different]
+host PUBLIC (H)        (a) 173,953,024/0  (b) 169,876/0  (c) 5,016/0  (d) 42,469/0  (e) 42,469/0   [compared/different]
+host FAST (H)          (a) 173,953,024/0  (b) 169,876/0  (c) 5,016/0  (d) 42,469/0  (e) 42,469/0   [compared/different]
+reference vs vector kernel, used output bytes: compared 2508 chunks, different 0
+random cases by classes: k=1: 399, k=2..4: 1115, k=5..16: 414, k>=17: 472
+control (one byte flipped) (a) 5,922,816/77  (b) 5,784/76  (c) 154/22  (d) 1,446/77  (e) 1,446/14   [compared/different]
+control: 77 chunks with one flipped class byte, reported different in 77 (must equal 77; the line above is the gate's differences, expected nonzero)
+check: 24 corrupted params blocks, refused 24 (must equal 24); the intact block returns 0 (must be 0)
+class byte 1 (>= nclasses): vector kernel returns -2, reference returns -2 (must be -2, -2)
+sections by the game's own palette (kind, bits): SingleValuePalette 0 bits: 23031; LinearPalette 4 bits: 55851; HashMapPalette 5 bits: 2076; HashMapPalette 6 bits: 1085; HashMapPalette 7 bits: 380; HashMapPalette 8 bits: 394; 
+timing set: 18 real overworld chunks, 1000 chunks a variant, 5 interleaved rounds of 200
+  game per-block (doFill order)      median     924.1 us a chunk   (min 918.6, max 941.9 over 5 rounds)
+  kernel vector (host, clang -O2)    median     132.1 us a chunk   (min 131.6, max 134.5 over 5 rounds)
+  kernel scalar reference            median     165.2 us a chunk   (min 164.5, max 167.4 over 5 rounds)
+  kernel + install PUBLIC            median     256.0 us a chunk   (min 254.9, max 257.3 over 5 rounds)
+  kernel + install FAST              median     136.7 us a chunk   (min 136.0, max 137.3 over 5 rounds)
+  sink 0 (keeps the calls alive)
+blocks gate: PASS

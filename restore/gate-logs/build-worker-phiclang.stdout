@@ -1,0 +1,14 @@
+mcperlin: 0 x87 instructions, 65 vector float arithmetic
+mcworker: 0 x87 instructions, 0 vector float arithmetic
+flatten: 0 x87 instructions, 50 vector instructions
+link: 0 x87 instructions, 20 vector instructions
+arith: 0 x87 instructions, 1081 vector instructions
+interp: 0 x87 instructions, 533 vector instructions
+noise: 0 x87 instructions, 1348 vector instructions
+spline: 0 x87 instructions, 252 vector instructions
+aquifer: 0 x87 instructions, 667 vector instructions
+blocks: 0 x87 instructions, 377 vector instructions
+terrain: 0 x87 instructions, 0 vector instructions
+dpworker: 0 x87 instructions, 7 vector instructions
+380144 /media/1TB-NVMe/Phi-Projects/Intel
+f3867d96fc6c5bb282f13fb4d87bb824

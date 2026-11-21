@@ -1,0 +1,123 @@
+date 2026-11-21 08:20:46  command: out/harness/flatten/ftest out/harness/flatten/run/blocks
+ftest: 112 programs read
+T1 dp_program_check accepts 112 of 112 blocks
+T2 dp_vol_derive: 8468 domain volumes compared with the game's own requests, 0 different
+  overworld-temperature            run: nodes 9 kernels 7 aliases 2 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98560 floats
+  overworld-temperature-fold       run: nodes 9 kernels 7 aliases 2 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98560 floats
+  overworld-vegetation             run: nodes 9 kernels 7 aliases 2 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98560 floats
+  overworld-vegetation-fold        run: nodes 9 kernels 7 aliases 2 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98560 floats
+  overworld-continents             run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  overworld-continents-fold        run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  overworld-erosion                run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  overworld-erosion-fold           run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  overworld-depth                  run: nodes 31 kernels 23 aliases 6 in-place 9 hosts 2, peak live registers 8 (196864 floats), arena 197120 floats
+  overworld-depth-fold             run: nodes 33 kernels 25 aliases 8 in-place 9 hosts 0, peak live registers 8 (196864 floats), arena 197120 floats
+  overworld-ridges                 run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  overworld-ridges-fold            run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  overworld-chunkSurfaceLevel      run: nodes 4 kernels 3 aliases 0 in-place 0 hosts 1, peak live registers 2 (98560 floats), arena 98576 floats
+  overworld-chunkSurfaceLevel-fold run: nodes 4 kernels 3 aliases 0 in-place 0 hosts 1, peak live registers 2 (98560 floats), arena 98576 floats
+  overworld-finalDensity           run: nodes 232 kernels 205 aliases 22 in-place 113 hosts 5, peak live registers 12 (591056 floats), arena 591056 floats
+  overworld-finalDensity-fold      run: nodes 237 kernels 210 aliases 27 in-place 113 hosts 0, peak live registers 12 (591056 floats), arena 591056 floats
+  large_biomes-temperature         run: nodes 9 kernels 7 aliases 2 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98560 floats
+  large_biomes-temperature-fold    run: nodes 9 kernels 7 aliases 2 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98560 floats
+  large_biomes-vegetation          run: nodes 9 kernels 7 aliases 2 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98560 floats
+  large_biomes-vegetation-fold     run: nodes 9 kernels 7 aliases 2 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98560 floats
+  large_biomes-continents          run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  large_biomes-continents-fold     run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  large_biomes-erosion             run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  large_biomes-erosion-fold        run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  large_biomes-depth               run: nodes 31 kernels 23 aliases 6 in-place 9 hosts 2, peak live registers 8 (196864 floats), arena 197120 floats
+  large_biomes-depth-fold          run: nodes 33 kernels 25 aliases 8 in-place 9 hosts 0, peak live registers 8 (196864 floats), arena 197120 floats
+  large_biomes-ridges              run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  large_biomes-ridges-fold         run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  large_biomes-chunkSurfaceLevel   run: nodes 4 kernels 3 aliases 0 in-place 0 hosts 1, peak live registers 2 (98560 floats), arena 98576 floats
+  large_biomes-chunkSurfaceLevel-fold run: nodes 4 kernels 3 aliases 0 in-place 0 hosts 1, peak live registers 2 (98560 floats), arena 98576 floats
+  large_biomes-finalDensity        run: nodes 232 kernels 205 aliases 22 in-place 113 hosts 5, peak live registers 12 (591056 floats), arena 591056 floats
+  large_biomes-finalDensity-fold   run: nodes 237 kernels 210 aliases 27 in-place 113 hosts 0, peak live registers 12 (591056 floats), arena 591056 floats
+  amplified-temperature            run: nodes 9 kernels 7 aliases 2 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98560 floats
+  amplified-temperature-fold       run: nodes 9 kernels 7 aliases 2 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98560 floats
+  amplified-vegetation             run: nodes 9 kernels 7 aliases 2 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98560 floats
+  amplified-vegetation-fold        run: nodes 9 kernels 7 aliases 2 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98560 floats
+  amplified-continents             run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  amplified-continents-fold        run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  amplified-erosion                run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  amplified-erosion-fold           run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  amplified-depth                  run: nodes 31 kernels 23 aliases 6 in-place 9 hosts 2, peak live registers 8 (196864 floats), arena 197120 floats
+  amplified-depth-fold             run: nodes 33 kernels 25 aliases 8 in-place 9 hosts 0, peak live registers 8 (196864 floats), arena 197120 floats
+  amplified-ridges                 run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  amplified-ridges-fold            run: nodes 11 kernels 8 aliases 3 in-place 1 hosts 0, peak live registers 3 (98560 floats), arena 98816 floats
+  amplified-chunkSurfaceLevel      run: nodes 4 kernels 3 aliases 0 in-place 0 hosts 1, peak live registers 2 (98560 floats), arena 98576 floats
+  amplified-chunkSurfaceLevel-fold run: nodes 4 kernels 3 aliases 0 in-place 0 hosts 1, peak live registers 2 (98560 floats), arena 98576 floats
+  amplified-finalDensity           run: nodes 232 kernels 205 aliases 22 in-place 113 hosts 5, peak live registers 12 (591056 floats), arena 591056 floats
+  amplified-finalDensity-fold      run: nodes 237 kernels 210 aliases 27 in-place 113 hosts 0, peak live registers 12 (591056 floats), arena 591056 floats
+  nether-temperature               run: nodes 2 kernels 2 aliases 0 in-place 0 hosts 0, peak live registers 2 (33024 floats), arena 33024 floats
+  nether-temperature-fold          run: nodes 2 kernels 2 aliases 0 in-place 0 hosts 0, peak live registers 2 (33024 floats), arena 33024 floats
+  nether-vegetation                run: nodes 2 kernels 2 aliases 0 in-place 0 hosts 0, peak live registers 2 (33024 floats), arena 33024 floats
+  nether-vegetation-fold           run: nodes 2 kernels 2 aliases 0 in-place 0 hosts 0, peak live registers 2 (33024 floats), arena 33024 floats
+  nether-continents                run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  nether-continents-fold           run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  nether-erosion                   run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  nether-erosion-fold              run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  nether-depth                     run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  nether-depth-fold                run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  nether-ridges                    run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  nether-ridges-fold               run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  nether-chunkSurfaceLevel         run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  nether-chunkSurfaceLevel-fold    run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  nether-finalDensity              run: nodes 16 kernels 14 aliases 1 in-place 8 hosts 1, peak live registers 5 (65536 floats), arena 33200 floats
+  nether-finalDensity-fold         run: nodes 17 kernels 15 aliases 2 in-place 8 hosts 0, peak live registers 5 (65536 floats), arena 65968 floats
+  end-temperature                  run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  end-temperature-fold             run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  end-vegetation                   run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  end-vegetation-fold              run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  end-continents                   run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  end-continents-fold              run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  end-erosion                      run: nodes 11 kernels 9 aliases 1 in-place 5 hosts 1, peak live registers 2 (33024 floats), arena 33024 floats
+  end-erosion-fold                 run: nodes 11 kernels 9 aliases 1 in-place 5 hosts 1, peak live registers 2 (33024 floats), arena 33024 floats
+  end-depth                        run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  end-depth-fold                   run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  end-ridges                       run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  end-ridges-fold                  run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  end-chunkSurfaceLevel            run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  end-chunkSurfaceLevel-fold       run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (32768 floats), arena 32768 floats
+  end-finalDensity                 run: nodes 28 kernels 24 aliases 2 in-place 14 hosts 2, peak live registers 6 (65536 floats), arena 33072 floats
+  end-finalDensity-fold            run: nodes 29 kernels 25 aliases 3 in-place 14 hosts 1, peak live registers 6 (65536 floats), arena 65840 floats
+  caves-temperature                run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (49152 floats), arena 49152 floats
+  caves-temperature-fold           run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (49152 floats), arena 49152 floats
+  caves-vegetation                 run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (49152 floats), arena 49152 floats
+  caves-vegetation-fold            run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (49152 floats), arena 49152 floats
+  caves-continents                 run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (49152 floats), arena 49152 floats
+  caves-continents-fold            run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (49152 floats), arena 49152 floats
+  caves-erosion                    run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (49152 floats), arena 49152 floats
+  caves-erosion-fold               run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (49152 floats), arena 49152 floats
+  caves-depth                      run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (49152 floats), arena 49152 floats
+  caves-depth-fold                 run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (49152 floats), arena 49152 floats
+  caves-ridges                     run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (49152 floats), arena 49152 floats
+  caves-ridges-fold                run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (49152 floats), arena 49152 floats
+  caves-chunkSurfaceLevel          run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (49152 floats), arena 49152 floats
+  caves-chunkSurfaceLevel-fold     run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (49152 floats), arena 49152 floats
+  caves-finalDensity               run: nodes 16 kernels 14 aliases 1 in-place 8 hosts 1, peak live registers 5 (98304 floats), arena 49792 floats
+  caves-finalDensity-fold          run: nodes 17 kernels 15 aliases 2 in-place 8 hosts 0, peak live registers 5 (98304 floats), arena 98944 floats
+  floating_islands-temperature     run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (65536 floats), arena 65536 floats
+  floating_islands-temperature-fold run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (65536 floats), arena 65536 floats
+  floating_islands-vegetation      run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (65536 floats), arena 65536 floats
+  floating_islands-vegetation-fold run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (65536 floats), arena 65536 floats
+  floating_islands-continents      run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (65536 floats), arena 65536 floats
+  floating_islands-continents-fold run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (65536 floats), arena 65536 floats
+  floating_islands-erosion         run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (65536 floats), arena 65536 floats
+  floating_islands-erosion-fold    run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (65536 floats), arena 65536 floats
+  floating_islands-depth           run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (65536 floats), arena 65536 floats
+  floating_islands-depth-fold      run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (65536 floats), arena 65536 floats
+  floating_islands-ridges          run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (65536 floats), arena 65536 floats
+  floating_islands-ridges-fold     run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (65536 floats), arena 65536 floats
+  floating_islands-chunkSurfaceLevel run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (65536 floats), arena 65536 floats
+  floating_islands-chunkSurfaceLevel-fold run: nodes 1 kernels 1 aliases 0 in-place 0 hosts 0, peak live registers 1 (65536 floats), arena 65536 floats
+  floating_islands-finalDensity    run: nodes 16 kernels 14 aliases 1 in-place 8 hosts 1, peak live registers 5 (131072 floats), arena 66128 floats
+  floating_islands-finalDensity-fold run: nodes 17 kernels 15 aliases 2 in-place 8 hosts 0, peak live registers 5 (131072 floats), arena 131664 floats
+T3 dp_run: 168059136 floats of root registers compared with the reference (a register for every node), 0 different; 784 liveness numbers compared with the Java simulation
+T4 dp_program_check: 28951 corrupted blocks, one field each, 28951 rejected, 0 accepted
+  synthetic A: const 2 + const 3 -> cache -> add -> copy: root 10.0 in all 32 lanes; kernels 5 aliases 1 in-place 2 peak live 2 arena 64 floats
+  synthetic B: host register on a one-row slice domain, broadcast along y: 24 lanes checked
+T5 synthetic programs: 13 checks, 0 failed
+ftest: PASS (0 failures)
+exit 0

@@ -1,0 +1,39 @@
+# 512-bit vector operations by explicit builtin (the oracle), installed clang clang-23, card 0, 2026-11-15 05:27:11
+# src/card/dp/probe/{vops.h,vops.c,vops_make.c,vops_card.c}; 131,072 cases an operation
+phictl put: 27787280 bytes
+phictl put: 50328 bytes
+i_add  judged 131072, wrong 0
+control i_add  judged 131072, wrong 1
+       first wrong at 65536: a ffffffff b 00000745 card 00000745 host 00000744
+i_sub  judged 131072, wrong 0
+i_mul  judged 131072, wrong 0
+i_and  judged 131072, wrong 0
+i_or   judged 131072, wrong 0
+i_xor  judged 131072, wrong 0
+i_shl  judged 131072, wrong 0
+i_srl  judged 131072, wrong 0
+i_sra  judged 131072, wrong 0
+i_smin judged 131072, wrong 0
+i_smax judged 131072, wrong 0
+i_umin judged 131072, wrong 0
+i_umax judged 131072, wrong 0
+f_add  judged 122511, wrong 0; NaN expected 4455, not NaN 0; denormal involved 4106, differing 0
+f_sub  judged 122662, wrong 0; NaN expected 4304, not NaN 0; denormal involved 4106, differing 0
+f_mul  judged 121024, wrong 0; NaN expected 4358, not NaN 0; denormal involved 5690, differing 0
+f_fma  judged 118540, wrong 0; NaN expected 6517, not NaN 0; denormal involved 6015, differing 0
+f_min  judged 126646, wrong 0; both NaN 172, not NaN 0; one NaN 4118, card gave the other operand 4118; zeros of unlike sign 136, card gave -0 136
+f_max  judged 126646, wrong 0; both NaN 172, not NaN 0; one NaN 4118, card gave the other operand 4118; zeros of unlike sign 136, card gave -0 0
+f_neg  judged 131072, wrong 0
+f_abs  judged 131072, wrong 0
+i2f    judged 131072, wrong 0
+f2i    judged 109430, wrong 0; out of range or NaN 21642: card gave 0x80000000 9818, 0 2244, other 9580
+d_add  judged 122819, wrong 0; NaN expected 4209, not NaN 0; denormal involved 4044, differing 0
+d_sub  judged 122820, wrong 0; NaN expected 4208, not NaN 0; denormal involved 4044, differing 0
+d_mul  judged 122343, wrong 0; NaN expected 4251, not NaN 0; denormal involved 4478, differing 0
+d_fma  judged 118966, wrong 0; NaN expected 6217, not NaN 0; denormal involved 5889, differing 0
+q_and  judged 131072, wrong 0
+q_or   judged 131072, wrong 0
+q_xor  judged 131072, wrong 0
+operations 30, wrong in a judged class 0, control: a flipped answer was seen
+PASS
+rc=0

@@ -28,3 +28,55 @@ crash.txt
 cputime.txt
 # Untouched originals of logs whose paths were replaced by $HOME and $SCRATCH before publication
 /logs/unscrubbed/
+# Added by the 2026-11-21 restore of the 0.6.x tree: large, derived or machine-made data of the
+# harness (case files of 40 to 140 MB, surface data of 666 MB, window files, run folders),
+# javap dumps of the game's classes (game code: never in the repository), built programs, and the
+# restore's own working state (transcript stream, virtual trees, build copies, oracle unpack)
+*.bin
+*.dpb
+/out/harness/*/run/
+/out/harness/*/dump/
+/out/harness/*/ref/
+/out/harness/surface/data/
+*.javap
+*.so
+*.o
+*.s
+/out/harness/*/link.txt
+/out/harness/aquifer/genlayout
+/out/harness/arith/arith_checks
+/out/harness/arith/arith_proof
+/out/harness/blocks/asan_test
+/out/harness/flatten/ftest
+/out/harness/interp/sqrtbench
+/out/harness/interp/sqrtgate
+/out/harness/spline/divtest
+/out/harness/spline/splinegate
+/out/harness/surface/stats
+/out/harness/surface/surface_replay
+/out/harness/replay/*/replay_*
+!/out/harness/replay/*/replay_*.c
+/out/harness/cardterrain/replay_terrain
+/out/harness/dpcard/replay_density
+/out/harness/interp/card-proof.txt
+/out/harness/run.lock
+/restore/attic/
+/restore/build/
+/restore/oracle/
+/restore/ops/
+/restore/stream/
+/restore/vscratch/
+/restore/vtree/
+/restore/bin/
+/restore/wrapper-kind48-base/
+/restore/tools/shfilter
+/restore/tools/strrepl
+
+# kept on disk, not published: the commit is the delta itself; the class path names home-directory jars
+/restore/delta-vs-4686700.patch
+/restore/classpath.txt.regen
+# restore: duplicates of logs/ and built helper programs; game log excerpts are never published
+/restore/logs-restored/
+/restore/tools/shfilter
+/restore/tools/strrepl
+game-log*.txt

@@ -5,12 +5,17 @@ import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import java.lang.foreign.MemorySegment;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,17 +27,43 @@ import org.slf4j.LoggerFactory;
  * releases the waiters. So the card works through a queue at its own pace, out of step with every
  * host thread, and a request carries as many chunks as were waiting when the card became free.
  *
- * Urgent tickets (a thread is blocked on them now) go to the front of the queue; tickets asked
+ * Urgent tickets (a thread is blocked on them now) go to the front of their kind's queue; tickets asked
  * ahead of need go to the back.
+ *
+ * Mod 0.6.1: each kind has its own queue, and a batch takes EVERY waiting ticket of its kind that fits (up to the kind's limits),
+ * not only those next to each other (0.6.0 stopped at the first ticket of the other kind, and density requests carried 1.33
+ * chunks on average). Service goes in rounds: the Perlin tickets waiting when the round opens first, then one request of the other
+ * kind carrying everything of it that is waiting; tickets arriving meanwhile wait for the next round.
  */
 public final class CardLink {
+
+    /**
+     * A request of a kind other than the Perlin fill (the density programs of request kind 49). The one card thread batches the
+     * waiting tickets of one runner, and the runner stages them in the window, runs the request and reads the answer, with the
+     * window's lock held; so a Perlin request and a density request are never in the window together.
+     */
+    public interface Runner {
+        /** The most tickets one request carries. */
+        int maxTickets();
+
+        /** True when next may join the tickets already in the batch (the request still fits the window). */
+        boolean fits(List<Ticket> batch, Ticket next);
+
+        /** Stages the batch, runs it, reads the answer into the tickets' payloads; null, or why it failed. */
+        String run(List<Ticket> batch, Pvc card);
+    }
 
     public static final class Ticket {
         public final FillBlock block;
         public final float[] out;
         public final boolean urgent;
+        /** Null for a Perlin ticket; the runner and the payload of a ticket of another kind. */
+        public final Runner runner;
+        public final Object payload;
         private final CountDownLatch done = new CountDownLatch(1);
         private final long submitted = System.nanoTime();
+        /** Submitted right after a ticket of the other kind (a neighbour-only batch would have been cut here). Set under Q. */
+        boolean afterOther;
         private volatile boolean ok;
         private volatile String error;
 
@@ -40,6 +71,20 @@ public final class CardLink {
             this.block = block;
             this.out = out;
             this.urgent = urgent;
+            this.runner = null;
+            this.payload = null;
+        }
+
+        private Ticket(Runner runner, Object payload, boolean urgent) {
+            this.block = null;
+            this.out = null;
+            this.urgent = urgent;
+            this.runner = runner;
+            this.payload = payload;
+        }
+
+        public long submittedNs() {
+            return submitted;
         }
 
         /** Waits for the card's floats. True when they are in out; false with the cause in error(). */
@@ -86,7 +131,15 @@ public final class CardLink {
     /** The server is closing: nothing waits for the card any longer than TRIES attempts. */
     private static volatile boolean stopping;
 
-    private static final LinkedBlockingDeque<Ticket> QUEUE = new LinkedBlockingDeque<>();
+    /** The queues and their lock: one deque of Perlin tickets and one for each other kind (runner); urgent tickets at the front. */
+    private static final Object Q = new Object();
+    private static final ArrayDeque<Ticket> PERLIN_Q = new ArrayDeque<>();
+    private static final LinkedHashMap<Runner, ArrayDeque<Ticket>> OTHER_Q = new LinkedHashMap<>();
+    private static final AtomicInteger WAITING = new AtomicInteger();
+    private static final Object NO_KIND = new Object();
+    private static Object lastKind = NO_KIND;
+    /** Perlin tickets still owed service in the open round, or -1 when no round is open; guarded by Q. */
+    private static int owed = -1;
     private static Thread thread;
     private static Pvc card;
     private static int[] merged = new int[16 * 1024];
@@ -110,6 +163,8 @@ public final class CardLink {
     private static final LongAdder FAILED = new LongAdder();
     private static final LongAdder WAITS = new LongAdder();
     private static final LongAdder WAITED_NS = new LongAdder();
+    private static final LongAdder INTERLEAVED = new LongAdder();
+    private static final LongAdder OTHER_BATCHES = new LongAdder();
 
     private CardLink() {}
 
@@ -117,23 +172,59 @@ public final class CardLink {
     public static Ticket submit(FillBlock block, float[] out, boolean urgent) {
         Ticket t = new Ticket(block, out, urgent);
         start();
-        if (urgent) {
-            QUEUE.addFirst(t);
-        } else {
-            QUEUE.addLast(t);
-        }
+        enqueue(t);
         return t;
     }
 
-    /** A ticket asked ahead of need is needed now: it moves to the front of the queue, unless the card already has it. */
+    /** Queues a ticket of another kind; the runner stages it, the payload is the runner's own. */
+    public static Ticket submit(Runner runner, Object payload, boolean urgent) {
+        Ticket t = new Ticket(runner, payload, urgent);
+        start();
+        enqueue(t);
+        return t;
+    }
+
+    /** The queue of the ticket's kind; Q held. */
+    private static ArrayDeque<Ticket> queueOf(Ticket t) {
+        return t.runner == null ? PERLIN_Q : OTHER_Q.computeIfAbsent(t.runner, r -> new ArrayDeque<>());
+    }
+
+    private static void enqueue(Ticket t) {
+        synchronized (Q) {
+            t.afterOther = lastKind != t.runner && lastKind != NO_KIND;
+            lastKind = t.runner;
+            if (t.urgent) {
+                queueOf(t).addFirst(t);
+            } else {
+                queueOf(t).addLast(t);
+            }
+            WAITING.incrementAndGet();
+            Q.notifyAll();
+        }
+    }
+
+    /** Takes a ticket back out of the queue; true when the card had not begun it (it will not be computed). */
+    public static boolean cancel(Ticket t) {
+        synchronized (Q) {
+            if (queueOf(t).remove(t)) {
+                WAITING.decrementAndGet();
+                return true;
+            }
+            return false;
+        }
+    }
+
+    /** A ticket asked ahead of need is needed now: it moves to the front of its kind's queue, unless the card already has it. */
     public static void hurry(Ticket t) {
-        if (QUEUE.remove(t)) {
-            QUEUE.addFirst(t);
+        synchronized (Q) {
+            if (queueOf(t).remove(t)) {
+                queueOf(t).addFirst(t);
+            }
         }
     }
 
     public static int waiting() {
-        return QUEUE.size();
+        return WAITING.get();
     }
 
     private static synchronized void start() {
@@ -154,53 +245,153 @@ public final class CardLink {
         return Pvc.roundUp(Pvc.OFF_DATA + request) + Pvc.roundUp(4 * floats) + Pvc.BLOCK <= Pvc.DATA_END;
     }
 
+    /**
+     * Takes the next request's tickets out of the queues, with Q held. Order of service: the Perlin tickets that were waiting when a
+     * round began (a fill request takes about 1.2 ms), then ONE request of the other kind carrying every waiting ticket of that kind
+     * that fits, wherever it lies in the queue; the tickets that arrive meanwhile wait for the next round, so neither kind starves.
+     * Within a kind urgent tickets (a thread is blocked on them) are at the front. Returns the runner of the batch, or null for a
+     * Perlin batch (the batch list is filled either way).
+     */
+    private static Runner take(List<Ticket> batch) {
+        Map.Entry<Runner, ArrayDeque<Ticket>> other = null;
+        for (Map.Entry<Runner, ArrayDeque<Ticket>> e : OTHER_Q.entrySet()) {
+            if (!e.getValue().isEmpty()) {
+                other = e;
+                break;
+            }
+        }
+        boolean perlin = !PERLIN_Q.isEmpty();
+        boolean serveOther;
+        if (perlin && other != null) {
+            if (owed < 0) {
+                owed = PERLIN_Q.size();
+            }
+            serveOther = owed <= 0;
+        } else {
+            serveOther = !perlin;
+            owed = -1;
+        }
+        if (serveOther) {
+            owed = -1;
+            Runner runner = other.getKey();
+            for (Iterator<Ticket> it = other.getValue().iterator(); it.hasNext() && batch.size() < runner.maxTickets();) {
+                Ticket t = it.next();
+                if (batch.isEmpty() || runner.fits(batch, t)) {
+                    batch.add(t);
+                    it.remove();
+                }
+            }
+            return runner;
+        }
+        long records = 0;
+        long payload = 0;
+        long floats = 0;
+        for (Iterator<Ticket> it = PERLIN_Q.iterator(); it.hasNext() && batch.size() < MAX_TICKETS;) {
+            Ticket t = it.next();
+            long r = records + t.block.recordCount();
+            long p = payload + up(t.block.byteCount());
+            long f = floats + t.block.outFloats();
+            if (!batch.isEmpty() && (f > MAX_FLOATS || !fits(r, p, f))) {
+                continue; // a later, smaller ticket may still fit
+            }
+            batch.add(t);
+            it.remove();
+            records = r;
+            payload = p;
+            floats = f;
+        }
+        if (owed > 0) {
+            owed = Math.max(0, owed - batch.size());
+        }
+        return null;
+    }
+
     private static void run() {
         List<Ticket> batch = new ArrayList<>();
         while (true) {
-            Ticket first;
-            try {
-                first = QUEUE.takeFirst();
-            } catch (InterruptedException e) {
-                return;
-            }
             batch.clear();
-            batch.add(first);
-            long records = first.block.recordCount();
-            long payload = up(first.block.byteCount());
-            long floats = first.block.outFloats();
-            while (batch.size() < MAX_TICKETS) {
-                Ticket t = QUEUE.pollFirst();
-                if (t == null) {
-                    break;
+            Runner runner;
+            synchronized (Q) {
+                try {
+                    while (WAITING.get() == 0) {
+                        Q.wait();
+                    }
+                } catch (InterruptedException e) {
+                    return;
                 }
-                long r = records + t.block.recordCount();
-                long p = payload + up(t.block.byteCount());
-                long f = floats + t.block.outFloats();
-                if (f > MAX_FLOATS || !fits(r, p, f)) {
-                    QUEUE.addFirst(t);
-                    break;
-                }
-                batch.add(t);
-                records = r;
-                payload = p;
-                floats = f;
+                runner = take(batch);
+                WAITING.addAndGet(-batch.size());
+            }
+            if (runner != null) {
+                runOther(runner, batch);
+                continue;
+            }
+            long records = 0;
+            long payload = 0;
+            long floats = 0;
+            for (Ticket t : batch) {
+                records += t.block.recordCount();
+                payload += up(t.block.byteCount());
+                floats += t.block.outFloats();
             }
             String error = fits(records, payload, floats) ? null
                 : "a request of " + payload + " bytes and " + floats + " floats is larger than the card's data area";
             if (error == null) {
-                error = persist(batch, (int) records, payload, floats);
+                final int fr = (int) records;
+                final long fp = payload;
+                final long ff = floats;
+                error = persist(batch, () -> exchange(batch, fr, fp, ff));
             }
-            for (Ticket t : batch) {
-                t.error = error;
-                t.ok = error == null;
-                t.done.countDown();
+            finish(batch, error);
+        }
+    }
+
+    private static void finish(List<Ticket> batch, String error) {
+        for (Ticket t : batch) {
+            t.error = error;
+            t.ok = error == null;
+            t.done.countDown();
+        }
+        if (error != null) {
+            FAILED.add(batch.size());
+            state = "card link: last failure: " + error;
+        } else if (FAILED.sum() == 0) {
+            state = "card link: answering";
+        }
+    }
+
+    /** A batch of tickets of one other kind (taken by take()): one request under the window's lock. */
+    private static void runOther(Runner runner, List<Ticket> batch) {
+        long interleaved = 0;
+        for (int i = 1; i < batch.size(); i++) {
+            interleaved += batch.get(i).afterOther ? 1 : 0;
+        }
+        INTERLEAVED.add(interleaved);
+        OTHER_BATCHES.increment();
+        finish(batch, persist(batch, () -> exchangeOther(batch, runner)));
+    }
+
+    /** One request of another kind, under the process lock and the window's; null, or why it failed. */
+    private static String exchangeOther(List<Ticket> batch, Runner runner) {
+        Pvc.LOCK.lock();
+        try {
+            if (card == null) {
+                String lib = NativeLib.path();
+                if (lib == null) {
+                    return NativeLib.why();
+                }
+                card = Pvc.open(lib, WINDOW);
             }
-            if (error != null) {
-                FAILED.add(batch.size());
-                state = "card link: last failure: " + error;
-            } else if (FAILED.sum() == 0) {
-                state = "card link: answering";
+            card.lock(CALL_SECONDS);
+            try {
+                return runner.run(batch, card);
+            } finally {
+                card.unlock();
             }
+        } catch (RuntimeException e) {
+            return "the card did not answer: " + e.getMessage();
+        } finally {
+            Pvc.LOCK.unlock();
         }
     }
 
@@ -209,11 +400,11 @@ public final class CardLink {
      * the host's code) it is for as long as the card takes, one attempt a second on a fresh connection, said in the
      * log every 30 s; only a stopping server ends the wait. Null, or why it gave up.
      */
-    private static String persist(List<Ticket> batch, int records, long payload, long floats) {
+    private static String persist(List<Ticket> batch, Supplier<String> once) {
         long since = 0;
         long said = 0;
         for (int attempt = 1;; attempt++) {
-            String error = exchange(batch, records, payload, floats);
+            String error = once.get();
             long now = System.nanoTime();
             if (error == null) {
                 if (since != 0) {
@@ -240,7 +431,7 @@ public final class CardLink {
             if (said == 0 || now - said > SAY_EVERY_NS) {
                 said = now;
                 LOG.warn("phioffload: the card does not answer ({}); world generation waits for it: {} tickets in this request, {} queued behind it",
-                    error, batch.size(), QUEUE.size());
+                    error, batch.size(), WAITING.get());
             }
             try {
                 Thread.sleep(1000);
@@ -404,6 +595,11 @@ public final class CardLink {
         return RETRIES.sum();
     }
 
+    /** Requests of the other kinds, and their tickets that were submitted right after a ticket of another kind (for a gate). */
+    public static long[] otherCounts() {
+        return new long[] {OTHER_BATCHES.sum(), INTERLEAVED.sum()};
+    }
+
     public static long batches() {
         return BATCHES.sum();
     }
@@ -415,12 +611,14 @@ public final class CardLink {
         out.add(state);
         out.add(String.format("card requests %d carrying %d tickets (%.2f a request; %d of them urgent), %.1f records and %.0f floats a request; waiting now %d; retries %d, tickets failed %d",
             BATCHES.sum(), TICKETS.sum(), (double) TICKETS.sum() / b, URGENT.sum(), (double) RECORDS.sum() / b, (double) FLOATS.sum() / b,
-            QUEUE.size(), RETRIES.sum(), FAILED.sum()));
+            WAITING.get(), RETRIES.sum(), FAILED.sum()));
         out.add(String.format("card request, host side: stage %.3f ms, round trip %.3f ms, copy out %.3f ms; a ticket waited %.3f ms in the queue; %.1f kB in a request",
             STAGE_NS.sum() / 1e6 / b, CALL_NS.sum() / 1e6 / b, COPY_NS.sum() / 1e6 / b, QUEUED_NS.sum() / 1e6 / t, BYTES.sum() / 1e3 / b));
         out.add(String.format("card request, the card's own clocks: total %.3f ms = pull %.3f + compute %.3f + push %.3f + rest %.3f",
             CARD_TOTAL_NS.sum() / 1e6 / b, CARD_PULL_NS.sum() / 1e6 / b, CARD_COMPUTE_NS.sum() / 1e6 / b, CARD_PUSH_NS.sum() / 1e6 / b,
             (CARD_TOTAL_NS.sum() - CARD_PULL_NS.sum() - CARD_COMPUTE_NS.sum() - CARD_PUSH_NS.sum()) / 1e6 / b));
+        out.add(String.format("card link: %d requests of the other kinds; %d of their tickets were submitted right after a ticket of another kind (batched from anywhere in the queue, not only neighbours)",
+            OTHER_BATCHES.sum(), INTERLEAVED.sum()));
         out.add(String.format("card link: waited for the card %d times, %.1f s in all; %s", WAITS.sum(), WAITED_NS.sum() / 1e9,
             patient ? "the host waits for the card, it never takes over" : "a request fails after " + TRIES + " attempts"));
         return out;

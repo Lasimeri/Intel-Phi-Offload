@@ -1,0 +1,15 @@
+# path	verification	note (hand-checked evidence; overrides the automatic class when given)
+docs/INDEX.md	regenerated	docs/mkindex.sh run by the replay at the recorded moment (seq 1127, 13:04:40Z): 189 of 189 source sections as recorded; 5,319 lines 325,196 B vs 5,770 lines 358,707 B recorded: the 451 missing lines are rows of section 3 (every file) for untracked derived files absent here (javap dumps, case files, data); recorded Read of lines 1-225 (seq 808) identical; the run of seq 16 reproduced 1,743 lines 95,577 B exactly
+out/harness/noise/last-log.txt	checkpoint-verified	content printed whole by the recording (seq 705: cat out/harness/noise/last-log.txt)
+out/harness/noise/last-asm-log.txt	checkpoint-verified	content printed whole by the recording (seq 705, 855)
+out/harness/blocks/lastlog	unverified	inferred: the recorded run of seq 524 wrote logs/gate/20261115-060615-blocks-gate.txt (date fixed by restore/overrides/524.epoch)
+docs/fronts/aquifer.md	unverified	partial checkpoint: recorded Read of lines 20-309 of 309 (seq 796) identical
+docs/fronts/surface.md	unverified	partial checkpoints: recorded Read of lines 175-186 of 374 (seq 800) identical; wc -l 373 as recorded (seq 766, 788)
+docs/fronts/flatten.md	unverified	wc -l 213 as recorded (seq 723)
+docs/fronts/noise.md	unverified	27,547 B = the recorded listing at 12:16Z (seq 686); log names inside fixed by restore/overrides/665.epoch
+docs/fronts/spline.md	unverified	24,554 B = the recorded listing at 12:16Z (seq 686)
+docs/fronts/blocks.md	unverified	22,819 B = the recorded listing at 12:16Z (seq 686)
+out/harness/spline/run-gate.sh	gate-passed	run on this tree; 3,275 B = recorded listing (seq 561); host stages PASS with the recorded counts
+out/harness/spline/divtest.c	gate-passed	3,666 B = recorded listing (seq 561); divtest 2,000,000,000 compared, 0 different
+out/harness/spline/splinegate.c	gate-passed	9,508 B = recorded listing (seq 561); 16,384,000 compared, 0 different
+out/harness/spline/SplineGate.java	gate-passed	23,624 B = recorded listing (seq 561); writes cases.bin of 139,325,289 B as recorded

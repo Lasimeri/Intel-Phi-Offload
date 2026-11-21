@@ -1,0 +1,13 @@
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/logs/gate/20261121-082037-flatten-java.txt
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/logs/gate/20261121-082037-flatten-c.txt
+floating_islands finalDensity       fold  nodes  17 domains  2 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 528 opaque 0 | params compared 12 different 0 | 0.1 s
+GATE flatten-java: 112 preset x function programs, compared 171857760 floats (plus domain, opaque and params checks), different 0, control failures 0 -> PASS
+exit 0
+  floating_islands-finalDensity-fold run: nodes 17 kernels 15 aliases 2 in-place 8 hosts 0, peak live registers 5 (131072 floats), arena 131664 floats
+T3 dp_run: 168059136 floats of root registers compared with the reference (a register for every node), 0 different; 784 liveness numbers compared with the Java simulation
+T4 dp_program_check: 28951 corrupted blocks, one field each, 28951 rejected, 0 accepted
+  synthetic A: const 2 + const 3 -> cache -> add -> copy: root 10.0 in all 32 lanes; kernels 5 aliases 1 in-place 2 peak live 2 arena 64 floats
+  synthetic B: host register on a one-row slice domain, broadcast along y: 24 lanes checked
+T5 synthetic programs: 13 checks, 0 failed
+ftest: PASS (0 failures)
+exit 0

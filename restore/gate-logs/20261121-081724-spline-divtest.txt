@@ -1,0 +1,7 @@
+# $ clang -std=gnu11 -O2 -Wall -Wextra -Werror -ffp-contract=off -mfma -Isrc/card/dp -Isrc/card -o out/harness/spline/divtest out/harness/spline/divtest.c -lm   (0 diagnostics)
+$ out/harness/spline/divtest 125000000
+divtest: compared 2000000000, different 0 (tiny-dividend lanes 421956632, of them different 0; denormal quotients 128141208)
+exit 0
+$ out/harness/spline/divtest 1000 control (one result perturbed by 1 ulp, must be reported)
+NONALLONES DIFF a=0x1.b907aap-108 b=0x1.980156p-2 game/machine=0x1.14b89cp-106 kernel=0x1.14b89ep-106
+divtest: compared 16000, different 1 (tiny-dividend lanes 3361, of them different 1; denormal quotients 1052)

@@ -1,14 +1,18 @@
 /* mcsoft.c: a software stand-in for the card worker's matrix service, on a window file of its own.
- * It speaks the protocol of card/vpu/vpu_proto.h for one kind, K_MC_PERLIN, with the worker's own
- * request check and slice function (src/card/mcworker.c) and a scalar copy of the kernel. Like the
- * worker it works on a private copy of the request block and writes the output back afterwards.
- * It exists so the host side of the mod (batching, relocation, shattering, containment) can be
- * gated while the card is in use; it proves nothing about the card.
+ * It speaks the protocol of card/vpu/vpu_proto.h for two kinds: K_MC_PERLIN (48), with the worker's own
+ * request check and slice function (src/card/mcworker.c) and a scalar copy of the kernel, and K_MC_DP (49),
+ * with the worker's own dpw_check and dpw_slice (src/card/dpworker.c) over the host build of the density
+ * kernels. Like the worker it works on a private copy of the request block and writes the output back
+ * afterwards. Kind 49 runs on one slice (the request names its slices; the check is made for one, the
+ * output is the same whatever the slice count, since job i writes only its own floats).
+ * It exists so the host side of the mod (batching, relocation, shattering, containment, the density
+ * path) can be gated while the card is in use; it proves nothing about the card.
  *
  *   mcsoft WINDOW_FILE [seconds to live, default 900]
  */
 #define _GNU_SOURCE
 #include "mcperlin.h"
+#include "dpworker.h"
 #include "vpu_proto.h"
 #include <fcntl.h>
 #include <stdio.h>
@@ -42,7 +46,7 @@ int main(int argc, char **argv)
     volatile struct vpu_request *rq = (volatile struct vpu_request *)(win + VPU_OFF_REQ);
     volatile struct vpu_reply *rp = (volatile struct vpu_reply *)(win + VPU_OFF_REPLY);
     uint64_t last = __atomic_load_n((uint64_t *)&rq->seq, __ATOMIC_ACQUIRE); /* a request posted while nobody polled is not answered: its client repeats it */
-    uint64_t served = 0, refused = 0, fills = 0, floats = 0;
+    uint64_t served = 0, refused = 0, fills = 0, floats = 0, dp_requests = 0, dp_jobs = 0;
     const uint64_t end = now_ns() + (uint64_t)(life * 1e9);
 
     *(volatile uint64_t *)(win + VPU_OFF_READY) = VPU_MAGIC;
@@ -57,7 +61,7 @@ int main(int argc, char **argv)
         int32_t status = VPU_OK;
         uint64_t pull = 0, compute = 0, push = 0;
 
-        if (kernel != VPU_K_MC_PERLIN) status = VPU_E_KERNEL;
+        if (kernel != VPU_K_MC_PERLIN && kernel != VPU_K_MC_DP) status = VPU_E_KERNEL;
         else if (!threads || !rq->n || (out_off & (VPU_BLOCK - 1)) || (aux_off & 63) || aux_off < VPU_OFF_DATA
                  || aux_off + aux_len > WINDOW_BYTES || out_off < VPU_OFF_DATA || out_off + out_bytes > WINDOW_BYTES
                  || (aux_off < out_off + out_bytes && out_off < aux_off + aux_len)) status = VPU_E_REQUEST;
@@ -65,6 +69,32 @@ int main(int argc, char **argv)
             uint8_t *block = aligned_alloc(64, (aux_len + 63) & ~(uint64_t)63);
             float *out = aligned_alloc(64, ((out_bytes + 63) & ~(uint64_t)63) + 64);
             if (!block || !out) status = VPU_E_ALLOC;
+            else if (kernel == VPU_K_MC_DP) {
+                /* n is the scratch of all slices; one slice runs here, so one slice's worth is reserved after the check */
+                const uint64_t scratch_all = rq->n;
+                memcpy(block, win + aux_off, aux_len);
+                memset(out, 0, out_bytes);
+                pull = now_ns() - t0;
+                const struct dpw_head *h = (const struct dpw_head *)block;
+                if (aux_len < sizeof *h || dpw_check(block, aux_len, out_bytes, scratch_all, threads) || h->out_bytes > out_bytes) status = VPU_E_REQUEST;
+                else {
+                    uint8_t *scratch = aligned_alloc(64, ((uint64_t)h->slice_scratch + 63) & ~(uint64_t)63);
+                    if (!scratch) status = VPU_E_ALLOC;
+                    else {
+                        struct dpw_ctx ctx = { block, (uint8_t *)out, scratch, h->slice_scratch };
+                        const uint64_t c0 = now_ns();
+                        dpw_slice(&ctx, 0, 1);
+                        compute = now_ns() - c0;
+                        const uint64_t p0 = now_ns();
+                        memcpy(win + out_off, out, h->out_bytes);
+                        push = now_ns() - p0;
+                        dp_requests++;
+                        dp_jobs += h->njobs;
+                        floats += h->out_bytes / 4;
+                    }
+                    free(scratch);
+                }
+            }
             else {
                 memcpy(block, win + aux_off, aux_len);
                 memset(out, 0, out_bytes);
@@ -95,7 +125,7 @@ int main(int argc, char **argv)
         __atomic_store_n((uint64_t *)&rp->seq, seq, __ATOMIC_RELEASE);
         last = seq;
     }
-    printf("mcsoft: served %llu requests (%llu fills, %llu floats), refused %llu\n", (unsigned long long)served,
-           (unsigned long long)fills, (unsigned long long)floats, (unsigned long long)refused);
+    printf("mcsoft: served %llu requests (%llu fills, %llu floats; %llu density requests of %llu jobs), refused %llu\n", (unsigned long long)served,
+           (unsigned long long)fills, (unsigned long long)floats, (unsigned long long)dp_requests, (unsigned long long)dp_jobs, (unsigned long long)refused);
     return 0;
 }

@@ -1,0 +1,302 @@
+date 2026-11-21 08:20:39  command: out/harness/flatten/gate.sh  (java -Xmx1g Gate blocks)
+   control overworld-temperature          root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+overworld      temperature        host  nodes   9 domains  3 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 240 opaque 0 | params compared 9 different 0 | 0.1 s
+   control overworld-temperature-fold     root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+overworld      temperature        fold  nodes   9 domains  3 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 264 opaque 0 | params compared 9 different 0 | 0.1 s
+   control overworld-vegetation           root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+overworld      vegetation         host  nodes   9 domains  3 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 240 opaque 0 | params compared 9 different 0 | 0.0 s
+   control overworld-vegetation-fold      root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+overworld      vegetation         fold  nodes   9 domains  3 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 264 opaque 0 | params compared 9 different 0 | 0.0 s
+   control overworld-continents           root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+overworld      continents         host  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 300 opaque 0 | params compared 11 different 0 | 0.0 s
+   control overworld-continents-fold      root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+overworld      continents         fold  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 330 opaque 0 | params compared 11 different 0 | 0.0 s
+   control overworld-erosion              root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+overworld      erosion            host  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 300 opaque 0 | params compared 11 different 0 | 0.0 s
+   control overworld-erosion-fold         root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+overworld      erosion            fold  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 330 opaque 0 | params compared 11 different 0 | 0.0 s
+   control overworld-depth                root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+overworld      depth              host  nodes  31 domains  5 host  2 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 1002 opaque 0 | params compared 25 different 0 | 0.1 s
+   host nodes: ContextBoundSampler ContextBoundSampler 
+   control overworld-depth-fold           root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+overworld      depth              fold  nodes  33 domains  5 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 1168 opaque 0 | params compared 27 different 0 | 0.1 s
+   control overworld-ridges               root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+overworld      ridges             host  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 300 opaque 0 | params compared 11 different 0 | 0.0 s
+   control overworld-ridges-fold          root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+overworld      ridges             fold  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 330 opaque 0 | params compared 11 different 0 | 0.0 s
+   control overworld-chunkSurfaceLevel    root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+overworld      chunkSurfaceLevel  host  nodes   4 domains  4 host  1 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 90 opaque 0 | params compared 3 different 0 | 0.0 s
+   host nodes: FindTopSurface$Sampler 
+   control overworld-chunkSurfaceLevel-fold root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+overworld      chunkSurfaceLevel  fold  nodes   4 domains  4 host  1 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 99 opaque 0 | params compared 3 different 0 | 0.0 s
+   host nodes: FindTopSurface$Sampler 
+   control overworld-finalDensity         root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+overworld      finalDensity       host  nodes 232 domains  7 host  5 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 7400 opaque 0 | params compared 188 different 0 | 0.5 s
+   host nodes: ContextBoundSampler ContextBoundSampler ContextBoundSampler ContextBoundSampler ContextBoundSampler 
+   control overworld-finalDensity-fold    root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+overworld      finalDensity       fold  nodes 237 domains  7 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 8307 opaque 0 | params compared 193 different 0 | 0.4 s
+   control large_biomes-temperature       root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+large_biomes   temperature        host  nodes   9 domains  3 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 240 opaque 0 | params compared 9 different 0 | 0.0 s
+   control large_biomes-temperature-fold  root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+large_biomes   temperature        fold  nodes   9 domains  3 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 264 opaque 0 | params compared 9 different 0 | 0.0 s
+   control large_biomes-vegetation        root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+large_biomes   vegetation         host  nodes   9 domains  3 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 240 opaque 0 | params compared 9 different 0 | 0.0 s
+   control large_biomes-vegetation-fold   root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+large_biomes   vegetation         fold  nodes   9 domains  3 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 264 opaque 0 | params compared 9 different 0 | 0.0 s
+   control large_biomes-continents        root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+large_biomes   continents         host  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 300 opaque 0 | params compared 11 different 0 | 0.0 s
+   control large_biomes-continents-fold   root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+large_biomes   continents         fold  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 330 opaque 0 | params compared 11 different 0 | 0.0 s
+   control large_biomes-erosion           root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+large_biomes   erosion            host  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 300 opaque 0 | params compared 11 different 0 | 0.0 s
+   control large_biomes-erosion-fold      root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+large_biomes   erosion            fold  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 330 opaque 0 | params compared 11 different 0 | 0.0 s
+   control large_biomes-depth             root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+large_biomes   depth              host  nodes  31 domains  5 host  2 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 1008 opaque 0 | params compared 25 different 0 | 0.0 s
+   host nodes: ContextBoundSampler ContextBoundSampler 
+   control large_biomes-depth-fold        root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+large_biomes   depth              fold  nodes  33 domains  5 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 1176 opaque 0 | params compared 27 different 0 | 0.0 s
+   control large_biomes-ridges            root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+large_biomes   ridges             host  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 300 opaque 0 | params compared 11 different 0 | 0.0 s
+   control large_biomes-ridges-fold       root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+large_biomes   ridges             fold  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 330 opaque 0 | params compared 11 different 0 | 0.0 s
+   control large_biomes-chunkSurfaceLevel root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+large_biomes   chunkSurfaceLevel  host  nodes   4 domains  4 host  1 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 90 opaque 0 | params compared 3 different 0 | 0.0 s
+   host nodes: FindTopSurface$Sampler 
+   control large_biomes-chunkSurfaceLevel-fold root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+large_biomes   chunkSurfaceLevel  fold  nodes   4 domains  4 host  1 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 99 opaque 0 | params compared 3 different 0 | 0.0 s
+   host nodes: FindTopSurface$Sampler 
+   control large_biomes-finalDensity      root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+large_biomes   finalDensity       host  nodes 232 domains  7 host  5 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 7418 opaque 0 | params compared 188 different 0 | 0.3 s
+   host nodes: ContextBoundSampler ContextBoundSampler ContextBoundSampler ContextBoundSampler ContextBoundSampler 
+   control large_biomes-finalDensity-fold root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+large_biomes   finalDensity       fold  nodes 237 domains  7 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 8327 opaque 0 | params compared 193 different 0 | 0.3 s
+   control amplified-temperature          root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+amplified      temperature        host  nodes   9 domains  3 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 240 opaque 0 | params compared 9 different 0 | 0.0 s
+   control amplified-temperature-fold     root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+amplified      temperature        fold  nodes   9 domains  3 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 264 opaque 0 | params compared 9 different 0 | 0.0 s
+   control amplified-vegetation           root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+amplified      vegetation         host  nodes   9 domains  3 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 240 opaque 0 | params compared 9 different 0 | 0.0 s
+   control amplified-vegetation-fold      root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+amplified      vegetation         fold  nodes   9 domains  3 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 264 opaque 0 | params compared 9 different 0 | 0.0 s
+   control amplified-continents           root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+amplified      continents         host  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 300 opaque 0 | params compared 11 different 0 | 0.0 s
+   control amplified-continents-fold      root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+amplified      continents         fold  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 330 opaque 0 | params compared 11 different 0 | 0.0 s
+   control amplified-erosion              root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+amplified      erosion            host  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 300 opaque 0 | params compared 11 different 0 | 0.0 s
+   control amplified-erosion-fold         root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+amplified      erosion            fold  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 330 opaque 0 | params compared 11 different 0 | 0.0 s
+   control amplified-depth                root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+amplified      depth              host  nodes  31 domains  5 host  2 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 994 opaque 0 | params compared 25 different 0 | 0.0 s
+   host nodes: ContextBoundSampler ContextBoundSampler 
+   control amplified-depth-fold           root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+amplified      depth              fold  nodes  33 domains  5 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 1158 opaque 0 | params compared 27 different 0 | 0.0 s
+   control amplified-ridges               root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+amplified      ridges             host  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 300 opaque 0 | params compared 11 different 0 | 0.0 s
+   control amplified-ridges-fold          root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+amplified      ridges             fold  nodes  11 domains  4 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 330 opaque 0 | params compared 11 different 0 | 0.0 s
+   control amplified-chunkSurfaceLevel    root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+amplified      chunkSurfaceLevel  host  nodes   4 domains  4 host  1 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 90 opaque 0 | params compared 3 different 0 | 0.0 s
+   host nodes: FindTopSurface$Sampler 
+   control amplified-chunkSurfaceLevel-fold root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 384 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+amplified      chunkSurfaceLevel  fold  nodes   4 domains  4 host  1 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 99 opaque 0 | params compared 3 different 0 | 0.0 s
+   host nodes: FindTopSurface$Sampler 
+   control amplified-finalDensity         root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+amplified      finalDensity       host  nodes 232 domains  7 host  5 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 7380 opaque 0 | params compared 188 different 0 | 0.3 s
+   host nodes: ContextBoundSampler ContextBoundSampler ContextBoundSampler ContextBoundSampler ContextBoundSampler 
+   control amplified-finalDensity-fold    root perturbed: 1 of 98304 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 294912 different 0
+amplified      finalDensity       fold  nodes 237 domains  7 host  0 | volumes 29/29 (game threw 0) compared    2073210 different 0 | domain mismatches 0 stub calls 8280 opaque 0 | params compared 193 different 0 | 0.3 s
+   control nether-temperature             root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 128 floats of the root changed
+nether         temperature        host  nodes   2 domains  2 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 30 opaque 0 | params compared 2 different 0 | 0.0 s
+   control nether-temperature-fold        root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 128 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+nether         temperature        fold  nodes   2 domains  2 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 33 opaque 0 | params compared 2 different 0 | 0.0 s
+   control nether-vegetation              root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 128 floats of the root changed
+nether         vegetation         host  nodes   2 domains  2 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 30 opaque 0 | params compared 2 different 0 | 0.0 s
+   control nether-vegetation-fold         root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 128 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+nether         vegetation         fold  nodes   2 domains  2 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 33 opaque 0 | params compared 2 different 0 | 0.0 s
+   control nether-continents              root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+nether         continents         host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control nether-continents-fold         root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+nether         continents         fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control nether-erosion                 root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+nether         erosion            host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control nether-erosion-fold            root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+nether         erosion            fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control nether-depth                   root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+nether         depth              host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control nether-depth-fold              root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+nether         depth              fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control nether-ridges                  root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+nether         ridges             host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control nether-ridges-fold             root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+nether         ridges             fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control nether-chunkSurfaceLevel       root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+nether         chunkSurfaceLevel  host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control nether-chunkSurfaceLevel-fold  root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+nether         chunkSurfaceLevel  fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control nether-finalDensity            root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+nether         finalDensity       host  nodes  16 domains  2 host  1 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 450 opaque 0 | params compared 11 different 0 | 0.0 s
+   host nodes: ContextBoundSampler 
+   control nether-finalDensity-fold       root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+nether         finalDensity       fold  nodes  17 domains  2 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 528 opaque 0 | params compared 12 different 0 | 0.0 s
+   control end-temperature                root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+end            temperature        host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control end-temperature-fold           root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+end            temperature        fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control end-vegetation                 root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+end            vegetation         host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control end-vegetation-fold            root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+end            vegetation         fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control end-continents                 root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+end            continents         host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control end-continents-fold            root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+end            continents         fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control end-erosion                    root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 128 floats of the root changed
+end            erosion            host  nodes  11 domains  4 host  1 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 300 opaque 0 | params compared 9 different 0 | 0.1 s
+   host nodes: EndIsland$Sampler 
+   control end-erosion-fold               root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 128 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+end            erosion            fold  nodes  11 domains  4 host  1 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 330 opaque 0 | params compared 9 different 0 | 0.1 s
+   host nodes: EndIsland$Sampler 
+   control end-depth                      root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+end            depth              host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control end-depth-fold                 root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+end            depth              fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control end-ridges                     root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+end            ridges             host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control end-ridges-fold                root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+end            ridges             fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control end-chunkSurfaceLevel          root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+end            chunkSurfaceLevel  host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control end-chunkSurfaceLevel-fold     root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+end            chunkSurfaceLevel  fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control end-finalDensity               root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+end            finalDensity       host  nodes  28 domains  5 host  2 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 810 opaque 0 | params compared 20 different 0 | 0.0 s
+   host nodes: EndIsland$Sampler ContextBoundSampler 
+   control end-finalDensity-fold          root perturbed: 1 of 32768 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 98304 different 0
+end            finalDensity       fold  nodes  29 domains  5 host  1 | volumes 29/29 (game threw 0) compared     693498 different 0 | domain mismatches 0 stub calls 924 opaque 0 | params compared 21 different 0 | 0.0 s
+   host nodes: EndIsland$Sampler 
+   control caves-temperature              root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+caves          temperature        host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control caves-temperature-fold         root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 147456 different 0
+caves          temperature        fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control caves-vegetation               root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+caves          vegetation         host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control caves-vegetation-fold          root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 147456 different 0
+caves          vegetation         fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control caves-continents               root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+caves          continents         host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control caves-continents-fold          root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 147456 different 0
+caves          continents         fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control caves-erosion                  root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+caves          erosion            host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control caves-erosion-fold             root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 147456 different 0
+caves          erosion            fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control caves-depth                    root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+caves          depth              host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control caves-depth-fold               root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 147456 different 0
+caves          depth              fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control caves-ridges                   root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+caves          ridges             host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control caves-ridges-fold              root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 147456 different 0
+caves          ridges             fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control caves-chunkSurfaceLevel        root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+caves          chunkSurfaceLevel  host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control caves-chunkSurfaceLevel-fold   root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 147456 different 0
+caves          chunkSurfaceLevel  fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control caves-finalDensity             root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+caves          finalDensity       host  nodes  16 domains  2 host  1 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 450 opaque 0 | params compared 11 different 0 | 0.0 s
+   host nodes: ContextBoundSampler 
+   control caves-finalDensity-fold        root perturbed: 1 of 49152 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 147456 different 0
+caves          finalDensity       fold  nodes  17 domains  2 host  0 | volumes 29/29 (game threw 0) compared    1038426 different 0 | domain mismatches 0 stub calls 528 opaque 0 | params compared 12 different 0 | 0.0 s
+   control floating_islands-temperature   root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+floating_islands temperature        host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control floating_islands-temperature-fold root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 196608 different 0
+floating_islands temperature        fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control floating_islands-vegetation    root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+floating_islands vegetation         host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control floating_islands-vegetation-fold root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 196608 different 0
+floating_islands vegetation         fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control floating_islands-continents    root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+floating_islands continents         host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control floating_islands-continents-fold root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 196608 different 0
+floating_islands continents         fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control floating_islands-erosion       root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+floating_islands erosion            host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control floating_islands-erosion-fold  root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 196608 different 0
+floating_islands erosion            fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control floating_islands-depth         root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+floating_islands depth              host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control floating_islands-depth-fold    root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 196608 different 0
+floating_islands depth              fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control floating_islands-ridges        root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+floating_islands ridges             host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control floating_islands-ridges-fold   root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 196608 different 0
+floating_islands ridges             fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control floating_islands-chunkSurfaceLevel root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+floating_islands chunkSurfaceLevel  host  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control floating_islands-chunkSurfaceLevel-fold root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 196608 different 0
+floating_islands chunkSurfaceLevel  fold  nodes   1 domains  1 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 0 opaque 0 | params compared 1 different 0 | 0.0 s
+   control floating_islands-finalDensity  root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+floating_islands finalDensity       host  nodes  16 domains  2 host  1 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 450 opaque 0 | params compared 11 different 0 | 0.0 s
+   host nodes: ContextBoundSampler 
+   control floating_islands-finalDensity-fold root perturbed: 1 of 65536 floats reported (must be 1) OK; root input node perturbed: 1 floats of the root changed
+   real NoiseChunk context (beardifier empty, caches on, no blender), 3 chunks: compared 196608 different 0
+floating_islands finalDensity       fold  nodes  17 domains  2 host  0 | volumes 29/29 (game threw 0) compared    1383354 different 0 | domain mismatches 0 stub calls 528 opaque 0 | params compared 12 different 0 | 0.1 s
+GATE flatten-java: 112 preset x function programs, compared 171857760 floats (plus domain, opaque and params checks), different 0, control failures 0 -> PASS
+exit 0

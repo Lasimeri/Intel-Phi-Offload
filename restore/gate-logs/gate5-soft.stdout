@@ -1,0 +1,43 @@
+mcsoft: polling /media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/harness/modglue/run/w5-soft-restore.bin (64 MiB) for 600 s
+# gate5 soft, jar phioffload-0.6.1.jar sha256 a5720daadfbdf105, 2026-11-21 08:23:12
+ON, no fallback            6 threads x 30 chunks in 0.88 s: fills 11364, floats differing from the game 0; from a lattice 10420, on demand 944, by the host 0; predictable fills after warm-up 8664 (by the host 0), unpredictable 564 (by the host 0), in column queries 1440 (by the host 0); check compared 0, different 0; errors 0: ok
+ON, fallback to the host   6 threads x 30 chunks in 0.54 s: fills 11364, floats differing from the game 0; from a lattice 9030, on demand 0, by the host 2334; predictable fills after warm-up 8664 (by the host 0), unpredictable 564 (by the host 564), in column queries 1440 (by the host 1440); check compared 0, different 0; errors 0: ok
+CHECK                      6 threads x 30 chunks in 0.54 s: fills 11364, floats differing from the game 0; from a lattice 9033, on demand 0, by the host 2331; predictable fills after warm-up 8664 (by the host 0), unpredictable 564 (by the host 564), in column queries 1440 (by the host 1440); check compared 37448920, different 0; errors 0: ok
+offload: check
+offload stages: biomes 540, terrain 540, column 180, terrain with the density on the card 0; lattices learned 82; asks 1221 of 31.4 lattices each, built in 0.053 ms; internal faults 0
+offload terrain stages with the density on the card: 0 lattices learned (of the 82 above) for them; 0 of them asked the full terrain lattices after the game had to compute the density
+offload ahead of need: asked 522, used 522 (0 already answered when the stage began), dropped 0; held now 0 (0.0 MB)
+offload fills: served from a lattice 28483; sent to the card on demand 584 in a stage + 360 outside one (2.392 ms each); run by the host's code 1065 in a stage + 3600 outside one; points from the card 113812156
+offload a stage waited 5.374 ms for its floats; errors 0; fills the game's code finished while the server closed 0
+offload check: 37448920 card floats compared with the game's own, 0 different
+offload fills no lattice covered, inside a stage: 76 kinds, 0 more not listed; the most frequent:
+       540  terrain, 1 x 20 x 1 step 1,8,1 scale 0.0208333 0.125: far from its chunk, never predicted
+        72  terrain, 5 x 49 x 5 step 4,8,4 scale 0.00390625 0.5: the stage had no floats from the card
+        72  terrain, 5 x 49 x 5 step 4,8,4 scale 0.125 0.03125: the stage had no floats from the card
+        36  terrain, 11 x 1 x 11 step 4,1,4 scale 0.03125 0.33333334: the stage had no floats from the card
+        36  terrain, 11 x 11 x 1 step 4,4,1 scale 0.33333334 0.0208333: the stage had no floats from the card
+        36  terrain, 5 x 13 x 5 step 4,8,4 scale 0.0106055 0.00397706: the stage had no floats from the card
+        36  terrain, 5 x 13 x 5 step 4,8,4 scale 0.03125 0.33333334: the stage had no floats from the card
+        36  terrain, 3 x 17 x 3 step 8,4,8 scale 0.33333334 0.0208333: the stage had no floats from the card
+        36  terrain, 16 x 384 x 16 step 1,1,1 scale 0.00397706 0.00390625: the stage had no floats from the card
+        36  terrain, 3 x 17 x 3 step 8,4,8 scale 9.94265E-4 0.0636329: the stage had no floats from the card
+        36  terrain, 11 x 11 x 1 step 4,4,1 scale 9.94265E-4 0.0636329: the stage had no floats from the card
+        36  terrain, 11 x 1 x 11 step 4,1,4 scale 0.0208333 0.125: the stage had no floats from the card
+density: idle
+density chunks: asked ahead 0, asked on demand 0, served from the card 0 (0 of them already answered), computed by the game 0; asks dropped 0, asks unused (beard, blending, other) 0; held now 0; errors 0, internal faults 0
+density beard prediction: beard predicted 0, no beard predicted 0; at the serving point: predicted beard and none real 0 (wrong), beard and beard 0, none and none 0, predicted none and a beard real 0 (wrong); not predicted 0
+density check: 0 card floats compared with the game's own, 0 different, 0 NaN with another payload
+density the host waited 0.000 ms a chunk for the card; the serving point took 0.000 ms a chunk in all (waiting included)
+density requests (kind 49): 0 carrying 0 chunks (0.00 a request) as 0 pieces (0.00 a request, 0.00 a chunk), 0 floats and 0.0 kB a request; chunks with a bad status 0; cut less finely than asked 0; thresholds: up to 7 chunks 16 pieces, up to 30 chunks 4 pieces, else whole, at most 120 jobs
+  density requests cut as 16 pieces:      0 requests, 0.00 chunks and 0.00 pieces a request, the card's compute 0.000 ms a request, round trip 0.000 ms
+  density requests cut as 4 pieces :      0 requests, 0.00 chunks and 0.00 pieces a request, the card's compute 0.000 ms a request, round trip 0.000 ms
+  density requests cut as whole    :      0 requests, 0.00 chunks and 0.00 pieces a request, the card's compute 0.000 ms a request, round trip 0.000 ms
+density request, host side: stage 0.000 ms, round trip 0.000 ms, copy out 0.000 ms; a chunk waited 0.000 ms in the queue
+density request, the card's own clocks: total 0.000 ms = pull 0.000 + compute 0.000 + push 0.000 + rest 0.000 (a request, in ms; 0.000 ms of compute a chunk)
+card link: answering
+card requests 1061 carrying 2165 tickets (2.04 a request; 1643 of them urgent), 122.4 records and 165830 floats a request; waiting now 0; retries 0, tickets failed 0
+card request, host side: stage 0.042 ms, round trip 1.519 ms, copy out 0.034 ms; a ticket waited 1.440 ms in the queue; 48.8 kB in a request
+card request, the card's own clocks: total 1.455 ms = pull 0.028 + compute 1.401 + push 0.025 + rest 0.001
+card link: 0 requests of the other kinds; 0 of their tickets were submitted right after a ticket of another kind (batched from anywhere in the queue, not only neighbours)
+card link: waited for the card 0 times, 0.0 s in all; a request fails after 3 attempts
+PASS

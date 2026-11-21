@@ -1,0 +1,28 @@
+# replay_terrain on the host, 2026-11-21 08:22:35
+# $ clang -std=gnu11 -O2 -Wall -Wextra -Werror -ffp-contract=off -Isrc/card/dp -Isrc/card -Isrc/host -o out/harness/cardterrain/replay_terrain out/harness/cardterrain/replay_terrain.c src/card/dpworker.c src/card/dp/flatten.c src/card/dp/link.c src/card/dp/arith.c src/card/dp/interp.c src/card/dp/noise.c src/card/dp/spline.c src/card/dp/aquifer.c src/card/dp/blocks.c src/card/dp/terrain.c src/host/mcperlin_scalar.c -lm
+# clang exit 0 (0 = zero diagnostics)
+# cases: 39418432 bytes, sha256 c13854e78e998fcfb3ed9060cfc5c4d712456ae2c05fc11cd7b66c0d3ce21279
+# $ out/harness/cardterrain/replay_terrain out/harness/cardterrain/terrain-cases.bin 0xa5
+preset            height chunks    bytes cmp different  bad stat  refused dens bad us density+  us terrain
+overworld            384     20      6058240         0         0        0        0        7760
+nether               128     14      1423744         0         0        0        0        1180
+caves                192     14      2128000         0         0        0        0        1551
+floating_islands     256     14      2832256         0         0        0        0        1920
+TOTAL presets 4, chunks 62, output bytes compared 12442240, different 0, jobs with a status other than 0: 0, requests refused by dpw_check: 0, chunks whose density differed: 0
+output buffer filled with 0xa5 before every job
+control 1: one flipped bit in one expected byte was reported as 1 different bytes (must be 1)
+control 2: dpw_check refuses a params block with a flipped magic bit: 1 (must be 1); control 3: refuses a job with the wrong height: 1 (must be 1)
+replay_terrain: PASS
+# exit status 0
+# $ out/harness/cardterrain/replay_terrain out/harness/cardterrain/terrain-cases.bin 0x00
+preset            height chunks    bytes cmp different  bad stat  refused dens bad us density+  us terrain
+overworld            384     20      6058240         0         0        0        0        7717
+nether               128     14      1423744         0         0        0        0        1171
+caves                192     14      2128000         0         0        0        0        1542
+floating_islands     256     14      2832256         0         0        0        0        1922
+TOTAL presets 4, chunks 62, output bytes compared 12442240, different 0, jobs with a status other than 0: 0, requests refused by dpw_check: 0, chunks whose density differed: 0
+output buffer filled with 0x00 before every job
+control 1: one flipped bit in one expected byte was reported as 1 different bytes (must be 1)
+control 2: dpw_check refuses a params block with a flipped magic bit: 1 (must be 1); control 3: refuses a job with the wrong height: 1 (must be 1)
+replay_terrain: PASS
+# exit status 0

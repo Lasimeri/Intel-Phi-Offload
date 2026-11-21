@@ -1,0 +1,988 @@
+surface-census.txt: the material rule trees of the generator presets, walked by reflection (out/harness/surface/src/Census.java).
+Command: source out/harness/surface/env.sh; jc out/harness/surface/src/Census.java; jr Census   (game 26.3, Boot.settings(key).materialRule())
+A HolderHolder is a node that wraps a Holder<MaterialRule> or Holder<MaterialCondition> (a reference by registry name); it counts as a node and has one child.
+
+== preset overworld: nodes 570, leaves 263, max depth 18, minY -64, height 384, seaLevel 63, defaultBlock minecraft:stone
+   nodes per class: {AbovePreliminarySurfaceCondition=1, BandlandsRule=2, BiomeCondition=43, BlockRule=110, ConditionRule=149, HolderHolder=101, HoleCondition=3, NoiseThresholdCondition=43, NotCondition=4, OreVeinRule=2, SequenceRule=53, SteepCondition=5, StoneDepthCondition=23, VerticalGradientCondition=2, WaterCondition=19, YCondition=10}
+   distinct block states a rule can produce (32): [minecraft:air, minecraft:bedrock, minecraft:calcite, minecraft:cinnabar, minecraft:coarse_dirt, minecraft:copper_ore, minecraft:deepslate[axis=y], minecraft:deepslate_iron_ore, minecraft:dirt, minecraft:granite, minecraft:grass_block[snowy=false], minecraft:gravel, minecraft:ice, minecraft:mud, minecraft:mycelium[snowy=false], minecraft:orange_terracotta, minecraft:packed_ice, minecraft:podzol[snowy=false], minecraft:powder_snow, minecraft:raw_copper_block, minecraft:raw_iron_block, minecraft:red_sand, minecraft:red_sandstone, minecraft:sand, minecraft:sandstone, minecraft:snow_block, minecraft:stone, minecraft:sulfur, minecraft:terracotta, minecraft:tuff, minecraft:water[level=0], minecraft:white_terracotta]
+   noises named by conditions: [minecraft:calcite, minecraft:gravel, minecraft:ice, minecraft:packed_ice, minecraft:powder_snow, minecraft:small_patch, minecraft:sulfur_cave_gradient, minecraft:surface, minecraft:surface_swamp]
+   biomes named by conditions (29): [minecraft:badlands, minecraft:beach, minecraft:dappled_forest, minecraft:deep_frozen_ocean, minecraft:deep_lukewarm_ocean, minecraft:desert, minecraft:dripstone_caves, minecraft:eroded_badlands, minecraft:frozen_ocean, minecraft:frozen_peaks, minecraft:grove, minecraft:ice_spikes, minecraft:jagged_peaks, minecraft:lukewarm_ocean, minecraft:mangrove_swamp, minecraft:mushroom_fields, minecraft:old_growth_pine_taiga, minecraft:old_growth_spruce_taiga, minecraft:snowy_beach, minecraft:snowy_slopes, minecraft:stony_peaks, minecraft:stony_shore, minecraft:sulfur_caves, minecraft:swamp, minecraft:warm_ocean, minecraft:windswept_gravelly_hills, minecraft:windswept_hills, minecraft:windswept_savanna, minecraft:wooded_badlands]
+   distinct constants (class.field=value), 69:
+      NoiseThresholdCondition.is3d=false
+      NoiseThresholdCondition.is3d=true
+      NoiseThresholdCondition.maxThreshold=-0.10000000149011612
+      NoiseThresholdCondition.maxThreshold=-0.5454
+      NoiseThresholdCondition.maxThreshold=0.0125
+      NoiseThresholdCondition.maxThreshold=0.025
+      NoiseThresholdCondition.maxThreshold=0.05
+      NoiseThresholdCondition.maxThreshold=0.1818
+      NoiseThresholdCondition.maxThreshold=0.2
+      NoiseThresholdCondition.maxThreshold=0.4000000059604645
+      NoiseThresholdCondition.maxThreshold=0.58
+      NoiseThresholdCondition.maxThreshold=0.6
+      NoiseThresholdCondition.maxThreshold=0.909
+      NoiseThresholdCondition.maxThreshold=1.7976931348623157E308
+      NoiseThresholdCondition.minThreshold=-0.0125
+      NoiseThresholdCondition.minThreshold=-0.05
+      NoiseThresholdCondition.minThreshold=-0.06060606060606061
+      NoiseThresholdCondition.minThreshold=-0.0625
+      NoiseThresholdCondition.minThreshold=-0.11515151515151514
+      NoiseThresholdCondition.minThreshold=-0.12121212121212122
+      NoiseThresholdCondition.minThreshold=-0.1818
+      NoiseThresholdCondition.minThreshold=-0.4000000059604645
+      NoiseThresholdCondition.minThreshold=-0.5
+      NoiseThresholdCondition.minThreshold=-0.909
+      NoiseThresholdCondition.minThreshold=0.0
+      NoiseThresholdCondition.minThreshold=0.12121212121212122
+      NoiseThresholdCondition.minThreshold=0.21212121212121213
+      NoiseThresholdCondition.minThreshold=0.24242424242424243
+      NoiseThresholdCondition.minThreshold=0.35
+      NoiseThresholdCondition.minThreshold=0.4000000059604645
+      NoiseThresholdCondition.minThreshold=0.45
+      NoiseThresholdCondition.minThreshold=0.5454
+      NoiseThresholdCondition.minThreshold=1.2000000476837158
+      OreVeinRule.density=HolderHolder
+      OreVeinRule.fillerGap=HolderHolder
+      OreVeinRule.rawOreChance=0.02
+      OreVeinRule.richness=HolderHolder
+      StoneDepthCondition.addSurfaceDepth=false
+      StoneDepthCondition.addSurfaceDepth=true
+      StoneDepthCondition.offset=0
+      StoneDepthCondition.secondaryDepthRange=0
+      StoneDepthCondition.secondaryDepthRange=30
+      StoneDepthCondition.secondaryDepthRange=6
+      StoneDepthCondition.surfaceType=CEILING
+      StoneDepthCondition.surfaceType=FLOOR
+      VerticalGradientCondition.falseAtAndAbove=5 above bottom
+      VerticalGradientCondition.falseAtAndAbove=8 absolute
+      VerticalGradientCondition.randomName=minecraft:bedrock_floor
+      VerticalGradientCondition.randomName=minecraft:deepslate
+      VerticalGradientCondition.trueAtAndBelow=0 above bottom
+      VerticalGradientCondition.trueAtAndBelow=0 absolute
+      WaterCondition.addStoneDepth=false
+      WaterCondition.addStoneDepth=true
+      WaterCondition.offset=-1
+      WaterCondition.offset=-6
+      WaterCondition.surfaceDepthMultiplier=-1
+      WaterCondition.surfaceDepthMultiplier=0
+      YCondition.addStoneDepth=false
+      YCondition.addStoneDepth=true
+      YCondition.anchor=256 absolute
+      YCondition.anchor=60 absolute
+      YCondition.anchor=62 absolute
+      YCondition.anchor=63 absolute
+      YCondition.anchor=74 absolute
+      YCondition.anchor=97 absolute
+      YCondition.surfaceDepthMultiplier=-1
+      YCondition.surfaceDepthMultiplier=0
+      YCondition.surfaceDepthMultiplier=1
+      YCondition.surfaceDepthMultiplier=2
+== preset large_biomes: nodes 570, leaves 263, max depth 18, minY -64, height 384, seaLevel 63, defaultBlock minecraft:stone
+   nodes per class: {AbovePreliminarySurfaceCondition=1, BandlandsRule=2, BiomeCondition=43, BlockRule=110, ConditionRule=149, HolderHolder=101, HoleCondition=3, NoiseThresholdCondition=43, NotCondition=4, OreVeinRule=2, SequenceRule=53, SteepCondition=5, StoneDepthCondition=23, VerticalGradientCondition=2, WaterCondition=19, YCondition=10}
+   distinct block states a rule can produce (32): [minecraft:air, minecraft:bedrock, minecraft:calcite, minecraft:cinnabar, minecraft:coarse_dirt, minecraft:copper_ore, minecraft:deepslate[axis=y], minecraft:deepslate_iron_ore, minecraft:dirt, minecraft:granite, minecraft:grass_block[snowy=false], minecraft:gravel, minecraft:ice, minecraft:mud, minecraft:mycelium[snowy=false], minecraft:orange_terracotta, minecraft:packed_ice, minecraft:podzol[snowy=false], minecraft:powder_snow, minecraft:raw_copper_block, minecraft:raw_iron_block, minecraft:red_sand, minecraft:red_sandstone, minecraft:sand, minecraft:sandstone, minecraft:snow_block, minecraft:stone, minecraft:sulfur, minecraft:terracotta, minecraft:tuff, minecraft:water[level=0], minecraft:white_terracotta]
+   noises named by conditions: [minecraft:calcite, minecraft:gravel, minecraft:ice, minecraft:packed_ice, minecraft:powder_snow, minecraft:small_patch, minecraft:sulfur_cave_gradient, minecraft:surface, minecraft:surface_swamp]
+   biomes named by conditions (29): [minecraft:badlands, minecraft:beach, minecraft:dappled_forest, minecraft:deep_frozen_ocean, minecraft:deep_lukewarm_ocean, minecraft:desert, minecraft:dripstone_caves, minecraft:eroded_badlands, minecraft:frozen_ocean, minecraft:frozen_peaks, minecraft:grove, minecraft:ice_spikes, minecraft:jagged_peaks, minecraft:lukewarm_ocean, minecraft:mangrove_swamp, minecraft:mushroom_fields, minecraft:old_growth_pine_taiga, minecraft:old_growth_spruce_taiga, minecraft:snowy_beach, minecraft:snowy_slopes, minecraft:stony_peaks, minecraft:stony_shore, minecraft:sulfur_caves, minecraft:swamp, minecraft:warm_ocean, minecraft:windswept_gravelly_hills, minecraft:windswept_hills, minecraft:windswept_savanna, minecraft:wooded_badlands]
+   distinct constants (class.field=value), 69:
+      NoiseThresholdCondition.is3d=false
+      NoiseThresholdCondition.is3d=true
+      NoiseThresholdCondition.maxThreshold=-0.10000000149011612
+      NoiseThresholdCondition.maxThreshold=-0.5454
+      NoiseThresholdCondition.maxThreshold=0.0125
+      NoiseThresholdCondition.maxThreshold=0.025
+      NoiseThresholdCondition.maxThreshold=0.05
+      NoiseThresholdCondition.maxThreshold=0.1818
+      NoiseThresholdCondition.maxThreshold=0.2
+      NoiseThresholdCondition.maxThreshold=0.4000000059604645
+      NoiseThresholdCondition.maxThreshold=0.58
+      NoiseThresholdCondition.maxThreshold=0.6
+      NoiseThresholdCondition.maxThreshold=0.909
+      NoiseThresholdCondition.maxThreshold=1.7976931348623157E308
+      NoiseThresholdCondition.minThreshold=-0.0125
+      NoiseThresholdCondition.minThreshold=-0.05
+      NoiseThresholdCondition.minThreshold=-0.06060606060606061
+      NoiseThresholdCondition.minThreshold=-0.0625
+      NoiseThresholdCondition.minThreshold=-0.11515151515151514
+      NoiseThresholdCondition.minThreshold=-0.12121212121212122
+      NoiseThresholdCondition.minThreshold=-0.1818
+      NoiseThresholdCondition.minThreshold=-0.4000000059604645
+      NoiseThresholdCondition.minThreshold=-0.5
+      NoiseThresholdCondition.minThreshold=-0.909
+      NoiseThresholdCondition.minThreshold=0.0
+      NoiseThresholdCondition.minThreshold=0.12121212121212122
+      NoiseThresholdCondition.minThreshold=0.21212121212121213
+      NoiseThresholdCondition.minThreshold=0.24242424242424243
+      NoiseThresholdCondition.minThreshold=0.35
+      NoiseThresholdCondition.minThreshold=0.4000000059604645
+      NoiseThresholdCondition.minThreshold=0.45
+      NoiseThresholdCondition.minThreshold=0.5454
+      NoiseThresholdCondition.minThreshold=1.2000000476837158
+      OreVeinRule.density=HolderHolder
+      OreVeinRule.fillerGap=HolderHolder
+      OreVeinRule.rawOreChance=0.02
+      OreVeinRule.richness=HolderHolder
+      StoneDepthCondition.addSurfaceDepth=false
+      StoneDepthCondition.addSurfaceDepth=true
+      StoneDepthCondition.offset=0
+      StoneDepthCondition.secondaryDepthRange=0
+      StoneDepthCondition.secondaryDepthRange=30
+      StoneDepthCondition.secondaryDepthRange=6
+      StoneDepthCondition.surfaceType=CEILING
+      StoneDepthCondition.surfaceType=FLOOR
+      VerticalGradientCondition.falseAtAndAbove=5 above bottom
+      VerticalGradientCondition.falseAtAndAbove=8 absolute
+      VerticalGradientCondition.randomName=minecraft:bedrock_floor
+      VerticalGradientCondition.randomName=minecraft:deepslate
+      VerticalGradientCondition.trueAtAndBelow=0 above bottom
+      VerticalGradientCondition.trueAtAndBelow=0 absolute
+      WaterCondition.addStoneDepth=false
+      WaterCondition.addStoneDepth=true
+      WaterCondition.offset=-1
+      WaterCondition.offset=-6
+      WaterCondition.surfaceDepthMultiplier=-1
+      WaterCondition.surfaceDepthMultiplier=0
+      YCondition.addStoneDepth=false
+      YCondition.addStoneDepth=true
+      YCondition.anchor=256 absolute
+      YCondition.anchor=60 absolute
+      YCondition.anchor=62 absolute
+      YCondition.anchor=63 absolute
+      YCondition.anchor=74 absolute
+      YCondition.anchor=97 absolute
+      YCondition.surfaceDepthMultiplier=-1
+      YCondition.surfaceDepthMultiplier=0
+      YCondition.surfaceDepthMultiplier=1
+      YCondition.surfaceDepthMultiplier=2
+== preset amplified: nodes 570, leaves 263, max depth 18, minY -64, height 384, seaLevel 63, defaultBlock minecraft:stone
+   nodes per class: {AbovePreliminarySurfaceCondition=1, BandlandsRule=2, BiomeCondition=43, BlockRule=110, ConditionRule=149, HolderHolder=101, HoleCondition=3, NoiseThresholdCondition=43, NotCondition=4, OreVeinRule=2, SequenceRule=53, SteepCondition=5, StoneDepthCondition=23, VerticalGradientCondition=2, WaterCondition=19, YCondition=10}
+   distinct block states a rule can produce (32): [minecraft:air, minecraft:bedrock, minecraft:calcite, minecraft:cinnabar, minecraft:coarse_dirt, minecraft:copper_ore, minecraft:deepslate[axis=y], minecraft:deepslate_iron_ore, minecraft:dirt, minecraft:granite, minecraft:grass_block[snowy=false], minecraft:gravel, minecraft:ice, minecraft:mud, minecraft:mycelium[snowy=false], minecraft:orange_terracotta, minecraft:packed_ice, minecraft:podzol[snowy=false], minecraft:powder_snow, minecraft:raw_copper_block, minecraft:raw_iron_block, minecraft:red_sand, minecraft:red_sandstone, minecraft:sand, minecraft:sandstone, minecraft:snow_block, minecraft:stone, minecraft:sulfur, minecraft:terracotta, minecraft:tuff, minecraft:water[level=0], minecraft:white_terracotta]
+   noises named by conditions: [minecraft:calcite, minecraft:gravel, minecraft:ice, minecraft:packed_ice, minecraft:powder_snow, minecraft:small_patch, minecraft:sulfur_cave_gradient, minecraft:surface, minecraft:surface_swamp]
+   biomes named by conditions (29): [minecraft:badlands, minecraft:beach, minecraft:dappled_forest, minecraft:deep_frozen_ocean, minecraft:deep_lukewarm_ocean, minecraft:desert, minecraft:dripstone_caves, minecraft:eroded_badlands, minecraft:frozen_ocean, minecraft:frozen_peaks, minecraft:grove, minecraft:ice_spikes, minecraft:jagged_peaks, minecraft:lukewarm_ocean, minecraft:mangrove_swamp, minecraft:mushroom_fields, minecraft:old_growth_pine_taiga, minecraft:old_growth_spruce_taiga, minecraft:snowy_beach, minecraft:snowy_slopes, minecraft:stony_peaks, minecraft:stony_shore, minecraft:sulfur_caves, minecraft:swamp, minecraft:warm_ocean, minecraft:windswept_gravelly_hills, minecraft:windswept_hills, minecraft:windswept_savanna, minecraft:wooded_badlands]
+   distinct constants (class.field=value), 69:
+      NoiseThresholdCondition.is3d=false
+      NoiseThresholdCondition.is3d=true
+      NoiseThresholdCondition.maxThreshold=-0.10000000149011612
+      NoiseThresholdCondition.maxThreshold=-0.5454
+      NoiseThresholdCondition.maxThreshold=0.0125
+      NoiseThresholdCondition.maxThreshold=0.025
+      NoiseThresholdCondition.maxThreshold=0.05
+      NoiseThresholdCondition.maxThreshold=0.1818
+      NoiseThresholdCondition.maxThreshold=0.2
+      NoiseThresholdCondition.maxThreshold=0.4000000059604645
+      NoiseThresholdCondition.maxThreshold=0.58
+      NoiseThresholdCondition.maxThreshold=0.6
+      NoiseThresholdCondition.maxThreshold=0.909
+      NoiseThresholdCondition.maxThreshold=1.7976931348623157E308
+      NoiseThresholdCondition.minThreshold=-0.0125
+      NoiseThresholdCondition.minThreshold=-0.05
+      NoiseThresholdCondition.minThreshold=-0.06060606060606061
+      NoiseThresholdCondition.minThreshold=-0.0625
+      NoiseThresholdCondition.minThreshold=-0.11515151515151514
+      NoiseThresholdCondition.minThreshold=-0.12121212121212122
+      NoiseThresholdCondition.minThreshold=-0.1818
+      NoiseThresholdCondition.minThreshold=-0.4000000059604645
+      NoiseThresholdCondition.minThreshold=-0.5
+      NoiseThresholdCondition.minThreshold=-0.909
+      NoiseThresholdCondition.minThreshold=0.0
+      NoiseThresholdCondition.minThreshold=0.12121212121212122
+      NoiseThresholdCondition.minThreshold=0.21212121212121213
+      NoiseThresholdCondition.minThreshold=0.24242424242424243
+      NoiseThresholdCondition.minThreshold=0.35
+      NoiseThresholdCondition.minThreshold=0.4000000059604645
+      NoiseThresholdCondition.minThreshold=0.45
+      NoiseThresholdCondition.minThreshold=0.5454
+      NoiseThresholdCondition.minThreshold=1.2000000476837158
+      OreVeinRule.density=HolderHolder
+      OreVeinRule.fillerGap=HolderHolder
+      OreVeinRule.rawOreChance=0.02
+      OreVeinRule.richness=HolderHolder
+      StoneDepthCondition.addSurfaceDepth=false
+      StoneDepthCondition.addSurfaceDepth=true
+      StoneDepthCondition.offset=0
+      StoneDepthCondition.secondaryDepthRange=0
+      StoneDepthCondition.secondaryDepthRange=30
+      StoneDepthCondition.secondaryDepthRange=6
+      StoneDepthCondition.surfaceType=CEILING
+      StoneDepthCondition.surfaceType=FLOOR
+      VerticalGradientCondition.falseAtAndAbove=5 above bottom
+      VerticalGradientCondition.falseAtAndAbove=8 absolute
+      VerticalGradientCondition.randomName=minecraft:bedrock_floor
+      VerticalGradientCondition.randomName=minecraft:deepslate
+      VerticalGradientCondition.trueAtAndBelow=0 above bottom
+      VerticalGradientCondition.trueAtAndBelow=0 absolute
+      WaterCondition.addStoneDepth=false
+      WaterCondition.addStoneDepth=true
+      WaterCondition.offset=-1
+      WaterCondition.offset=-6
+      WaterCondition.surfaceDepthMultiplier=-1
+      WaterCondition.surfaceDepthMultiplier=0
+      YCondition.addStoneDepth=false
+      YCondition.addStoneDepth=true
+      YCondition.anchor=256 absolute
+      YCondition.anchor=60 absolute
+      YCondition.anchor=62 absolute
+      YCondition.anchor=63 absolute
+      YCondition.anchor=74 absolute
+      YCondition.anchor=97 absolute
+      YCondition.surfaceDepthMultiplier=-1
+      YCondition.surfaceDepthMultiplier=0
+      YCondition.surfaceDepthMultiplier=1
+      YCondition.surfaceDepthMultiplier=2
+== preset nether: nodes 135, leaves 63, max depth 10, minY 0, height 128, seaLevel 32, defaultBlock minecraft:netherrack
+   nodes per class: {BiomeCondition=5, BlockRule=22, ConditionRule=41, HolderHolder=9, HoleCondition=3, NoiseThresholdCondition=11, NotCondition=10, SequenceRule=12, StoneDepthCondition=7, VerticalGradientCondition=2, YCondition=13}
+   distinct block states a rule can produce (12): [minecraft:basalt[axis=y], minecraft:bedrock, minecraft:blackstone, minecraft:crimson_nylium, minecraft:gravel, minecraft:lava[level=0], minecraft:nether_wart_block, minecraft:netherrack, minecraft:soul_sand, minecraft:soul_soil, minecraft:warped_nylium, minecraft:warped_wart_block]
+   noises named by conditions: [minecraft:gravel_layer, minecraft:nether_state_selector, minecraft:nether_wart, minecraft:netherrack, minecraft:patch, minecraft:soul_sand_layer]
+   biomes named by conditions (5): [minecraft:basalt_deltas, minecraft:crimson_forest, minecraft:nether_wastes, minecraft:soul_sand_valley, minecraft:warped_forest]
+   distinct constants (class.field=value), 26:
+      NoiseThresholdCondition.is3d=false
+      NoiseThresholdCondition.maxThreshold=1.7976931348623157E308
+      NoiseThresholdCondition.minThreshold=-0.012
+      NoiseThresholdCondition.minThreshold=0.0
+      NoiseThresholdCondition.minThreshold=0.54
+      NoiseThresholdCondition.minThreshold=1.17
+      StoneDepthCondition.addSurfaceDepth=false
+      StoneDepthCondition.addSurfaceDepth=true
+      StoneDepthCondition.offset=0
+      StoneDepthCondition.secondaryDepthRange=0
+      StoneDepthCondition.surfaceType=CEILING
+      StoneDepthCondition.surfaceType=FLOOR
+      VerticalGradientCondition.falseAtAndAbove=0 below top
+      VerticalGradientCondition.falseAtAndAbove=5 above bottom
+      VerticalGradientCondition.randomName=minecraft:bedrock_floor
+      VerticalGradientCondition.randomName=minecraft:bedrock_roof
+      VerticalGradientCondition.trueAtAndBelow=0 above bottom
+      VerticalGradientCondition.trueAtAndBelow=5 below top
+      YCondition.addStoneDepth=false
+      YCondition.addStoneDepth=true
+      YCondition.anchor=30 absolute
+      YCondition.anchor=31 absolute
+      YCondition.anchor=32 absolute
+      YCondition.anchor=35 absolute
+      YCondition.anchor=5 below top
+      YCondition.surfaceDepthMultiplier=0
+== preset end: nodes 1, leaves 1, max depth 0, minY 0, height 128, seaLevel 0, defaultBlock minecraft:end_stone
+   nodes per class: {BlockRule=1}
+   distinct block states a rule can produce (1): [minecraft:end_stone]
+   noises named by conditions: []
+   biomes named by conditions (0): []
+   distinct constants (class.field=value), 0:
+== preset caves: nodes 573, leaves 264, max depth 17, minY -64, height 192, seaLevel 32, defaultBlock minecraft:stone
+   nodes per class: {BandlandsRule=2, BiomeCondition=43, BlockRule=111, ConditionRule=149, HolderHolder=102, HoleCondition=3, NoiseThresholdCondition=43, NotCondition=5, OreVeinRule=2, SequenceRule=53, SteepCondition=5, StoneDepthCondition=23, VerticalGradientCondition=3, WaterCondition=19, YCondition=10}
+   distinct block states a rule can produce (32): [minecraft:air, minecraft:bedrock, minecraft:calcite, minecraft:cinnabar, minecraft:coarse_dirt, minecraft:copper_ore, minecraft:deepslate[axis=y], minecraft:deepslate_iron_ore, minecraft:dirt, minecraft:granite, minecraft:grass_block[snowy=false], minecraft:gravel, minecraft:ice, minecraft:mud, minecraft:mycelium[snowy=false], minecraft:orange_terracotta, minecraft:packed_ice, minecraft:podzol[snowy=false], minecraft:powder_snow, minecraft:raw_copper_block, minecraft:raw_iron_block, minecraft:red_sand, minecraft:red_sandstone, minecraft:sand, minecraft:sandstone, minecraft:snow_block, minecraft:stone, minecraft:sulfur, minecraft:terracotta, minecraft:tuff, minecraft:water[level=0], minecraft:white_terracotta]
+   noises named by conditions: [minecraft:calcite, minecraft:gravel, minecraft:ice, minecraft:packed_ice, minecraft:powder_snow, minecraft:small_patch, minecraft:sulfur_cave_gradient, minecraft:surface, minecraft:surface_swamp]
+   biomes named by conditions (29): [minecraft:badlands, minecraft:beach, minecraft:dappled_forest, minecraft:deep_frozen_ocean, minecraft:deep_lukewarm_ocean, minecraft:desert, minecraft:dripstone_caves, minecraft:eroded_badlands, minecraft:frozen_ocean, minecraft:frozen_peaks, minecraft:grove, minecraft:ice_spikes, minecraft:jagged_peaks, minecraft:lukewarm_ocean, minecraft:mangrove_swamp, minecraft:mushroom_fields, minecraft:old_growth_pine_taiga, minecraft:old_growth_spruce_taiga, minecraft:snowy_beach, minecraft:snowy_slopes, minecraft:stony_peaks, minecraft:stony_shore, minecraft:sulfur_caves, minecraft:swamp, minecraft:warm_ocean, minecraft:windswept_gravelly_hills, minecraft:windswept_hills, minecraft:windswept_savanna, minecraft:wooded_badlands]
+   distinct constants (class.field=value), 72:
+      NoiseThresholdCondition.is3d=false
+      NoiseThresholdCondition.is3d=true
+      NoiseThresholdCondition.maxThreshold=-0.10000000149011612
+      NoiseThresholdCondition.maxThreshold=-0.5454
+      NoiseThresholdCondition.maxThreshold=0.0125
+      NoiseThresholdCondition.maxThreshold=0.025
+      NoiseThresholdCondition.maxThreshold=0.05
+      NoiseThresholdCondition.maxThreshold=0.1818
+      NoiseThresholdCondition.maxThreshold=0.2
+      NoiseThresholdCondition.maxThreshold=0.4000000059604645
+      NoiseThresholdCondition.maxThreshold=0.58
+      NoiseThresholdCondition.maxThreshold=0.6
+      NoiseThresholdCondition.maxThreshold=0.909
+      NoiseThresholdCondition.maxThreshold=1.7976931348623157E308
+      NoiseThresholdCondition.minThreshold=-0.0125
+      NoiseThresholdCondition.minThreshold=-0.05
+      NoiseThresholdCondition.minThreshold=-0.06060606060606061
+      NoiseThresholdCondition.minThreshold=-0.0625
+      NoiseThresholdCondition.minThreshold=-0.11515151515151514
+      NoiseThresholdCondition.minThreshold=-0.12121212121212122
+      NoiseThresholdCondition.minThreshold=-0.1818
+      NoiseThresholdCondition.minThreshold=-0.4000000059604645
+      NoiseThresholdCondition.minThreshold=-0.5
+      NoiseThresholdCondition.minThreshold=-0.909
+      NoiseThresholdCondition.minThreshold=0.0
+      NoiseThresholdCondition.minThreshold=0.12121212121212122
+      NoiseThresholdCondition.minThreshold=0.21212121212121213
+      NoiseThresholdCondition.minThreshold=0.24242424242424243
+      NoiseThresholdCondition.minThreshold=0.35
+      NoiseThresholdCondition.minThreshold=0.4000000059604645
+      NoiseThresholdCondition.minThreshold=0.45
+      NoiseThresholdCondition.minThreshold=0.5454
+      NoiseThresholdCondition.minThreshold=1.2000000476837158
+      OreVeinRule.density=HolderHolder
+      OreVeinRule.fillerGap=HolderHolder
+      OreVeinRule.rawOreChance=0.02
+      OreVeinRule.richness=HolderHolder
+      StoneDepthCondition.addSurfaceDepth=false
+      StoneDepthCondition.addSurfaceDepth=true
+      StoneDepthCondition.offset=0
+      StoneDepthCondition.secondaryDepthRange=0
+      StoneDepthCondition.secondaryDepthRange=30
+      StoneDepthCondition.secondaryDepthRange=6
+      StoneDepthCondition.surfaceType=CEILING
+      StoneDepthCondition.surfaceType=FLOOR
+      VerticalGradientCondition.falseAtAndAbove=0 below top
+      VerticalGradientCondition.falseAtAndAbove=5 above bottom
+      VerticalGradientCondition.falseAtAndAbove=8 absolute
+      VerticalGradientCondition.randomName=minecraft:bedrock_floor
+      VerticalGradientCondition.randomName=minecraft:bedrock_roof
+      VerticalGradientCondition.randomName=minecraft:deepslate
+      VerticalGradientCondition.trueAtAndBelow=0 above bottom
+      VerticalGradientCondition.trueAtAndBelow=0 absolute
+      VerticalGradientCondition.trueAtAndBelow=5 below top
+      WaterCondition.addStoneDepth=false
+      WaterCondition.addStoneDepth=true
+      WaterCondition.offset=-1
+      WaterCondition.offset=-6
+      WaterCondition.surfaceDepthMultiplier=-1
+      WaterCondition.surfaceDepthMultiplier=0
+      YCondition.addStoneDepth=false
+      YCondition.addStoneDepth=true
+      YCondition.anchor=256 absolute
+      YCondition.anchor=60 absolute
+      YCondition.anchor=62 absolute
+      YCondition.anchor=63 absolute
+      YCondition.anchor=74 absolute
+      YCondition.anchor=97 absolute
+      YCondition.surfaceDepthMultiplier=-1
+      YCondition.surfaceDepthMultiplier=0
+      YCondition.surfaceDepthMultiplier=1
+      YCondition.surfaceDepthMultiplier=2
+== preset floating_islands: nodes 564, leaves 260, max depth 17, minY 0, height 256, seaLevel -64, defaultBlock minecraft:stone
+   nodes per class: {BandlandsRule=2, BiomeCondition=43, BlockRule=109, ConditionRule=147, HolderHolder=100, HoleCondition=3, NoiseThresholdCondition=43, NotCondition=4, OreVeinRule=2, SequenceRule=53, SteepCondition=5, StoneDepthCondition=23, VerticalGradientCondition=1, WaterCondition=19, YCondition=10}
+   distinct block states a rule can produce (31): [minecraft:air, minecraft:calcite, minecraft:cinnabar, minecraft:coarse_dirt, minecraft:copper_ore, minecraft:deepslate[axis=y], minecraft:deepslate_iron_ore, minecraft:dirt, minecraft:granite, minecraft:grass_block[snowy=false], minecraft:gravel, minecraft:ice, minecraft:mud, minecraft:mycelium[snowy=false], minecraft:orange_terracotta, minecraft:packed_ice, minecraft:podzol[snowy=false], minecraft:powder_snow, minecraft:raw_copper_block, minecraft:raw_iron_block, minecraft:red_sand, minecraft:red_sandstone, minecraft:sand, minecraft:sandstone, minecraft:snow_block, minecraft:stone, minecraft:sulfur, minecraft:terracotta, minecraft:tuff, minecraft:water[level=0], minecraft:white_terracotta]
+   noises named by conditions: [minecraft:calcite, minecraft:gravel, minecraft:ice, minecraft:packed_ice, minecraft:powder_snow, minecraft:small_patch, minecraft:sulfur_cave_gradient, minecraft:surface, minecraft:surface_swamp]
+   biomes named by conditions (29): [minecraft:badlands, minecraft:beach, minecraft:dappled_forest, minecraft:deep_frozen_ocean, minecraft:deep_lukewarm_ocean, minecraft:desert, minecraft:dripstone_caves, minecraft:eroded_badlands, minecraft:frozen_ocean, minecraft:frozen_peaks, minecraft:grove, minecraft:ice_spikes, minecraft:jagged_peaks, minecraft:lukewarm_ocean, minecraft:mangrove_swamp, minecraft:mushroom_fields, minecraft:old_growth_pine_taiga, minecraft:old_growth_spruce_taiga, minecraft:snowy_beach, minecraft:snowy_slopes, minecraft:stony_peaks, minecraft:stony_shore, minecraft:sulfur_caves, minecraft:swamp, minecraft:warm_ocean, minecraft:windswept_gravelly_hills, minecraft:windswept_hills, minecraft:windswept_savanna, minecraft:wooded_badlands]
+   distinct constants (class.field=value), 66:
+      NoiseThresholdCondition.is3d=false
+      NoiseThresholdCondition.is3d=true
+      NoiseThresholdCondition.maxThreshold=-0.10000000149011612
+      NoiseThresholdCondition.maxThreshold=-0.5454
+      NoiseThresholdCondition.maxThreshold=0.0125
+      NoiseThresholdCondition.maxThreshold=0.025
+      NoiseThresholdCondition.maxThreshold=0.05
+      NoiseThresholdCondition.maxThreshold=0.1818
+      NoiseThresholdCondition.maxThreshold=0.2
+      NoiseThresholdCondition.maxThreshold=0.4000000059604645
+      NoiseThresholdCondition.maxThreshold=0.58
+      NoiseThresholdCondition.maxThreshold=0.6
+      NoiseThresholdCondition.maxThreshold=0.909
+      NoiseThresholdCondition.maxThreshold=1.7976931348623157E308
+      NoiseThresholdCondition.minThreshold=-0.0125
+      NoiseThresholdCondition.minThreshold=-0.05
+      NoiseThresholdCondition.minThreshold=-0.06060606060606061
+      NoiseThresholdCondition.minThreshold=-0.0625
+      NoiseThresholdCondition.minThreshold=-0.11515151515151514
+      NoiseThresholdCondition.minThreshold=-0.12121212121212122
+      NoiseThresholdCondition.minThreshold=-0.1818
+      NoiseThresholdCondition.minThreshold=-0.4000000059604645
+      NoiseThresholdCondition.minThreshold=-0.5
+      NoiseThresholdCondition.minThreshold=-0.909
+      NoiseThresholdCondition.minThreshold=0.0
+      NoiseThresholdCondition.minThreshold=0.12121212121212122
+      NoiseThresholdCondition.minThreshold=0.21212121212121213
+      NoiseThresholdCondition.minThreshold=0.24242424242424243
+      NoiseThresholdCondition.minThreshold=0.35
+      NoiseThresholdCondition.minThreshold=0.4000000059604645
+      NoiseThresholdCondition.minThreshold=0.45
+      NoiseThresholdCondition.minThreshold=0.5454
+      NoiseThresholdCondition.minThreshold=1.2000000476837158
+      OreVeinRule.density=HolderHolder
+      OreVeinRule.fillerGap=HolderHolder
+      OreVeinRule.rawOreChance=0.02
+      OreVeinRule.richness=HolderHolder
+      StoneDepthCondition.addSurfaceDepth=false
+      StoneDepthCondition.addSurfaceDepth=true
+      StoneDepthCondition.offset=0
+      StoneDepthCondition.secondaryDepthRange=0
+      StoneDepthCondition.secondaryDepthRange=30
+      StoneDepthCondition.secondaryDepthRange=6
+      StoneDepthCondition.surfaceType=CEILING
+      StoneDepthCondition.surfaceType=FLOOR
+      VerticalGradientCondition.falseAtAndAbove=8 absolute
+      VerticalGradientCondition.randomName=minecraft:deepslate
+      VerticalGradientCondition.trueAtAndBelow=0 absolute
+      WaterCondition.addStoneDepth=false
+      WaterCondition.addStoneDepth=true
+      WaterCondition.offset=-1
+      WaterCondition.offset=-6
+      WaterCondition.surfaceDepthMultiplier=-1
+      WaterCondition.surfaceDepthMultiplier=0
+      YCondition.addStoneDepth=false
+      YCondition.addStoneDepth=true
+      YCondition.anchor=256 absolute
+      YCondition.anchor=60 absolute
+      YCondition.anchor=62 absolute
+      YCondition.anchor=63 absolute
+      YCondition.anchor=74 absolute
+      YCondition.anchor=97 absolute
+      YCondition.surfaceDepthMultiplier=-1
+      YCondition.surfaceDepthMultiplier=0
+      YCondition.surfaceDepthMultiplier=1
+      YCondition.surfaceDepthMultiplier=2
+== overworld tree, indented (one node a line)
+SequenceRule
+  HolderHolder
+    ConditionRule
+      VerticalGradientCondition randomName=minecraft:bedrock_floor trueAtAndBelow=0 above bottom falseAtAndAbove=5 above bottom
+      BlockRule resultState=minecraft:bedrock
+  HolderHolder
+    OreVeinRule oreBlock=minecraft:copper_ore rawOreBlock=minecraft:raw_copper_block fillerBlock=minecraft:granite rawOreChance=0.02 density=HolderHolder richness=HolderHolder fillerGap=HolderHolder
+  HolderHolder
+    OreVeinRule oreBlock=minecraft:deepslate_iron_ore rawOreBlock=minecraft:raw_iron_block fillerBlock=minecraft:tuff rawOreChance=0.02 density=HolderHolder richness=HolderHolder fillerGap=HolderHolder
+  ConditionRule
+    AbovePreliminarySurfaceCondition
+    HolderHolder
+      SequenceRule
+        ConditionRule
+          HolderHolder
+            StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=FLOOR
+          SequenceRule
+            ConditionRule
+              BiomeCondition biomes=[minecraft:wooded_badlands]
+              ConditionRule
+                YCondition anchor=97 absolute surfaceDepthMultiplier=2 addStoneDepth=false
+                SequenceRule
+                  ConditionRule
+                    NoiseThresholdCondition noise=minecraft:surface minThreshold=-0.909 maxThreshold=-0.5454 is3d=false
+                    BlockRule resultState=minecraft:coarse_dirt
+                  ConditionRule
+                    NoiseThresholdCondition noise=minecraft:surface minThreshold=-0.1818 maxThreshold=0.1818 is3d=false
+                    BlockRule resultState=minecraft:coarse_dirt
+                  ConditionRule
+                    NoiseThresholdCondition noise=minecraft:surface minThreshold=0.5454 maxThreshold=0.909 is3d=false
+                    BlockRule resultState=minecraft:coarse_dirt
+                  HolderHolder
+                    SequenceRule
+                      ConditionRule
+                        HolderHolder
+                          WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                        BlockRule resultState=minecraft:grass_block[snowy=false]
+                      BlockRule resultState=minecraft:dirt
+            ConditionRule
+              BiomeCondition biomes=[minecraft:swamp]
+              ConditionRule
+                YCondition anchor=62 absolute surfaceDepthMultiplier=0 addStoneDepth=false
+                ConditionRule
+                  NotCondition
+                    YCondition anchor=63 absolute surfaceDepthMultiplier=0 addStoneDepth=false
+                  ConditionRule
+                    NoiseThresholdCondition noise=minecraft:surface_swamp minThreshold=0.0 maxThreshold=1.7976931348623157E308 is3d=false
+                    BlockRule resultState=minecraft:water[level=0]
+            ConditionRule
+              BiomeCondition biomes=[minecraft:mangrove_swamp]
+              ConditionRule
+                YCondition anchor=60 absolute surfaceDepthMultiplier=0 addStoneDepth=false
+                ConditionRule
+                  NotCondition
+                    YCondition anchor=63 absolute surfaceDepthMultiplier=0 addStoneDepth=false
+                  ConditionRule
+                    NoiseThresholdCondition noise=minecraft:surface_swamp minThreshold=0.0 maxThreshold=1.7976931348623157E308 is3d=false
+                    BlockRule resultState=minecraft:water[level=0]
+        ConditionRule
+          BiomeCondition biomes=[minecraft:badlands minecraft:eroded_badlands minecraft:wooded_badlands]
+          SequenceRule
+            ConditionRule
+              HolderHolder
+                StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=FLOOR
+              SequenceRule
+                ConditionRule
+                  YCondition anchor=256 absolute surfaceDepthMultiplier=0 addStoneDepth=false
+                  BlockRule resultState=minecraft:orange_terracotta
+                ConditionRule
+                  YCondition anchor=74 absolute surfaceDepthMultiplier=1 addStoneDepth=true
+                  SequenceRule
+                    ConditionRule
+                      NoiseThresholdCondition noise=minecraft:surface minThreshold=-0.909 maxThreshold=-0.5454 is3d=false
+                      BlockRule resultState=minecraft:terracotta
+                    ConditionRule
+                      NoiseThresholdCondition noise=minecraft:surface minThreshold=-0.1818 maxThreshold=0.1818 is3d=false
+                      BlockRule resultState=minecraft:terracotta
+                    ConditionRule
+                      NoiseThresholdCondition noise=minecraft:surface minThreshold=0.5454 maxThreshold=0.909 is3d=false
+                      BlockRule resultState=minecraft:terracotta
+                    BandlandsRule
+                ConditionRule
+                  HolderHolder
+                    WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                  SequenceRule
+                    ConditionRule
+                      HolderHolder
+                        StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=CEILING
+                      BlockRule resultState=minecraft:red_sandstone
+                    BlockRule resultState=minecraft:red_sand
+                ConditionRule
+                  NotCondition
+                    HoleCondition
+                  BlockRule resultState=minecraft:orange_terracotta
+                ConditionRule
+                  HolderHolder
+                    WaterCondition offset=-6 surfaceDepthMultiplier=-1 addStoneDepth=true
+                  BlockRule resultState=minecraft:white_terracotta
+                HolderHolder
+                  SequenceRule
+                    ConditionRule
+                      HolderHolder
+                        StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=CEILING
+                      BlockRule resultState=minecraft:stone
+                    BlockRule resultState=minecraft:gravel
+            ConditionRule
+              YCondition anchor=63 absolute surfaceDepthMultiplier=-1 addStoneDepth=true
+              SequenceRule
+                ConditionRule
+                  YCondition anchor=63 absolute surfaceDepthMultiplier=0 addStoneDepth=false
+                  ConditionRule
+                    NotCondition
+                      YCondition anchor=74 absolute surfaceDepthMultiplier=1 addStoneDepth=true
+                    BlockRule resultState=minecraft:orange_terracotta
+                BandlandsRule
+            ConditionRule
+              HolderHolder
+                StoneDepthCondition offset=0 addSurfaceDepth=true secondaryDepthRange=0 surfaceType=FLOOR
+              ConditionRule
+                HolderHolder
+                  WaterCondition offset=-6 surfaceDepthMultiplier=-1 addStoneDepth=true
+                BlockRule resultState=minecraft:white_terracotta
+        ConditionRule
+          HolderHolder
+            StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=FLOOR
+          ConditionRule
+            HolderHolder
+              WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+            SequenceRule
+              ConditionRule
+                BiomeCondition biomes=[minecraft:frozen_ocean minecraft:deep_frozen_ocean]
+                ConditionRule
+                  HoleCondition
+                  BlockRule resultState=minecraft:air
+              HolderHolder
+                SequenceRule
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:frozen_peaks]
+                    HolderHolder
+                      SequenceRule
+                        ConditionRule
+                          SteepCondition
+                          BlockRule resultState=minecraft:packed_ice
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:packed_ice minThreshold=0.0 maxThreshold=0.2 is3d=false
+                          BlockRule resultState=minecraft:packed_ice
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:ice minThreshold=0.0 maxThreshold=0.025 is3d=false
+                          BlockRule resultState=minecraft:ice
+                        ConditionRule
+                          HolderHolder
+                            WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                          BlockRule resultState=minecraft:snow_block
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:snowy_slopes]
+                    HolderHolder
+                      SequenceRule
+                        ConditionRule
+                          SteepCondition
+                          BlockRule resultState=minecraft:stone
+                        HolderHolder
+                          ConditionRule
+                            NoiseThresholdCondition noise=minecraft:powder_snow minThreshold=0.35 maxThreshold=0.6 is3d=false
+                            ConditionRule
+                              HolderHolder
+                                WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                              BlockRule resultState=minecraft:powder_snow
+                        ConditionRule
+                          HolderHolder
+                            WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                          BlockRule resultState=minecraft:snow_block
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:jagged_peaks]
+                    HolderHolder
+                      SequenceRule
+                        ConditionRule
+                          SteepCondition
+                          BlockRule resultState=minecraft:stone
+                        ConditionRule
+                          HolderHolder
+                            WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                          BlockRule resultState=minecraft:snow_block
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:grove]
+                    HolderHolder
+                      SequenceRule
+                        HolderHolder
+                          ConditionRule
+                            NoiseThresholdCondition noise=minecraft:powder_snow minThreshold=0.35 maxThreshold=0.6 is3d=false
+                            ConditionRule
+                              HolderHolder
+                                WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                              BlockRule resultState=minecraft:powder_snow
+                        ConditionRule
+                          HolderHolder
+                            WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                          BlockRule resultState=minecraft:snow_block
+                  SequenceRule
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:stony_peaks]
+                      HolderHolder
+                        SequenceRule
+                          ConditionRule
+                            NoiseThresholdCondition noise=minecraft:calcite minThreshold=-0.0125 maxThreshold=0.0125 is3d=false
+                            BlockRule resultState=minecraft:calcite
+                          BlockRule resultState=minecraft:stone
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:stony_shore]
+                      HolderHolder
+                        SequenceRule
+                          ConditionRule
+                            NoiseThresholdCondition noise=minecraft:gravel minThreshold=-0.05 maxThreshold=0.05 is3d=false
+                            HolderHolder
+                              SequenceRule
+                                ConditionRule
+                                  HolderHolder
+                                    StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=CEILING
+                                  BlockRule resultState=minecraft:stone
+                                BlockRule resultState=minecraft:gravel
+                          BlockRule resultState=minecraft:stone
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:windswept_hills]
+                      HolderHolder
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:surface minThreshold=0.12121212121212122 maxThreshold=1.7976931348623157E308 is3d=false
+                          BlockRule resultState=minecraft:stone
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:warm_ocean minecraft:beach minecraft:snowy_beach]
+                      HolderHolder
+                        SequenceRule
+                          ConditionRule
+                            HolderHolder
+                              StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=CEILING
+                            BlockRule resultState=minecraft:sandstone
+                          BlockRule resultState=minecraft:sand
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:desert]
+                      HolderHolder
+                        SequenceRule
+                          ConditionRule
+                            HolderHolder
+                              StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=CEILING
+                            BlockRule resultState=minecraft:sandstone
+                          BlockRule resultState=minecraft:sand
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:dripstone_caves]
+                      HolderHolder
+                        BlockRule resultState=minecraft:stone
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:sulfur_caves]
+                      HolderHolder
+                        SequenceRule
+                          HolderHolder
+                            SequenceRule
+                              ConditionRule
+                                NoiseThresholdCondition noise=minecraft:sulfur_cave_gradient minThreshold=-0.4000000059604645 maxThreshold=-0.10000000149011612 is3d=true
+                                BlockRule resultState=minecraft:cinnabar
+                              ConditionRule
+                                NoiseThresholdCondition noise=minecraft:sulfur_cave_gradient minThreshold=0.0 maxThreshold=0.4000000059604645 is3d=true
+                                BlockRule resultState=minecraft:sulfur
+                              ConditionRule
+                                NoiseThresholdCondition noise=minecraft:sulfur_cave_gradient minThreshold=0.4000000059604645 maxThreshold=1.7976931348623157E308 is3d=true
+                                BlockRule resultState=minecraft:cinnabar
+                          BlockRule resultState=minecraft:stone
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:mangrove_swamp]
+                      HolderHolder
+                        BlockRule resultState=minecraft:mud
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:windswept_savanna]
+                    HolderHolder
+                      SequenceRule
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:surface minThreshold=0.21212121212121213 maxThreshold=1.7976931348623157E308 is3d=false
+                          BlockRule resultState=minecraft:stone
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:surface minThreshold=-0.06060606060606061 maxThreshold=1.7976931348623157E308 is3d=false
+                          BlockRule resultState=minecraft:coarse_dirt
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:windswept_gravelly_hills]
+                    HolderHolder
+                      SequenceRule
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:surface minThreshold=0.24242424242424243 maxThreshold=1.7976931348623157E308 is3d=false
+                          HolderHolder
+                            SequenceRule
+                              ConditionRule
+                                HolderHolder
+                                  StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=CEILING
+                                BlockRule resultState=minecraft:stone
+                              BlockRule resultState=minecraft:gravel
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:surface minThreshold=0.12121212121212122 maxThreshold=1.7976931348623157E308 is3d=false
+                          BlockRule resultState=minecraft:stone
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:surface minThreshold=-0.12121212121212122 maxThreshold=1.7976931348623157E308 is3d=false
+                          HolderHolder
+                            SequenceRule
+                              ConditionRule
+                                HolderHolder
+                                  WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                                BlockRule resultState=minecraft:grass_block[snowy=false]
+                              BlockRule resultState=minecraft:dirt
+                        HolderHolder
+                          SequenceRule
+                            ConditionRule
+                              HolderHolder
+                                StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=CEILING
+                              BlockRule resultState=minecraft:stone
+                            BlockRule resultState=minecraft:gravel
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:old_growth_pine_taiga minecraft:old_growth_spruce_taiga]
+                    HolderHolder
+                      SequenceRule
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:surface minThreshold=0.21212121212121213 maxThreshold=1.7976931348623157E308 is3d=false
+                          BlockRule resultState=minecraft:coarse_dirt
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:surface minThreshold=-0.11515151515151514 maxThreshold=1.7976931348623157E308 is3d=false
+                          BlockRule resultState=minecraft:podzol[snowy=false]
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:ice_spikes]
+                    HolderHolder
+                      ConditionRule
+                        HolderHolder
+                          WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                        BlockRule resultState=minecraft:snow_block
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:mushroom_fields]
+                    HolderHolder
+                      BlockRule resultState=minecraft:mycelium[snowy=false]
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:dappled_forest]
+                    HolderHolder
+                      ConditionRule
+                        NoiseThresholdCondition noise=minecraft:small_patch minThreshold=1.2000000476837158 maxThreshold=1.7976931348623157E308 is3d=false
+                        BlockRule resultState=minecraft:coarse_dirt
+                  HolderHolder
+                    SequenceRule
+                      ConditionRule
+                        HolderHolder
+                          WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                        BlockRule resultState=minecraft:grass_block[snowy=false]
+                      BlockRule resultState=minecraft:dirt
+        ConditionRule
+          HolderHolder
+            WaterCondition offset=-6 surfaceDepthMultiplier=-1 addStoneDepth=true
+          SequenceRule
+            ConditionRule
+              HolderHolder
+                StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=FLOOR
+              ConditionRule
+                BiomeCondition biomes=[minecraft:frozen_ocean minecraft:deep_frozen_ocean]
+                ConditionRule
+                  HoleCondition
+                  BlockRule resultState=minecraft:water[level=0]
+            ConditionRule
+              HolderHolder
+                StoneDepthCondition offset=0 addSurfaceDepth=true secondaryDepthRange=0 surfaceType=FLOOR
+              HolderHolder
+                SequenceRule
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:frozen_peaks]
+                    HolderHolder
+                      SequenceRule
+                        ConditionRule
+                          SteepCondition
+                          BlockRule resultState=minecraft:packed_ice
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:packed_ice minThreshold=-0.5 maxThreshold=0.2 is3d=false
+                          BlockRule resultState=minecraft:packed_ice
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:ice minThreshold=-0.0625 maxThreshold=0.025 is3d=false
+                          BlockRule resultState=minecraft:ice
+                        ConditionRule
+                          HolderHolder
+                            WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                          BlockRule resultState=minecraft:snow_block
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:snowy_slopes]
+                    HolderHolder
+                      SequenceRule
+                        ConditionRule
+                          SteepCondition
+                          BlockRule resultState=minecraft:stone
+                        HolderHolder
+                          ConditionRule
+                            NoiseThresholdCondition noise=minecraft:powder_snow minThreshold=0.45 maxThreshold=0.58 is3d=false
+                            ConditionRule
+                              HolderHolder
+                                WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                              BlockRule resultState=minecraft:powder_snow
+                        ConditionRule
+                          HolderHolder
+                            WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                          BlockRule resultState=minecraft:snow_block
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:jagged_peaks]
+                    HolderHolder
+                      BlockRule resultState=minecraft:stone
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:grove]
+                    HolderHolder
+                      SequenceRule
+                        HolderHolder
+                          ConditionRule
+                            NoiseThresholdCondition noise=minecraft:powder_snow minThreshold=0.45 maxThreshold=0.58 is3d=false
+                            ConditionRule
+                              HolderHolder
+                                WaterCondition offset=-1 surfaceDepthMultiplier=0 addStoneDepth=false
+                              BlockRule resultState=minecraft:powder_snow
+                        BlockRule resultState=minecraft:dirt
+                  SequenceRule
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:stony_peaks]
+                      HolderHolder
+                        SequenceRule
+                          ConditionRule
+                            NoiseThresholdCondition noise=minecraft:calcite minThreshold=-0.0125 maxThreshold=0.0125 is3d=false
+                            BlockRule resultState=minecraft:calcite
+                          BlockRule resultState=minecraft:stone
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:stony_shore]
+                      HolderHolder
+                        SequenceRule
+                          ConditionRule
+                            NoiseThresholdCondition noise=minecraft:gravel minThreshold=-0.05 maxThreshold=0.05 is3d=false
+                            HolderHolder
+                              SequenceRule
+                                ConditionRule
+                                  HolderHolder
+                                    StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=CEILING
+                                  BlockRule resultState=minecraft:stone
+                                BlockRule resultState=minecraft:gravel
+                          BlockRule resultState=minecraft:stone
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:windswept_hills]
+                      HolderHolder
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:surface minThreshold=0.12121212121212122 maxThreshold=1.7976931348623157E308 is3d=false
+                          BlockRule resultState=minecraft:stone
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:warm_ocean minecraft:beach minecraft:snowy_beach]
+                      HolderHolder
+                        SequenceRule
+                          ConditionRule
+                            HolderHolder
+                              StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=CEILING
+                            BlockRule resultState=minecraft:sandstone
+                          BlockRule resultState=minecraft:sand
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:desert]
+                      HolderHolder
+                        SequenceRule
+                          ConditionRule
+                            HolderHolder
+                              StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=CEILING
+                            BlockRule resultState=minecraft:sandstone
+                          BlockRule resultState=minecraft:sand
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:dripstone_caves]
+                      HolderHolder
+                        BlockRule resultState=minecraft:stone
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:sulfur_caves]
+                      HolderHolder
+                        SequenceRule
+                          HolderHolder
+                            SequenceRule
+                              ConditionRule
+                                NoiseThresholdCondition noise=minecraft:sulfur_cave_gradient minThreshold=-0.4000000059604645 maxThreshold=-0.10000000149011612 is3d=true
+                                BlockRule resultState=minecraft:cinnabar
+                              ConditionRule
+                                NoiseThresholdCondition noise=minecraft:sulfur_cave_gradient minThreshold=0.0 maxThreshold=0.4000000059604645 is3d=true
+                                BlockRule resultState=minecraft:sulfur
+                              ConditionRule
+                                NoiseThresholdCondition noise=minecraft:sulfur_cave_gradient minThreshold=0.4000000059604645 maxThreshold=1.7976931348623157E308 is3d=true
+                                BlockRule resultState=minecraft:cinnabar
+                          BlockRule resultState=minecraft:stone
+                    ConditionRule
+                      BiomeCondition biomes=[minecraft:mangrove_swamp]
+                      HolderHolder
+                        BlockRule resultState=minecraft:mud
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:windswept_savanna]
+                    HolderHolder
+                      ConditionRule
+                        NoiseThresholdCondition noise=minecraft:surface minThreshold=0.21212121212121213 maxThreshold=1.7976931348623157E308 is3d=false
+                        BlockRule resultState=minecraft:stone
+                  ConditionRule
+                    BiomeCondition biomes=[minecraft:windswept_gravelly_hills]
+                    HolderHolder
+                      SequenceRule
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:surface minThreshold=0.24242424242424243 maxThreshold=1.7976931348623157E308 is3d=false
+                          HolderHolder
+                            SequenceRule
+                              ConditionRule
+                                HolderHolder
+                                  StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=CEILING
+                                BlockRule resultState=minecraft:stone
+                              BlockRule resultState=minecraft:gravel
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:surface minThreshold=0.12121212121212122 maxThreshold=1.7976931348623157E308 is3d=false
+                          BlockRule resultState=minecraft:stone
+                        ConditionRule
+                          NoiseThresholdCondition noise=minecraft:surface minThreshold=-0.12121212121212122 maxThreshold=1.7976931348623157E308 is3d=false
+                          BlockRule resultState=minecraft:dirt
+                        HolderHolder
+                          SequenceRule
+                            ConditionRule
+                              HolderHolder
+                                StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=CEILING
+                              BlockRule resultState=minecraft:stone
+                            BlockRule resultState=minecraft:gravel
+                  HolderHolder
+                    BlockRule resultState=minecraft:dirt
+            ConditionRule
+              BiomeCondition biomes=[minecraft:warm_ocean minecraft:beach minecraft:snowy_beach]
+              ConditionRule
+                HolderHolder
+                  StoneDepthCondition offset=0 addSurfaceDepth=true secondaryDepthRange=6 surfaceType=FLOOR
+                BlockRule resultState=minecraft:sandstone
+            ConditionRule
+              BiomeCondition biomes=[minecraft:desert]
+              ConditionRule
+                HolderHolder
+                  StoneDepthCondition offset=0 addSurfaceDepth=true secondaryDepthRange=30 surfaceType=FLOOR
+                BlockRule resultState=minecraft:sandstone
+        ConditionRule
+          HolderHolder
+            StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=FLOOR
+          SequenceRule
+            ConditionRule
+              BiomeCondition biomes=[minecraft:frozen_peaks minecraft:jagged_peaks]
+              BlockRule resultState=minecraft:stone
+            ConditionRule
+              BiomeCondition biomes=[minecraft:warm_ocean minecraft:lukewarm_ocean minecraft:deep_lukewarm_ocean]
+              HolderHolder
+                SequenceRule
+                  ConditionRule
+                    HolderHolder
+                      StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=CEILING
+                    BlockRule resultState=minecraft:sandstone
+                  BlockRule resultState=minecraft:sand
+            HolderHolder
+              SequenceRule
+                ConditionRule
+                  HolderHolder
+                    StoneDepthCondition offset=0 addSurfaceDepth=false secondaryDepthRange=0 surfaceType=CEILING
+                  BlockRule resultState=minecraft:stone
+                BlockRule resultState=minecraft:gravel
+  HolderHolder
+    SequenceRule
+      ConditionRule
+        BiomeCondition biomes=[minecraft:sulfur_caves]
+        HolderHolder
+          SequenceRule
+            ConditionRule
+              NoiseThresholdCondition noise=minecraft:sulfur_cave_gradient minThreshold=-0.4000000059604645 maxThreshold=-0.10000000149011612 is3d=true
+              BlockRule resultState=minecraft:cinnabar
+            ConditionRule
+              NoiseThresholdCondition noise=minecraft:sulfur_cave_gradient minThreshold=0.0 maxThreshold=0.4000000059604645 is3d=true
+              BlockRule resultState=minecraft:sulfur
+            ConditionRule
+              NoiseThresholdCondition noise=minecraft:sulfur_cave_gradient minThreshold=0.4000000059604645 maxThreshold=1.7976931348623157E308 is3d=true
+              BlockRule resultState=minecraft:cinnabar
+      ConditionRule
+        VerticalGradientCondition randomName=minecraft:deepslate trueAtAndBelow=0 absolute falseAtAndAbove=8 absolute
+        BlockRule resultState=minecraft:deepslate[axis=y]

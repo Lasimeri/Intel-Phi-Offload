@@ -1,0 +1,29 @@
+logs/gate/20261121-082021-interp-restore-check.txt (exit 0)
+  chunk volumes: height 384 minY -64 cell (from the real router) 16 x 1
+  chunk volumes: height 384 minY -64 cell (from the real router) 4 x 8
+  chunk volumes: height 128 minY 0 cell (from the real router) 4 x 8
+  chunk volumes: height 128 minY 0 cell (from the real router) 8 x 4
+  control (one corner value + 1.0, rc 0): 245 of 10240 outputs reported different (as required)
+  control (one slice value + 1.0, rc 0): 4 of 320 outputs reported different (as required)
+  control (fromValue + 1 ulp in the params, rc 0): 63 of 153 outputs reported different (as required)
+  control (point x + 1, rc 0): 144 of 144 outputs reported different (as required)
+  control (density register with the surface removed, rc 0): 36 of 36 outputs reported different (as required)
+sqrt (Mth.sqrt expression, 4 pattern families)                                     cases      0  compared    4194305  different 0
+interpolation sampleVolume                                                         cases   2128  compared    4437493  different 0
+interpolation corner-volume plan (game's asked volume = plan)                      cases      0  compared       2128  different 0
+interpolation sampleValue (lerp3, point form)                                      cases    659  compared     419093  different 0
+slices X, Y, Z, XZ                                                                 cases    800  compared     577759  different 0
+slice volume plan                                                                  cases      0  compared        800  different 0
+gradients clamped, repeat, mirrored (3 axes)                                       cases   1500  compared    1900335  different 0
+distance to point (4 metrics)                                                      cases    800  compared    1135175  different 0
+find top surface                                                                   cases    400  compared      17111  different 0
+find top surface, register too short (NaN where a level is missing)                cases      0  compared      17111  different 0
+interpolation paths exercised: passthrough 202, block step 189, non block step 1737, single point volumes 75
+  PROBE outlier: block (60,56,48) nested 0.0 (bits 0) large -0.0 (bits 80000000)
+PROBE bounds: Interpolated value of a block asked in a nested smaller volume versus the large one (minY -61, cellY 8): equal 562087, different 13086; of the different ones 1 lie outside the first partial y cell of both volumes (a result over a larger volume may NOT be reused for a smaller one)
+PROBE bounds: same with the nested volume's y minimum on a cell boundary (any x, z offset): equal 153600, different 0
+PROBE cache: sampleVolume through the cache versus fresh over the same volume: 10240 compared, 0 different
+PROBE cache: sampleValue through a cache holding the volume versus a fresh sampleValue (Interpolated child, lattice points): equal 3884, different 6356
+PROBE cache key: y and y + 4096 share a key: value at y -9.174907, cached answer for y + 4096 -9.174907, fresh value at y + 4096 -4.132836 (the cache returned a WRONG value)
+PROBE cache key: x and x + 2^26 share a key: cached answer -9.174907 versus fresh 9.642155
+InterpGate: PASS

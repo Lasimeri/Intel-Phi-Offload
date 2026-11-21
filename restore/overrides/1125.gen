@@ -1,0 +1,2 @@
+# the wrapper patch export the recording made with git (outside the sandbox: git)
+git -C wrapper diff -- card/vpu > patches/wrapper-kinds-48-49.patch

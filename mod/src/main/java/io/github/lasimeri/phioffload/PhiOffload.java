@@ -4,6 +4,7 @@ import io.github.lasimeri.phioffload.card.CardLink;
 import io.github.lasimeri.phioffload.card.NativeLib;
 import io.github.lasimeri.phioffload.card.PolyGate;
 import io.github.lasimeri.phioffload.card.Pvc;
+import io.github.lasimeri.phioffload.dp.card.DensityCard;
 import io.github.lasimeri.phioffload.limits.Limits;
 import io.github.lasimeri.phioffload.offload.Offload;
 import io.github.lasimeri.phioffload.trace.Recorder;
@@ -82,10 +83,10 @@ public final class PhiOffload implements ModInitializer {
         Thread writer = new Thread(PhiOffload::writeForever, "phioffload-profile-writer");
         writer.setDaemon(true);
         writer.start();
-        LOG.info("phioffload 0.5.2: offload mode {}, {}; view distance limit {}; {}; the profile goes to {} in the game folder",
+        LOG.info("phioffload 0.6.1: offload mode {}, {}; view distance limit {}; {}; density volumes from the card: {}; the profile goes to {} in the game folder",
             Offload.mode().name().toLowerCase(Locale.ROOT),
             Offload.hostFallback() ? "fallback to the host's code allowed" : "the host waits for the card, no fallback to its own code",
-            Limits.maxViewDistance(), Recorder.state(), PROFILE_FILE);
+            Limits.maxViewDistance(), Recorder.state(), DensityCard.selfTest() == null ? "no (" + DensityCard.why() + ")" : "yes", PROFILE_FILE);
     }
 
     /**

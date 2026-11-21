@@ -1,0 +1,2 @@
+#!/bin/bash
+awk '/Exception table/{skip=1} /^  [a-z]/{skip=0; print "## " $0; next} skip{next} /^ +[0-9]+:/{ $1=$1; sub(/ *\/\/ (Interface)?Method /," ; "); sub(/ *\/\/ Field /," ; F "); sub(/ *\/\/ /," ; "); printf "%s | ", $0; next}' "$1" | sed -E 's/invokeinterface #[0-9]+, *[0-9]+/invokeinterface/; s/#[0-9]+ ;/;/; s/(Density|ScopedDensity)Sampler\.sample(Volume|Value):\([^)]*\)[A-Z]/child.\2/g; s/L(Density[A-Za-z]*|SamplerContext|ScopedDensityBuffer);/\1/g; s/ \| ## /\n## /g; s/ \| $//; s/ \| aload(_[0-9]| [0-9]+)//g'

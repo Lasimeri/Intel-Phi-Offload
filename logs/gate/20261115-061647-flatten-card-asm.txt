@@ -1,0 +1,16 @@
+date 2026-11-15 06:16:47  compile of src/card/dp/flatten.c for the card to assembly (INDEX 1.8 command), out/harness/flatten/flatten-card.s
+compiler diagnostics: 0 (exit 0, -Wall -Wextra -Werror)
+lines of assembly: 2496
+x87 instructions (must be 0): 0
+calls:
+      1 	callq	al_get
+      2 	callq	al_put
+      1 	callq	check_core
+      1 	callq	dp_vol_derive
+      1 	callq	op_info
+      1 	callq	*(%r15,%rax,8)
+      1 	callq	*%rax
+      1 	callq	spline_check
+      1 	callq	vcopy
+libc or helper calls (memcpy memset __*): 0
+vector instructions: 0 (the file is integer code only)

@@ -35,6 +35,20 @@ for c in mcperlin mcworker; do
     # multi-byte NOP, which the card does not execute. The code is position-relative: no alignment needed.
     objcopy --set-section-alignment .text=1 "$obj/$c.o"
 done
+# Request kind 49 (K_MC_DP, dpworker.h): the density program's interpreter, kernel table and kernels
+# (src/card/dp, written on kncv.h) and the request's check and slice runner. Needs the worker source
+# patched by patch-wrapper-kind49.sh. The same refusal of x87 code applies.
+if grep -q 'K_MC_DP' "$vpu/worker.S"; then
+    for c in dp/flatten dp/link dp/arith dp/interp dp/noise dp/spline dp/aquifer dp/blocks dp/terrain dpworker; do
+        b=$(basename "$c")
+        "$VCC" "${flags[@]}" -DKNCV_CARD -I"$here/dp" -S -o "$obj/$b.s" "$here/$c.c"
+        n=$(grep -c -P '^\tf(ld|st|add|sub|mul|div|ild|ist|xch|chs|abs|com|ucom|sqrt|rndint|prem|scale|xam|tst|init|wait|nop)' "$obj/$b.s" || true)
+        echo "$b: $n x87 instructions, $(grep -c -P '^\tv' "$obj/$b.s" || true) vector instructions"
+        x87=$((x87 + n))
+        "$VCC" "${flags[@]}" -DKNCV_CARD -I"$here/dp" -c -o "$obj/$b.o" "$here/$c.c"
+        objcopy --set-section-alignment .text=1 "$obj/$b.o"
+    done
+fi
 "$VCC" --target=x86_64-unknown-linux-musl -march=knc -fPIE -c -o "$obj/mcgather.o" "$here/mcgather.S"
 [ "$x87" -eq 0 ] || { echo "build-worker.sh: x87 instructions in the mod's objects: refused" >&2; exit 1; }
 ld -static -nostdlib -e _start -z noexecstack -o "$out/phi-vpu-worker-mc" "$obj"/*.o

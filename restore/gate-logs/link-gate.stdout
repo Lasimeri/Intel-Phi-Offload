@@ -1,0 +1,8 @@
+clang -std=gnu11 -O2 -Wall -Wextra -Werror -ffp-contract=off -mavx2 -mfma -fPIC -shared -Isrc/card/dp -Isrc/card -Isrc/host -o out/harness/link/libdplink.so src/card/dp/{flatten,link,arith,interp,noise,spline}.c src/host/mcperlin_scalar.c out/harness/link/glue.c
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/logs/gate/20261121-082058-link-gate-seed31337.txt
+kernel nodes by opcode (all programs, both fold variants):
+ ABS=90 ADD=106 CLAMP=42 CONSTANT=111 CONST_ADD=138 CONST_MUL=252 CONST_SUB=4 CUBE=12 DISTANCE_TO_POINT=4 GRADIENT_CLAMPED=76 INTERPOLATED=44 INTERVAL_SELECT=18 LEAKY_RELU=12 LERP=26 LERP_CONST_FIRST=40 MAX=28 MIN=30 MUL=24 NOISE=280 NOISE_SHIFTED_XZ=84 RANGE_CHOICE=42 SHIFT_B=48 SLICE_Y=292 SPLINE=24 SQUARE=6 SQUEEZE=14
+host nodes by class: ContextBoundSampler=25 EndIslandFunction$Sampler=4 FindTopSurfaceFunction$Sampler=6
+nodes 2165: kernel 1847, alias 283, host 35; check-refusals during the value control 92
+GATE link: 112 programs, compared 160454496 floats, different 0, control failures 0, failing programs [] -> PASS
+exit 0

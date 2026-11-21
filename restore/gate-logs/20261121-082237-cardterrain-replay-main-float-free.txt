@@ -1,0 +1,14 @@
+# the main of replay_terrain.c for the card, assembly only (never run), 2026-11-21 08:22:37
+# $ clang --target=x86_64-unknown-linux-musl -march=knc --sysroot=... -O2 -std=gnu11 -Wall -Wextra -Werror -ffp-contract=off -fno-jump-tables -falign-loops=1 -fPIE -fno-stack-protector -Isrc/card/dp -Isrc/card -S -o out/harness/cardterrain/replay_terrain-main-card.s out/harness/cardterrain/replay_terrain.c
+out/harness/cardterrain/proof.sh: line 32: $HOME/.cache/intel-phi-llvm-build/llvm/bin/clang: No such file or directory
+# compiler exit 127 (0 = zero diagnostics)
+out/harness/cardterrain/proof.sh: line 34: out/harness/cardterrain/replay_terrain-main-card.s: No such file or directory
+assembly lines: 
+grep: out/harness/cardterrain/replay_terrain-main-card.s: No such file or directory
+x87 instructions (grep -c -P '^\tf(ld|st|add|sub|mul|div|ild|ist|xch|chs|abs|com|ucom|sqrt|rndint|prem|scale|xam|tst|init|wait|nop)'): 
+grep: out/harness/cardterrain/replay_terrain-main-card.s: No such file or directory
+scalar SSE float instructions (movss addss subss mulss divss sqrtss ucomiss comiss cvt* movsd addsd mulsd): 
+grep: out/harness/cardterrain/replay_terrain-main-card.s: No such file or directory
+vector instructions (v-prefixed): 
+calls:
+grep: out/harness/cardterrain/replay_terrain-main-card.s: No such file or directory

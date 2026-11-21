@@ -1,0 +1,43 @@
+date 2026-11-15 06:42:13  command per file: $HOME/.cache/intel-phi-llvm-build/llvm/bin/clang --target=x86_64-unknown-linux-musl -march=knc --sysroot=$HOME/.cache/intel-phi-7120a-build/toolchain/sysroot -O2 -std=gnu11 -Wall -Wextra -Werror -ffp-contract=off -fno-jump-tables -falign-loops=1 -fPIE -ffreestanding -fno-stack-protector -fno-builtin -DKNCV_CARD -Isrc/card/dp -Isrc/card -S -o out/harness/link/asm/<file>-card.s <source>
+== src/card/dp/flatten.c: compiler exit 0, diagnostic lines 0, assembly lines 2396, x87 instructions 0
+   calls:
+           1 	callq	al_get
+           2 	callq	al_put
+           1 	callq	check_core
+           1 	callq	dp_vol_derive
+           1 	callq	op_info
+           1 	callq	*(%r15,%rax,8)
+           1 	callq	*%rax
+           1 	callq	vcopy
+   vector instructions: 0
+== src/card/dp/link.c: compiler exit 0, diagnostic lines 0, assembly lines 553, x87 instructions 0
+   calls:
+           1 	callq	dp_interp_cell_plan@PLT
+           1 	callq	dp_interp_cell@PLT
+           2 	callq	dp_program_check_kernels@PLT
+           2 	callq	dp_run@PLT
+           2 	callq	dp_vol_fill@PLT
+   vector instructions: 0
+== src/card/dp/arith.c: compiler exit 0, diagnostic lines 0, assembly lines 3105, x87 instructions 0
+   calls:
+   vector instructions: 1081
+== src/card/dp/interp.c: compiler exit 0, diagnostic lines 0, assembly lines 3687, x87 instructions 0
+   calls:
+          11 	callq	mc_gather16@PLT
+   vector instructions: 439
+== src/card/dp/noise.c: compiler exit 0, diagnostic lines 0, assembly lines 4767, x87 instructions 0
+   calls:
+           2 	callq	lattice_tile
+          16 	callq	mc_gather16@PLT
+           1 	callq	mc_perlin_fill@PLT
+           6 	callq	perlin_pt
+   vector instructions: 1301
+== src/card/dp/spline.c: compiler exit 0, diagnostic lines 0, assembly lines 961, x87 instructions 0
+   calls:
+           8 	callq	mc_gather16@PLT
+   vector instructions: 252
+== src/card/mcperlin.c: compiler exit 0, diagnostic lines 0, assembly lines 577, x87 instructions 0
+   calls:
+          12 	callq	mc_gather16@PLT
+   vector instructions: 275
+TOTAL x87 instructions: 0

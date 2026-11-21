@@ -52,6 +52,10 @@ processResources {
 	from(layout.projectDirectory.file("../out/host/libpvc.so")) {
 		into "natives/linux-x86_64"
 	}
+	// The density program on the host (out/host/libdp.so: the worker's own check of a request block, the arena of a program).
+	from(layout.projectDirectory.file("../out/host/libdp.so")) {
+		into "natives/linux-x86_64"
+	}
 }
 
 tasks.withType(JavaCompile).configureEach {

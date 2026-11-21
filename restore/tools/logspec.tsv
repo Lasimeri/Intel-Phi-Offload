@@ -1,0 +1,15 @@
+# path	seq	first	last	(lines of that event's recorded result that are the log, the command printed the whole log with cat)
+logs/gate/20261115-052711-knc-vector-ops-builtins-card.txt	56	1	39
+logs/gate/20261115-053318-knc-vector-ops-plain-card.txt	79	2	39
+logs/gate/20261115-055825-surface-harness-smoke.txt	376	1	6
+logs/gate/20261115-061449-noise-card-asm.txt	652	1	30
+logs/gate/20261115-061647-flatten-card-asm.txt	701	1	16
+logs/gate/20261115-064213-link-card-asm.txt	933	2	44
+logs/gate/20261115-065143-terrain-card-asm.txt	1050	1	24
+logs/gate/20261115-065143-terrain-card-asm.txt	1051	-1	-1
+logs/gate/20261115-065242-replay-blocks-main-float-free.txt	1164	42	78
+logs/gate/20261115-065609-terrain-bench-O2.txt	1090	90	107
+logs/gate/20261115-065625-terrain-bench-native.txt	1090	108	125
+logs/gate/20261115-070841-cardterrain-build-worker.txt	1183	1	20
+logs/gate/20261115-071121-cardterrain-build-worker-final.txt	1216	1	21
+logs/live/20261115-080728-060-first-session/game-log-mod-lines.txt	1270	2	15

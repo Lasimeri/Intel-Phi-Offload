@@ -1,0 +1,34 @@
+command: run-gate.sh 200 ; java -Xmx1g TerrainGate out/harness/terrain/libterrain.so 200 31337
+date: 2026-11-21 08:21:15
+terrain gate: seed 31337, at least 200 chunks a preset, library /media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/harness/terrain/libterrain.so, JVM 27.0.1.0.3
+overworld         chunks 920 (oceans 330, mountains 10, cave-rich 349, with fluid 588); 17441 ms; PASS
+  PUBLIC: positions (a) 90,439,680/0; counters (b) 88,320/0; palette kind 22,080/0; palette entries 22,080/0; bit width 22,080/0; packed longs 22,080/0; heightmaps (c) 1,840/0; post-processing lists (e) 22,080/0; positions marked for post-processing: game 40,019, stage 40,019; fallbacks 0
+  FAST:   positions (a) 90,439,680/0; counters (b) 88,320/0; palette kind 22,080/0; palette entries 22,080/0; bit width 22,080/0; packed longs 22,080/0; heightmaps (c) 1,840/0; post-processing lists (e) 22,080/0; positions marked for post-processing: game 40,019, stage 40,019; fallbacks 0
+  control (overworld): density float 45 of chunk -4 -4 3.54203E-4 -> -1.0 -> 3 differences reported; class 0 (default block) -> Block{minecraft:dirt}, chunk -4 -4 -> 34421; class 1 (AIR) -> cave air, chunk -4 -4 -> 63602; REPORTED
+large_biomes      chunks 1640 (oceans 685, mountains 10, cave-rich 611, with fluid 1129); 29376 ms; PASS
+  PUBLIC: positions (a) 161,218,560/0; counters (b) 157,440/0; palette kind 39,360/0; palette entries 39,360/0; bit width 39,360/0; packed longs 39,360/0; heightmaps (c) 3,280/0; post-processing lists (e) 39,360/0; positions marked for post-processing: game 82,606, stage 82,606; fallbacks 0
+  FAST:   positions (a) 161,218,560/0; counters (b) 157,440/0; palette kind 39,360/0; palette entries 39,360/0; bit width 39,360/0; packed longs 39,360/0; heightmaps (c) 3,280/0; post-processing lists (e) 39,360/0; positions marked for post-processing: game 82,606, stage 82,606; fallbacks 0
+  control (large_biomes): density float 45 of chunk -4 -4 3.54203E-4 -> -1.0 -> 3 differences reported; class 0 (default block) -> Block{minecraft:dirt}, chunk -4 -4 -> 22767; class 1 (AIR) -> cave air, chunk -4 -4 -> 70773; REPORTED
+amplified         chunks 200 (oceans 49, mountains 95, cave-rich 89, with fluid 128); 3381 ms; PASS
+  PUBLIC: positions (a) 19,660,800/0; counters (b) 19,200/0; palette kind 4,800/0; palette entries 4,800/0; bit width 4,800/0; packed longs 4,800/0; heightmaps (c) 400/0; post-processing lists (e) 4,800/0; positions marked for post-processing: game 4,109, stage 4,109; fallbacks 0
+  FAST:   positions (a) 19,660,800/0; counters (b) 19,200/0; palette kind 4,800/0; palette entries 4,800/0; bit width 4,800/0; packed longs 4,800/0; heightmaps (c) 400/0; post-processing lists (e) 4,800/0; positions marked for post-processing: game 4,109, stage 4,109; fallbacks 0
+  control (amplified): density float 45 of chunk -4 -4 3.54203E-4 -> -1.0 -> 3 differences reported; class 0 (default block) -> Block{minecraft:dirt}, chunk -4 -4 -> 41899; class 1 (AIR) -> cave air, chunk -4 -4 -> 55660; REPORTED
+nether            chunks 200 (oceans 0, mountains 0, cave-rich 177, with fluid 164); 579 ms; PASS
+  PUBLIC: positions (a) 6,553,600/0; counters (b) 6,400/0; palette kind 1,600/0; palette entries 1,600/0; bit width 1,600/0; packed longs 1,600/0; heightmaps (c) 400/0; post-processing lists (e) 1,600/0; positions marked for post-processing: game 0, stage 0; fallbacks 0
+  FAST:   positions (a) 6,553,600/0; counters (b) 6,400/0; palette kind 1,600/0; palette entries 1,600/0; bit width 1,600/0; packed longs 1,600/0; heightmaps (c) 400/0; post-processing lists (e) 1,600/0; positions marked for post-processing: game 0, stage 0; fallbacks 0
+  control (nether): density float 53 of chunk -4 -4 0.0045758723 -> -1.0 -> 3 differences reported; class 0 (default block) -> Block{minecraft:dirt}, chunk -4 -4 -> 17693; class 1 (AIR) -> cave air, chunk -4 -4 -> 12847; REPORTED
+end               chunks 200 (oceans 0, mountains 0, cave-rich 115, with fluid 0); 363 ms; PASS
+  PUBLIC: positions (a) 6,553,600/0; counters (b) 6,400/0; palette kind 1,600/0; palette entries 1,600/0; bit width 1,600/0; packed longs 1,600/0; heightmaps (c) 400/0; post-processing lists (e) 1,600/0; positions marked for post-processing: game 0, stage 0; fallbacks 0
+  FAST:   positions (a) 6,553,600/0; counters (b) 6,400/0; palette kind 1,600/0; palette entries 1,600/0; bit width 1,600/0; packed longs 1,600/0; heightmaps (c) 400/0; post-processing lists (e) 1,600/0; positions marked for post-processing: game 0, stage 0; fallbacks 0
+  control (end): density float 32160 of chunk -4 -4 1.2269802E-4 -> -1.0 -> 5 differences reported; class 0 (default block) -> Block{minecraft:dirt}, chunk -4 -4 -> 11; class 1 (AIR) -> cave air, chunk -4 -4 -> 32787; REPORTED
+caves             chunks 200 (oceans 0, mountains 0, cave-rich 177, with fluid 198); 821 ms; PASS
+  PUBLIC: positions (a) 9,830,400/0; counters (b) 9,600/0; palette kind 2,400/0; palette entries 2,400/0; bit width 2,400/0; packed longs 2,400/0; heightmaps (c) 400/0; post-processing lists (e) 2,400/0; positions marked for post-processing: game 0, stage 0; fallbacks 0
+  FAST:   positions (a) 9,830,400/0; counters (b) 9,600/0; palette kind 2,400/0; palette entries 2,400/0; bit width 2,400/0; packed longs 2,400/0; heightmaps (c) 400/0; post-processing lists (e) 2,400/0; positions marked for post-processing: game 0, stage 0; fallbacks 0
+  control (caves): density float 53 of chunk -4 -4 0.006210365 -> -1.0 -> 3 differences reported; class 0 (default block) -> Block{minecraft:dirt}, chunk -4 -4 -> 25182; class 1 (AIR) -> cave air, chunk -4 -4 -> 12847; REPORTED
+floating_islands  chunks 200 (oceans 0, mountains 159, cave-rich 196, with fluid 0); 729 ms; PASS
+  PUBLIC: positions (a) 13,107,200/0; counters (b) 12,800/0; palette kind 3,200/0; palette entries 3,200/0; bit width 3,200/0; packed longs 3,200/0; heightmaps (c) 400/0; post-processing lists (e) 3,200/0; positions marked for post-processing: game 0, stage 0; fallbacks 0
+  FAST:   positions (a) 13,107,200/0; counters (b) 12,800/0; palette kind 3,200/0; palette entries 3,200/0; bit width 3,200/0; packed longs 3,200/0; heightmaps (c) 400/0; post-processing lists (e) 3,200/0; positions marked for post-processing: game 0, stage 0; fallbacks 0
+  control (floating_islands): density float 94 of chunk -4 -4 0.021383643 -> -1.0 -> 3 differences reported; class 0 (default block) -> Block{minecraft:dirt}, chunk -4 -4 -> 6476; class 1 (AIR) -> cave air, chunk -4 -4 -> 59118; REPORTED
+totals: 3560 chunks (each filled by the game and by the stage in both modes), 614727680 block positions compared
+terrain gate: PASS
+exit status of the pipeline: 0

@@ -1,0 +1,30 @@
+# noise.c for the card, assembly only (never run), Sun Nov 15 06:14:49 AM CST 2026
+# command (INDEX 1.8): clang --target=x86_64-unknown-linux-musl -march=knc --sysroot=... -O2 -std=gnu11 -Wall -Wextra -Werror -ffp-contract=off -fno-jump-tables -falign-loops=1 -fPIE -ffreestanding -fno-stack-protector -fno-builtin -DKNCV_CARD -Isrc/card/dp -Isrc/card -S -o out/harness/noise/noise-card.s src/card/dp/noise.c
+# compiler diagnostics: none (exit 0 with -Wall -Wextra -Werror)
+assembly lines: 4767
+x87 instructions (grep -c -P '^	f(ld|st|add|sub|mul|div|ild|ist|xch|chs|abs|com|ucom|sqrt|rndint|prem|scale)'): 0
+calls:
+      2 	callq	lattice_tile
+     16 	callq	mc_gather16@PLT
+      1 	callq	mc_perlin_fill@PLT
+      6 	callq	perlin_pt
+external symbols called: mc_gather16 (kncv.h gather_i), mc_perlin_fill (src/card/mcperlin.c, the proven lattice fill); callq to lattice_tile and perlin_pt are file-local
+memcpy/memset/other libc calls: 0
+vector instruction histogram (mnemonic:count):
+vmovaps:408 vpxord:196 vmulpd:94 kmov:88 vmulps:71 vpermd:60 vcvtdq2pd:60 vbroadcastsd:59 vaddpd:46 vsubpd:35 vaddps:35 vcvtfxpntpd2dq:34 vp
+andd:24 vpaddd:23 vcvtpd2ps:20 vblendmpd:20 vpbroadcastd:19 vcmpltpd:19 vcmplepd:19 vbroadcastss:19 vsubps:16 vcvtps2pd:12 vfmadd213pd:8 vpm
+ulld:4 
+stack frames (subq $N, %rsp per function):
+dp_noise_points: $832,
+perlin_pt: $1408,
+dp_noise_stack_points: $1280,
+dp_noise_sampler_points: $1344,
+dp_noise_shiftb_points: $1280,
+dp_noise_shifted_points: $1344,
+dp_noise_sampler: $12032,
+dp_noise_sampler: $8,
+lattice_tile: $3328,
+dp_noise_shiftb: $12032,
+dp_noise_shiftb: $8,
+shifted_volume: $1792,
+scratch struct nscratch: 11840 bytes (DP_NOISE_STACK_BYTES 12288)

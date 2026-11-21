@@ -1,0 +1,2 @@
+# run the index generator at the moment the recording ran it (it needs git: outside the sandbox)
+bash docs/mkindex.sh

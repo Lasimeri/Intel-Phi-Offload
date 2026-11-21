@@ -1,0 +1,21 @@
+# bash src/card/build-worker.sh (final, zeroing job), 2026-11-15 07:11:21
+mcperlin: 0 x87 instructions, 65 vector float arithmetic
+mcworker: 0 x87 instructions, 0 vector float arithmetic
+flatten: 0 x87 instructions, 0 vector instructions
+link: 0 x87 instructions, 0 vector instructions
+arith: 0 x87 instructions, 1081 vector instructions
+interp: 0 x87 instructions, 439 vector instructions
+noise: 0 x87 instructions, 1301 vector instructions
+spline: 0 x87 instructions, 252 vector instructions
+aquifer: 0 x87 instructions, 683 vector instructions
+blocks: 0 x87 instructions, 251 vector instructions
+terrain: 0 x87 instructions, 0 vector instructions
+dpworker: 0 x87 instructions, 0 vector instructions
+376016 /media/1TB-NVMe/Xeon-Phi/Intel
+8e833fd62a4ed8212357512a61e3596b
+exit 0
+size 376016
+$ phi-isa-audit out/card/mc/phi-vpu-worker-mc | tail -n 3
+out/card/mc/phi-vpu-worker-mc: 1 executable section(s) [.text], 38390 instructions
+severity    count  reason                   example
+result: 0 illegal, 0 suspect, 12628 KNC vector

@@ -9,6 +9,7 @@
 		"ChunkTaskQueueLanes",
 		"DistanceManagerDistance",
 		"DensitySamplerTrace",
+		"DensityFillServe",
 		"NoiseStackTrace",
 		"PerlinNoiseTrace",
 		"ServerLevelTrace",

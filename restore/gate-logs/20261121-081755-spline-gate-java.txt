@@ -1,0 +1,50 @@
+$ javac -Xlint:all -Werror ... SplineFlattener.java SplineGate.java   (0 diagnostics)
+$ java -Xmx1g SplineGate out/harness/spline/cases.bin 4
+preset overworld: 3 SplineFunction objects found in the noise router
+  overworld/minecraft:overworld/offset@chunk0: game sampler YSampler around Sampler
+  overworld/minecraft:overworld/offset@chunk1: game sampler YSampler around Sampler
+  overworld/minecraft:overworld/offset@chunk2: game sampler YSampler around Sampler
+  overworld/minecraft:overworld/factor@chunk0: game sampler YSampler around Sampler
+  overworld/minecraft:overworld/factor@chunk1: game sampler YSampler around Sampler
+  overworld/minecraft:overworld/factor@chunk2: game sampler YSampler around Sampler
+  overworld/minecraft:overworld/jaggedness@chunk0: game sampler YSampler around Sampler
+  overworld/minecraft:overworld/jaggedness@chunk1: game sampler YSampler around Sampler
+  overworld/minecraft:overworld/jaggedness@chunk2: game sampler YSampler around Sampler
+preset large_biomes: 3 SplineFunction objects found in the noise router
+  large_biomes/minecraft:overworld_large_biomes/offset@chunk0: game sampler YSampler around Sampler
+  large_biomes/minecraft:overworld_large_biomes/offset@chunk1: game sampler YSampler around Sampler
+  large_biomes/minecraft:overworld_large_biomes/offset@chunk2: game sampler YSampler around Sampler
+  large_biomes/minecraft:overworld_large_biomes/factor@chunk0: game sampler YSampler around Sampler
+  large_biomes/minecraft:overworld_large_biomes/factor@chunk1: game sampler YSampler around Sampler
+  large_biomes/minecraft:overworld_large_biomes/factor@chunk2: game sampler YSampler around Sampler
+  large_biomes/minecraft:overworld_large_biomes/jaggedness@chunk0: game sampler YSampler around Sampler
+  large_biomes/minecraft:overworld_large_biomes/jaggedness@chunk1: game sampler YSampler around Sampler
+  large_biomes/minecraft:overworld_large_biomes/jaggedness@chunk2: game sampler YSampler around Sampler
+preset amplified: 3 SplineFunction objects found in the noise router
+  amplified/minecraft:overworld_amplified/offset@chunk0: game sampler YSampler around Sampler
+  amplified/minecraft:overworld_amplified/offset@chunk1: game sampler YSampler around Sampler
+  amplified/minecraft:overworld_amplified/offset@chunk2: game sampler YSampler around Sampler
+  amplified/minecraft:overworld_amplified/factor@chunk0: game sampler YSampler around Sampler
+  amplified/minecraft:overworld_amplified/factor@chunk1: game sampler YSampler around Sampler
+  amplified/minecraft:overworld_amplified/factor@chunk2: game sampler YSampler around Sampler
+  amplified/minecraft:overworld_amplified/jaggedness@chunk0: game sampler YSampler around Sampler
+  amplified/minecraft:overworld_amplified/jaggedness@chunk1: game sampler YSampler around Sampler
+  amplified/minecraft:overworld_amplified/jaggedness@chunk2: game sampler YSampler around Sampler
+preset nether: 0 SplineFunction objects found in the noise router
+preset end: 0 SplineFunction objects found in the noise router
+preset caves: 0 SplineFunction objects found in the noise router
+preset floating_islands: 0 SplineFunction objects found in the noise router
+SplineGate: wrote 1379 cases, 0 refused by the flattener
+  family real-amplified: 24 cases written, 0 refused
+  family real-large_biomes: 24 cases written, 0 refused
+  family real-overworld: 24 cases written, 0 refused
+  family realterrain-amplified: 9 cases written, 0 refused
+  family realterrain-large_biomes: 9 cases written, 0 refused
+  family realterrain-overworld: 9 cases written, 0 refused
+  family synthetic-constant-root: 40 cases written, 0 refused
+  family synthetic-extreme: 240 cases written, 0 refused
+  family synthetic-flat: 240 cases written, 0 refused
+  family synthetic-nested2: 240 cases written, 0 refused
+  family synthetic-nested3: 240 cases written, 0 refused
+  family synthetic-point1: 120 cases written, 0 refused
+  family synthetic-wide: 160 cases written, 0 refused

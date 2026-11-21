@@ -22,10 +22,10 @@ public final class PhiAudit implements PreLaunchEntrypoint {
     /**
      * Methods each target must carry; the last target is the control and must carry none. PerlinNoise: its
      * two injectors and the lambda that hands wrap to the offload, which is merged as a method of its own; the same
-     * for SmearedPerlinNoise. NoiseBasedChunkGenerator: six timers, the terrain task queued, begun, ended, a column query begun, ended. ChunkMap and
+     * for SmearedPerlinNoise. NoiseBasedChunkGenerator: six timers, the terrain task queued, begun, ended, a column query begun, ended, and the redirect of doFill's finalDensity call (DensityFillServe). ChunkMap and
      * DistanceManager: one constant handler each. ChunkTaskPriorityQueue: three lane handlers. ChunkGenerator: the biome task begun, ended.
      */
-    private static final int[] WANT = {3, 3, 2, 11, 4, 5, 1, 1, 3, 2, 0};
+    private static final int[] WANT = {3, 3, 2, 12, 4, 5, 1, 1, 3, 2, 0};
 
     @Override
     public void onPreLaunch() {
@@ -47,6 +47,7 @@ public final class PhiAudit implements PreLaunchEntrypoint {
                 pass = false;
             }
         }
+        pass &= dp();
         pass &= recorder();
         pass &= reach();
         System.out.println("PHIOFFLOAD AUDIT " + (pass ? "PASS" : "FAIL"));
@@ -59,6 +60,18 @@ public final class PhiAudit implements PreLaunchEntrypoint {
             return PhiReachAudit.run(96, Boolean.getBoolean("phioffload.audit.noQueueClamp"));
         } catch (Throwable t) {
             System.out.println("PHIOFFLOAD AUDIT reach: FAILED: " + t);
+            return false;
+        }
+    }
+
+    /** The density library must load from the jar (or the property) and agree with the sizes Java was written for. */
+    private static boolean dp() {
+        try {
+            String line = io.github.lasimeri.phioffload.dp.card.DensityCard.selfTest();
+            System.out.println("PHIOFFLOAD AUDIT density library: " + (line == null ? "FAILED: " + io.github.lasimeri.phioffload.dp.card.DensityCard.why() : line));
+            return line != null;
+        } catch (Throwable t) {
+            System.out.println("PHIOFFLOAD AUDIT density library: FAILED: " + t);
             return false;
         }
     }

@@ -1,0 +1,72 @@
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.joml.MemUtil$MemUtilUnsafe (file:$HOME/.minecraft/libraries/org/joml/joml/1.10.9/joml-1.10.9.jar)
+WARNING: Please consider reporting this to the maintainers of class org.joml.MemUtil$MemUtilUnsafe
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+blocks gate: pool of 597 states, 2400 random chunks, 36 real chunks per dimension, JVM 27.0.1.0.3
+  real overworld: 36 chunks, 0.7 s
+  real nether: 36 chunks, 0.1 s
+  real end: 36 chunks, 0.1 s
+chunks compared: 2400 random + 108 real = 2508, 10.8 s
+post_bit chunks compared: 2281 random + 108 real (doFill's per-block fluid-update flag) = 2389
+post_bit kernel (K)    (a) 165,265,408/0  (b) 161,392/0  (c) 4,778/0  (d) 40,348/0  (e) 40,348/0   [compared/different]
+post_bit PUBLIC (H)    (a) 165,265,408/0  (b) 161,392/0  (c) 4,778/0  (d) 40,348/0  (e) 40,348/0   [compared/different]
+post_bit FAST (H)      (a) 165,265,408/0  (b) 161,392/0  (c) 4,778/0  (d) 40,348/0  (e) 40,348/0   [compared/different]
+post_bit reference vs vector kernel, used output bytes: compared 2389 chunks, different 0
+kernel (K)             (a) 173,953,024/0  (b) 169,876/0  (c) 5,016/0  (d) 42,469/0  (e) 42,469/0   [compared/different]
+host PUBLIC (H)        (a) 173,953,024/0  (b) 169,876/0  (c) 5,016/0  (d) 42,469/0  (e) 42,469/0   [compared/different]
+host FAST (H)          (a) 173,953,024/0  (b) 169,876/0  (c) 5,016/0  (d) 42,469/0  (e) 42,469/0   [compared/different]
+reference vs vector kernel, used output bytes: compared 2508 chunks, different 0
+random cases by classes: k=1: 399, k=2..4: 1115, k=5..16: 414, k>=17: 472
+  MISMATCH control section 0 (a) 1 positions
+  MISMATCH control section 0 (b) counter 0: game 10, kernel 11
+  MISMATCH control section 0 (b) counter 1: game 10, kernel 11
+  MISMATCH control section 0 (d) game LinearPalette bits=4 [15317,11015] kernel kind 1 bits 4 npal 2 nlongs 256
+  MISMATCH control section 0 (e) game 10 kernel 11
+  MISMATCH control section 5 (a) 1 positions
+  MISMATCH control section 5 (b) counter 0: game 0, kernel 1
+  MISMATCH control section 5 (b) counter 1: game 0, kernel 1
+  MISMATCH control section 5 (d) game SingleValuePalette bits=0 [15317] kernel kind 1 bits 4 npal 2 nlongs 256
+  MISMATCH control section 5 (e) game null kernel 1
+  MISMATCH control section 0 (a) 1 positions
+  MISMATCH control section 0 (b) counter 1: game 3786, kernel 3785
+  MISMATCH control section 0 (d) game LinearPalette bits=4 [15317,33782,5427,5278] kernel kind 1 bits 4 npal 4 nlongs 256
+  MISMATCH control section 0 (e) game 3786 kernel 3785
+  MISMATCH control section 4 (a) 1 positions
+  MISMATCH control section 4 (b) counter 0: game 0, kernel 1
+  MISMATCH control section 4 (d) game SingleValuePalette bits=0 [15317] kernel kind 1 bits 4 npal 2 nlongs 256
+  MISMATCH control section 14 (a) 1 positions
+  MISMATCH control section 14 (b) counter 0: game 3900, kernel 3901
+  MISMATCH control section 14 (b) counter 1: game 3699, kernel 3700
+  MISMATCH control section 14 (d) game LinearPalette bits=4 [15317,8383,47573] kernel kind 1 bits 4 npal 3 nlongs 256
+  MISMATCH control section 14 (e) game 3699 kernel 3700
+  MISMATCH control section 2 (a) 1 positions
+  MISMATCH control section 2 (b) counter 0: game 2013, kernel 2014
+  MISMATCH control section 2 (b) counter 1: game 2013, kernel 2014
+  MISMATCH control section 2 (d) game LinearPalette bits=4 [15317,2740] kernel kind 1 bits 4 npal 2 nlongs 256
+  MISMATCH control section 7 (a) 1 positions
+  MISMATCH control section 7 (b) counter 0: game 4088, kernel 4087
+  MISMATCH control section 7 (b) counter 1: game 4088, kernel 4087
+  MISMATCH control section 7 (d) game LinearPalette bits=4 [15317,30696] kernel kind 1 bits 4 npal 2 nlongs 256
+  MISMATCH control section 0 (a) 1 positions
+  MISMATCH control section 0 (d) game LinearPalette bits=4 [15317,15296,58928,63357] kernel kind 1 bits 4 npal 4 nlongs 256
+  MISMATCH control section 8 (a) 1 positions
+  MISMATCH control section 8 (d) game LinearPalette bits=4 [15317,19524,41677,64564,44445] kernel kind 1 bits 4 npal 5 nlongs 256
+  MISMATCH control section 15 (a) 1 positions
+  MISMATCH control section 15 (d) game LinearPalette bits=4 [15317,52736,3683] kernel kind 1 bits 4 npal 4 nlongs 256
+  MISMATCH control section 10 (a) 1 positions
+  MISMATCH control section 10 (b) counter 0: game 3815, kernel 3814
+  MISMATCH control section 10 (b) counter 1: game 3815, kernel 3814
+  MISMATCH control section 10 (d) game LinearPalette bits=4 [15317,23308] kernel kind 1 bits 4 npal 2 nlongs 256
+control (one byte flipped) (a) 5,922,816/77  (b) 5,784/76  (c) 154/22  (d) 1,446/77  (e) 1,446/14   [compared/different]
+control: 77 chunks with one flipped class byte, reported different in 77 (must equal 77; the line above is the gate's differences, expected nonzero)
+check: 24 corrupted params blocks, refused 24 (must equal 24); the intact block returns 0 (must be 0)
+class byte 1 (>= nclasses): vector kernel returns -2, reference returns -2 (must be -2, -2)
+sections by the game's own palette (kind, bits): SingleValuePalette 0 bits: 23031; LinearPalette 4 bits: 55851; HashMapPalette 5 bits: 2076; HashMapPalette 6 bits: 1085; HashMapPalette 7 bits: 380; HashMapPalette 8 bits: 394; 
+timing set: 18 real overworld chunks, 1000 chunks a variant, 5 interleaved rounds of 200
+  game per-block (doFill order)      median     924.1 us a chunk   (min 918.6, max 941.9 over 5 rounds)
+  kernel vector (host, clang -O2)    median     132.1 us a chunk   (min 131.6, max 134.5 over 5 rounds)
+  kernel scalar reference            median     165.2 us a chunk   (min 164.5, max 167.4 over 5 rounds)
+  kernel + install PUBLIC            median     256.0 us a chunk   (min 254.9, max 257.3 over 5 rounds)
+  kernel + install FAST              median     136.7 us a chunk   (min 136.0, max 137.3 over 5 rounds)
+  sink 0 (keeps the calls alive)
+blocks gate: PASS

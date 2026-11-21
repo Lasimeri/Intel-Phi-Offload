@@ -1,0 +1,6 @@
+# command: source out/harness/surface/env.sh; jc out/harness/surface/src/SurfaceHarness.java; jr SurfaceHarness   (cwd out/harness/surface/run)
+# seed 20261115, overworld preset, game's private doFill then NoiseBasedChunkGenerator.buildSurface by reflection
+harness built in 34 ms
+chunk (0,0): fill 164.8 ms, surface 295.6 ms, blocks changed by buildSurface 19243 of 98304, heightmap columns changed 0, centre biome minecraft:warm_ocean
+chunk (40,-7): fill 39.0 ms, surface 150.6 ms, blocks changed by buildSurface 17782 of 98304, heightmap columns changed 0, centre biome minecraft:warm_ocean
+chunk (-33,90): fill 29.3 ms, surface 308.9 ms, blocks changed by buildSurface 12366 of 98304, heightmap columns changed 0, centre biome minecraft:old_growth_birch_forest

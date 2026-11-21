@@ -1,5 +1,6 @@
 package io.github.lasimeri.phioffload.mixin;
 
+import io.github.lasimeri.phioffload.dp.card.DensityCard;
 import io.github.lasimeri.phioffload.offload.Offload;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -25,6 +26,8 @@ public abstract class ChunkGeneratorBiomes {
     @Inject(method = "doCreateBiomes", at = @At("RETURN"))
     private void phioffload$biomesReturn(Blender blender, RandomState randomState, ChunkAccess chunk, CallbackInfo ci) {
         Offload.end(Offload.BIOMES);
-        Offload.prefetch(Offload.TERRAIN, this, chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ());
+        // The density from the card first: a chunk whose density is asked from it asks the terrain stage's short recipe (no density lattices), any other the full terrain lattices.
+        boolean card = DensityCard.aheadFor(this, randomState, chunk, null);
+        Offload.prefetch(card ? Offload.TERRAIN_DP : Offload.TERRAIN, this, chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ());
     }
 }

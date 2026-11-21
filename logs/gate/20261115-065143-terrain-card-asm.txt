@@ -1,0 +1,25 @@
+command (INDEX 1.8) per file: clang --target=x86_64-unknown-linux-musl -march=knc -O2 -std=gnu11 -Wall -Wextra -Werror -ffp-contract=off -fno-jump-tables -falign-loops=1 -fPIE -ffreestanding -fno-stack-protector -fno-builtin -DKNCV_CARD -S
+date: 2026-11-15 06:51:43
+== terrain.c: compiler status 0, 229 assembly lines
+x87 instructions: 0
+scalar SSE float instructions: 0
+calls:
+      1 	callq	dp_aquifer_check@PLT
+      1 	callq	dp_aquifer_chunk@PLT
+      1 	callq	dp_blocks_check@PLT
+vector instructions: 0
+== aquifer.c: compiler status 0, 2004 assembly lines
+x87 instructions: 0
+scalar SSE float instructions: 0
+calls:
+     35 	callq	mc_gather16@PLT
+vector instructions: 683
+== blocks.c: compiler status 0, 2727 assembly lines
+x87 instructions: 0
+scalar SSE float instructions: 0
+calls:
+      1 	callq	dp_blocks_section
+      2 	callq	dp_blocks_section_ref
+      6 	callq	mc_gather16@PLT
+vector instructions: 251
+tail call: 1 (jmp dp_blocks_chunk@PLT, a tail call, so not in the call list)

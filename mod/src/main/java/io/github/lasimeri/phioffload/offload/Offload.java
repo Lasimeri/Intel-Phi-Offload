@@ -3,6 +3,7 @@ package io.github.lasimeri.phioffload.offload;
 import io.github.lasimeri.phioffload.card.CardLink;
 import io.github.lasimeri.phioffload.card.FillBlock;
 import io.github.lasimeri.phioffload.card.Pool;
+import io.github.lasimeri.phioffload.dp.card.DensityCard;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -53,9 +54,17 @@ public final class Offload {
     public static final int TERRAIN = 1;
     /** A single column of terrain asked for by itself (a height query of structure placement). Only with the fallback off: the host does one faster. */
     public static final int COLUMN = 2;
-    private static final String[] STAGE = {"biomes", "terrain", "column"};
-    /** Recipes of a generator: biomes, terrain, and one for each place a column can have within its 4 x 4 cell. */
-    private static final int RECIPES_EACH = COLUMN + 16;
+    /**
+     * The terrain stage of a chunk whose final density the card computes (mod 0.6.1): its own recipe, learned only from stages whose
+     * density came from the card, so that it asks ahead exactly the lattices such a stage still uses (the aquifer's samplers, whatever
+     * lies outside the final density) and not the 127 or so lattices of the density itself. A name for the asking and the learning:
+     * the stage of the game is still {@link #TERRAIN} (begin and end are called with it); the kind is chosen at begin.
+     */
+    public static final int TERRAIN_DP = 3;
+    private static final String[] STAGE = {"biomes", "terrain", "column", "terrain with the density on the card"};
+    /** Recipes of a generator: biomes, terrain, terrain with the density on the card, and one for each place a column can have within its 4 x 4 cell. */
+    private static final int COLUMN_BASE = 4;
+    private static final int RECIPES_EACH = COLUMN_BASE + 16;
 
     /**
      * What fills that the card can compute as one lattice have in common. Phases place the lattice relative to the chunk.
@@ -199,6 +208,11 @@ public final class Offload {
         synchronized int families() {
             return boxes.size();
         }
+
+        /** True once a stage has been learned from, even one that used no lattice at all. */
+        synchronized boolean learned() {
+            return clock > 0;
+        }
     }
 
     /** What the card was asked for one context: the ticket, the lattices, each lattice's first float (or -1). */
@@ -208,7 +222,9 @@ public final class Offload {
 
     private static final class Ctx {
         final Object generator;
+        /** The stage as the game calls it (BIOMES, TERRAIN, COLUMN), and its kind (TERRAIN_DP for a terrain stage with the density on the card). */
         final int stage;
+        final int kind;
         final int recipe;
         final int originX;
         final int originZ;
@@ -216,10 +232,14 @@ public final class Offload {
         final HashMap<Family, Box> seen = new HashMap<>();
         Ask ask;
         boolean bypass;
+        /** The density of this terrain stage came from the card (serve), and: the stage asked the full terrain lattices after all. */
+        boolean densityCard;
+        boolean fullAsked;
 
-        Ctx(Object generator, int stage, int recipe, int originX, int originZ, Ctx outer) {
+        Ctx(Object generator, int stage, int kind, int recipe, int originX, int originZ, Ctx outer) {
             this.generator = generator;
             this.stage = stage;
+            this.kind = kind;
             this.recipe = recipe;
             this.originX = originX;
             this.originZ = originZ;
@@ -247,7 +267,8 @@ public final class Offload {
     private static volatile boolean hostFallback = true;
     private static volatile String state = "offload: off";
 
-    private static final LongAdder[] CONTEXTS = {new LongAdder(), new LongAdder(), new LongAdder()};
+    private static final LongAdder[] CONTEXTS = {new LongAdder(), new LongAdder(), new LongAdder(), new LongAdder()};
+    private static final LongAdder FULL_AFTER_ALL = new LongAdder();
     private static final LongAdder GUARDED = new LongAdder();
     private static final LongAdder ASKS = new LongAdder();
     private static final LongAdder ASKED = new LongAdder();
@@ -302,7 +323,7 @@ public final class Offload {
 
     /** The recipe a stage at this place learns from and asks with. */
     private static int recipeOf(int stage, int originX, int originZ) {
-        return stage == COLUMN ? COLUMN + (originX & 3) * 4 + (originZ & 3) : stage;
+        return stage == COLUMN ? COLUMN_BASE + (originX & 3) * 4 + (originZ & 3) : stage;
     }
 
     /** A fault in the asking and learning must never reach the game: the stage then runs without the card's floats. */
@@ -328,17 +349,32 @@ public final class Offload {
         if (outer != null && outer.stage == stage) {
             outer = outer.outer; // the same stage never nests: that context ended in an exception
         }
-        int which = recipeOf(stage, originX, originZ);
-        Ctx c = new Ctx(generator, stage, which, originX, originZ, outer);
-        CTX.set(c);
-        CONTEXTS[stage].increment();
-        Ask a;
+        // A terrain stage is of the kind the asking chose: the lattices asked ahead for a chunk whose density the card computes (its own
+        // recipe), or the full terrain lattices (the density is the game's, or the card's answer was not asked for). With nothing asked
+        // ahead, the kind follows the density ask: asked from the card and the kind's recipe learned, the short one.
+        int kind = stage;
+        Ask a = null;
         synchronized (AHEAD) {
-            a = AHEAD.remove(new Slot(generator, stage, originX, originZ));
+            if (stage == TERRAIN) {
+                a = AHEAD.remove(new Slot(generator, TERRAIN_DP, originX, originZ));
+                if (a != null) {
+                    kind = TERRAIN_DP;
+                }
+            }
+            if (a == null) {
+                a = AHEAD.remove(new Slot(generator, stage, originX, originZ));
+            }
             if (a != null) {
                 aheadFloats -= a.ticket.out.length;
             }
         }
+        if (a == null && stage == TERRAIN && DensityCard.hasAsk(generator, originX, originZ) && recipe(generator, TERRAIN_DP).learned()) {
+            kind = TERRAIN_DP;
+        }
+        int which = recipeOf(kind, originX, originZ);
+        Ctx c = new Ctx(generator, stage, kind, which, originX, originZ, outer);
+        CTX.set(c);
+        CONTEXTS[kind].increment();
         if (a != null) {
             AHEAD_USED.increment();
             if (a.ticket.finished()) {
@@ -382,12 +418,77 @@ public final class Offload {
         } else {
             CTX.set(c.outer);
         }
-        if (!c.seen.isEmpty()) {
+        if (stage == TERRAIN) {
+            // The terrain stage learns where the card's density is concerned: a stage whose density came from the card teaches the recipe of
+            // such stages (even when it used no lattice at all: then the recipe is learned empty, and asks nothing); any other stage teaches the
+            // full terrain recipe, which asks for everything the game's own density needs.
+            if (c.densityCard) {
+                recipe(c.generator, TERRAIN_DP).learn(c.seen);
+            } else if (!c.seen.isEmpty()) {
+                recipe(c.generator, TERRAIN).learn(c.seen);
+            }
+        } else if (!c.seen.isEmpty()) {
             recipe(c.generator, c.recipe).learn(c.seen);
         }
         if (c.ask != null) {
             Pool.give(c.ask.ticket.out);
             Pool.give(c.ask.ticket.block);
+        }
+    }
+
+    /**
+     * The density of the current terrain stage came from the card (DensityCard.serve, mode ON): the stage teaches the recipe of such
+     * stages when it ends.
+     */
+    public static void densityFromCard() {
+        Ctx c = CTX.get();
+        if (c != null && c.stage == TERRAIN) {
+            c.densityCard = true;
+        }
+    }
+
+    /**
+     * The game computes the density of the current terrain stage (the card's answer is not used: beard, blending, not ready, failed).
+     * A stage of the kind that asked only the lattices outside the density, with the fallback off (every fill must come from the card),
+     * now asks the full terrain lattices, urgently and waits for them, so that the game's density finds them; the stage then teaches the
+     * full terrain recipe. With the fallback to the host the game's own fills run on the host as in 0.5.2 and nothing is asked.
+     */
+    public static void densityByGame() {
+        try {
+            densityByGame0();
+        } catch (RuntimeException e) {
+            guarded(e);
+        }
+    }
+
+    private static void densityByGame0() {
+        Ctx c = CTX.get();
+        if (c == null || c.stage != TERRAIN) {
+            return;
+        }
+        c.densityCard = false;
+        if (c.kind != TERRAIN_DP || c.fullAsked || mode != Mode.ON || hostFallback) {
+            return;
+        }
+        c.fullAsked = true;
+        Ask full = ask(c.generator, TERRAIN, c.originX, c.originZ, true);
+        if (full == null) {
+            return;
+        }
+        FULL_AFTER_ALL.increment();
+        long t0 = System.nanoTime();
+        boolean ok = full.ticket.await();
+        BEGIN_WAIT_NS.add(System.nanoTime() - t0);
+        BEGIN_WAITS.increment();
+        if (!ok) {
+            fail(full.ticket.error());
+            return;
+        }
+        Ask old = c.ask;
+        c.ask = full;
+        if (old != null) {
+            Pool.give(old.ticket.out);
+            Pool.give(old.ticket.block);
         }
     }
 
@@ -404,10 +505,19 @@ public final class Offload {
         if (mode == Mode.OFF || CardLink.waiting() > AHEAD_QUEUE) {
             return;
         }
+        if (stage == TERRAIN_DP && !recipe(generator, TERRAIN_DP).learned()) {
+            stage = TERRAIN; // not learned yet: the full terrain lattices, as 0.5.2 asks them
+        }
         Slot slot = new Slot(generator, stage, originX, originZ);
         synchronized (AHEAD) {
             if (AHEAD.containsKey(slot)) {
                 return;
+            }
+            if (stage == TERRAIN || stage == TERRAIN_DP) {
+                // one terrain ask a chunk: the biome stage's ask stands when the terrain task's comes later with the other kind
+                if (AHEAD.containsKey(new Slot(generator, stage == TERRAIN ? TERRAIN_DP : TERRAIN, originX, originZ))) {
+                    return;
+                }
             }
         }
         Ask a = ask(generator, stage, originX, originZ, false);
@@ -589,7 +699,7 @@ public final class Offload {
             Integer at = a.snap.index.get(fam);
             why = at == null ? "its lattice was not in the ask" : a.base[at] < 0 ? "its lattice was left out, the ask was full" : "it lies outside its lattice";
         }
-        String key = STAGE[c.stage] + ", " + sx + " x " + sy + " x " + sz + " step " + stepX + "," + stepY + "," + stepZ + " scale " + (float) scaleXz + " "
+        String key = STAGE[c.kind] + ", " + sx + " x " + sy + " x " + sz + " step " + stepX + "," + stepY + "," + stepZ + " scale " + (float) scaleXz + " "
             + (float) scaleY + (fam.frame() == 1 ? " sampled at (z, x, 0)" : "") + ": " + why;
         LongAdder n = MISSES.get(key);
         if (n == null) {
@@ -701,14 +811,34 @@ public final class Offload {
             MISMATCHED.sum(), ERRORS.sum()};
     }
 
+    /** The lattices learned by one generator for its full terrain recipe and for the recipe of terrain stages with the density on the card (for a gate). */
+    public static int[] learnedFamilies(Object generator) {
+        int[] r = new int[2];
+        synchronized (RECIPES) {
+            Recipe[] all = RECIPES.get(generator);
+            if (all != null) {
+                r[0] += all[TERRAIN].families();
+                r[1] += all[TERRAIN_DP].families();
+            }
+        }
+        return r;
+    }
+
+    /** Counters for a gate: the stages begun by kind (biomes, terrain, column, terrain with the density on the card), then the full-lattice asks made after the game computed a density. */
+    public static long[] stageCounts() {
+        return new long[] {CONTEXTS[0].sum(), CONTEXTS[1].sum(), CONTEXTS[2].sum(), CONTEXTS[3].sum(), FULL_AFTER_ALL.sum()};
+    }
+
     public static List<String> report() {
         List<String> out = new ArrayList<>();
         long asks = Math.max(1, ASKS.sum());
         long demands = Math.max(1, DEMAND_INSIDE.sum() + DEMAND_OUTSIDE.sum());
         long waits = Math.max(1, BEGIN_WAITS.sum());
         int families = 0;
+        int dpFamilies = 0;
         synchronized (RECIPES) {
             for (Recipe[] r : RECIPES.values()) {
+                dpFamilies += r[TERRAIN_DP].families();
                 for (Recipe one : r) {
                     families += one.families();
                 }
@@ -721,9 +851,12 @@ public final class Offload {
             held = aheadFloats;
         }
         out.add(state);
-        out.add(String.format("offload stages: %s %d, %s %d, %s %d; lattices learned %d; asks %d of %.1f lattices each, built in %.3f ms; internal faults %d",
-            STAGE[BIOMES], CONTEXTS[BIOMES].sum(), STAGE[TERRAIN], CONTEXTS[TERRAIN].sum(), STAGE[COLUMN], CONTEXTS[COLUMN].sum(), families, ASKS.sum(),
+        out.add(String.format("offload stages: %s %d, %s %d, %s %d, %s %d; lattices learned %d; asks %d of %.1f lattices each, built in %.3f ms; internal faults %d",
+            STAGE[BIOMES], CONTEXTS[BIOMES].sum(), STAGE[TERRAIN], CONTEXTS[TERRAIN].sum(), STAGE[COLUMN], CONTEXTS[COLUMN].sum(), STAGE[TERRAIN_DP], CONTEXTS[TERRAIN_DP].sum(),
+            families, ASKS.sum(),
             (double) ASKED.sum() / asks, BUILD_NS.sum() / 1e6 / asks, GUARDED.sum()));
+        out.add(String.format("offload terrain stages with the density on the card: %d lattices learned (of the %d above) for them; %d of them asked the full terrain lattices after the game had to compute the density",
+            dpFamilies, families, FULL_AFTER_ALL.sum()));
         out.add(String.format("offload ahead of need: asked %d, used %d (%d already answered when the stage began), dropped %d; held now %d (%.1f MB)",
             AHEAD_ASKED.sum(), AHEAD_USED.sum(), AHEAD_READY.sum(), AHEAD_DROPPED.sum(), ahead, held * 4 / 1e6));
         out.add(String.format("offload fills: served from a lattice %d; sent to the card on demand %d in a stage + %d outside one (%.3f ms each); run by the host's code %d in a stage + %d outside one; points from the card %d",
@@ -737,6 +870,7 @@ public final class Offload {
         for (int i = 0; i < misses.size() && i < 12; i++) {
             out.add(String.format("  %8d  %s", misses.get(i).getValue().sum(), misses.get(i).getKey()));
         }
+        out.addAll(DensityCard.report());
         out.addAll(CardLink.report());
         return out;
     }

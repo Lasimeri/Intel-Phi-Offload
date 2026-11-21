@@ -1,0 +1,37 @@
+# the main of replay_blocks.c for the card, assembly only (never run), 2026-11-15 06:52:42
+# $ clang --target=x86_64-unknown-linux-musl -march=knc --sysroot=... -O2 -std=gnu11 -Wall -Wextra -Werror -ffp-contract=off -fno-jump-tables -falign-loops=1 -fPIE -fno-stack-protector -Isrc/card/dp -Isrc/card -S -o out/harness/replay/blocks/replay_blocks-main-card.s out/harness/replay/blocks/replay_blocks.c
+# compiler exit 0 (0 = zero diagnostics)
+assembly lines: 2353
+x87 instructions (grep -c -P '^\tf(ld|st|add|sub|mul|div|ild|ist|xch|chs|abs|com|ucom|sqrt|rndint|prem|scale|xam|tst|init|wait|nop)'): 0
+scalar SSE float instructions (movss addss subss mulss divss sqrtss ucomiss comiss cvt* movsd addsd mulsd): 0
+vector instructions (v-prefixed): 0
+calls:
+      1 	callq	calloc@PLT
+      1 	callq	exec
+      4 	callq	exit@PLT
+      1 	callq	fclose@PLT
+      1 	callq	fopen@PLT
+      8 	callq	fprintf@PLT
+      1 	callq	fread@PLT
+      2 	callq	free@PLT
+      2 	callq	fseek@PLT
+      1 	callq	ftell@PLT
+      1 	callq	fwrite@PLT
+      4 	callq	memcpy@PLT
+     10 	callq	memset@PLT
+      1 	callq	perror@PLT
+      8 	callq	posix_memalign@PLT
+     12 	callq	printf@PLT
+      1 	callq	puts@PLT
+      1 	callq	rp_blocks_check@PLT
+      1 	callq	rp_blocks_chunk@PLT
+      1 	callq	rp_blocks_chunk_ref@PLT
+      1 	callq	rp_blocks_hm_off@PLT
+      1 	callq	rp_blocks_longs_off@PLT
+      1 	callq	rp_blocks_out_bytes@PLT
+      1 	callq	rp_blocks_pal_off@PLT
+      1 	callq	rp_blocks_post_off@PLT
+      2 	callq	rp_blocks_scratch_bytes@PLT
+      6 	callq	rp_exec_case
+      4 	callq	rp_try_case
+      1 	callq	special

@@ -1,0 +1,15 @@
+host log: logs/gate/20261121-082235-cardterrain-replay-host.txt
+# clang exit 0 (0 = zero diagnostics)
+TOTAL presets 4, chunks 62, output bytes compared 12442240, different 0, jobs with a status other than 0: 0, requests refused by dpw_check: 0, chunks whose density differed: 0
+control 1: one flipped bit in one expected byte was reported as 1 different bytes (must be 1)
+control 2: dpw_check refuses a params block with a flipped magic bit: 1 (must be 1); control 3: refuses a job with the wrong height: 1 (must be 1)
+replay_terrain: PASS
+TOTAL presets 4, chunks 62, output bytes compared 12442240, different 0, jobs with a status other than 0: 0, requests refused by dpw_check: 0, chunks whose density differed: 0
+control 1: one flipped bit in one expected byte was reported as 1 different bytes (must be 1)
+control 2: dpw_check refuses a params block with a flipped magic bit: 1 (must be 1); control 3: refuses a job with the wrong height: 1 (must be 1)
+replay_terrain: PASS
+main log: logs/gate/20261121-082237-cardterrain-replay-main-float-free.txt
+# compiler exit 127 (0 = zero diagnostics)
+x87 instructions (grep -c -P '^\tf(ld|st|add|sub|mul|div|ild|ist|xch|chs|abs|com|ucom|sqrt|rndint|prem|scale|xam|tst|init|wait|nop)'): 
+scalar SSE float instructions (movss addss subss mulss divss sqrtss ucomiss comiss cvt* movsd addsd mulsd): 
+vector instructions (v-prefixed): 
