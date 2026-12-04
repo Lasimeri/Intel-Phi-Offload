@@ -5,6 +5,8 @@ import io.github.lasimeri.phioffload.card.NativeLib;
 import io.github.lasimeri.phioffload.card.PolyGate;
 import io.github.lasimeri.phioffload.card.Pvc;
 import io.github.lasimeri.phioffload.dp.card.DensityCard;
+import io.github.lasimeri.phioffload.dp.card.DpRunner;
+import io.github.lasimeri.phioffload.gameplay.PhiGameplayOffload;
 import io.github.lasimeri.phioffload.gfx.MvexRenderer;
 import io.github.lasimeri.phioffload.gfx.PhiFrameGen;
 import io.github.lasimeri.phioffload.limits.Limits;
@@ -174,11 +176,30 @@ public final class PhiOffload implements ModInitializer {
                     .then(Commands.literal("stats").executes(context -> {
                         context.getSource().sendSuccess(() -> Component.literal(PhiFrameGen.statsLine()), false);
                         return 1;
+                    })))
+                .then(Commands.literal("gameplay")
+                    .then(Commands.literal("on").executes(context -> {
+                        PhiGameplayOffload.setEnabled(true);
+                        context.getSource().sendSuccess(() -> Component.literal("phi gameplay: ON (live K_MC_GAMEPLAY=52 mob/entity/fluid tick offload on Card 0)"), false);
+                        return 1;
+                    }))
+                    .then(Commands.literal("off").executes(context -> {
+                        PhiGameplayOffload.setEnabled(false);
+                        context.getSource().sendSuccess(() -> Component.literal("phi gameplay: OFF"), false);
+                        return 1;
+                    }))
+                    .then(Commands.literal("stats").executes(context -> {
+                        context.getSource().sendSuccess(() -> Component.literal(PhiGameplayOffload.statsLine()), false);
+                        return 1;
                     })))));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> CardLink.stopping(false));
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             running = server;
-            Thread check = new Thread(() -> Trace.card("card check at server start: " + poly().line()), "phioffload-card-check");
+            Thread check = new Thread(() -> {
+                String line = polyAndInitWorldstore();
+                Trace.card("card check at server start: " + line);
+                LOG.info("phioffload startup card check: {}", line);
+            }, "phioffload-card-check");
             check.setDaemon(true);
             check.start();
         });
@@ -191,9 +212,10 @@ public final class PhiOffload implements ModInitializer {
         Thread writer = new Thread(PhiOffload::writeForever, "phioffload-profile-writer");
         writer.setDaemon(true);
         writer.start();
-        LOG.info("phioffload 0.12.0 (Dual 118+1 KNC: MC cores 0..29 + Partition 1 cores 30..59 [fg={}, optional gfx={}, toggle via /phi fg|gfx]): offload mode {}, {}; view distance limit {}; {}; density volumes from the card: {}; the profile goes to {} in the game folder",
-            PhiFrameGen.isEnabled() ? "ON (Adaptive 2x Optical Flow)" : "off",
-            MvexRenderer.isEnabled() ? "ON" : "off (GPU/Iris native)",
+        LOG.info("phioffload 0.12.0 (Full-Card 240-Thread KNC: 60 cores, 12 GiB GDDR5 WorldStore, gameplay={} [K_MC_GAMEPLAY=52], fg={}, gfx={}): offload mode {}, {}; view distance limit {}; {}; density volumes from the card: {}; the profile goes to {} in the game folder",
+            PhiGameplayOffload.isEnabled() ? "ON" : "off",
+            PhiFrameGen.isEnabled() ? "ON" : "off",
+            MvexRenderer.isEnabled() ? "ON" : "off",
             Offload.mode().name().toLowerCase(Locale.ROOT),
             Offload.hostFallback() ? "fallback to the host's code allowed" : "the host waits for the card, no fallback to its own code",
             Limits.maxViewDistance(), Recorder.state(), DensityCard.selfTest() == null ? "no (" + DensityCard.why() + ")" : "yes", PROFILE_FILE);
@@ -220,6 +242,8 @@ public final class PhiOffload implements ModInitializer {
                     "fallback=host",
                     "# maxViewDistance: the view distance the server accepts, 32 (the game's limit) to 124",
                     "maxViewDistance=32",
+                    "# gameplay = on | off: live 20-TPS K_MC_GAMEPLAY=52 mob/entity/fluid tick offload on Card 0 (toggle via /phi gameplay on|off)",
+                    "gameplay=on",
                     "# gfx = off | on: optional Card 0 Partition 1 MVEX renderer (default off; toggle in-game with /phi gfx on|off)",
                     "gfx=off",
                     "# fg = off | on: optional Adaptive 2x MVEX Optical-Flow Frame Generation on Card 0 Partition 1 (default off; toggle via /phi fg on|off)",
@@ -235,6 +259,7 @@ public final class PhiOffload implements ModInitializer {
                 throw new IllegalArgumentException("fallback=" + fallback);
             }
             Offload.configure(Offload.Mode.valueOf(p.getProperty("offload", "check").trim().toUpperCase(Locale.ROOT)), fallback.equals("host"));
+            PhiGameplayOffload.setEnabled(!"off".equalsIgnoreCase(p.getProperty("gameplay", "on").trim()));
             MvexRenderer.setEnabled("on".equalsIgnoreCase(p.getProperty("gfx", "off").trim()));
             PhiFrameGen.setEnabled("on".equalsIgnoreCase(p.getProperty("fg", "off").trim()));
         } catch (IOException | IllegalArgumentException e) {
@@ -262,6 +287,7 @@ public final class PhiOffload implements ModInitializer {
         lines.add(Recorder.state());
         lines.add("view distance limit " + Limits.maxViewDistance() + " (the game's own is 32)");
         lines.add(distances());
+        lines.addAll(PhiGameplayOffload.report());
         lines.addAll(Offload.report());
         lines.addAll(Trace.report());
         Path file = FabricLoader.getInstance().getGameDir().resolve(PROFILE_FILE);
@@ -288,6 +314,26 @@ public final class PhiOffload implements ModInitializer {
         }
     }
 
+    /** Runs 240-slice PolyGate AND eagerly initializes the 12 GiB GDDR5 WorldStore cache at server start. */
+    private static String polyAndInitWorldstore() {
+        String lib = NativeLib.path();
+        if (lib == null) {
+            return NativeLib.why();
+        }
+        Pvc.LOCK.lock();
+        try (Pvc card = Pvc.open(lib, WINDOW)) {
+            card.lock(10.0);
+            PolyGate.Result r = PolyGate.run(card, 1048576, 240);
+            String ws = DpRunner.initWorldstore(card);
+            return r.line() + " | " + ws;
+        } catch (RuntimeException e) {
+            LOG.warn("phioffload: the card did not answer", e);
+            return "the card did not answer: " + e.getMessage();
+        } finally {
+            Pvc.LOCK.unlock();
+        }
+    }
+
     /** The card's own polynomial operator as a self-test; under the card lock, since it stages data where the offload does. */
     private static PolyGate.Result poly() {
         String lib = NativeLib.path();
@@ -297,7 +343,7 @@ public final class PhiOffload implements ModInitializer {
         Pvc.LOCK.lock();
         try (Pvc card = Pvc.open(lib, WINDOW)) {
             card.lock(10.0); // the window's own lock, for the whole exchange; close() frees it
-            return PolyGate.run(card, 1048576, 120);
+            return PolyGate.run(card, 1048576, 240);
         } catch (RuntimeException e) {
             LOG.warn("phioffload: the card did not answer", e);
             return new PolyGate.Result(false, "the card did not answer: " + e.getMessage());

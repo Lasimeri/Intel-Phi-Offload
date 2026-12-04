@@ -112,6 +112,19 @@ public final class CardLink {
             return done.getCount() == 0;
         }
 
+        /** Bounded wait for real-time tick-budget callers (never hangs past timeoutMs). */
+        public boolean awaitMs(long timeoutMs) {
+            try {
+                if (!done.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+                    return false;
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+            return ok;
+        }
+
         public String error() {
             return error;
         }

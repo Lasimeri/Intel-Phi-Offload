@@ -13,6 +13,9 @@
 		"NoiseStackTrace",
 		"PerlinNoiseTrace",
 		"ServerLevelTrace",
+		"ServerLevelGameplayMixin",
+		"MobGameplayMixin",
+		"LivingEntityGameplayMixin",
 		"SmearedPerlinNoiseTrace"
 	],
 	"client": [

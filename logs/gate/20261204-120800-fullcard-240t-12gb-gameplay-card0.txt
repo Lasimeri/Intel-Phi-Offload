@@ -1,0 +1,4 @@
+POLY_240: pass=true n 1048576, slices 235, status 0, wrong 0, control 1 (want 1); ms compute 3.092 pull 2.030 push 2.030 total 40.637 wall 42.952
+WS_INIT: gddr worldstore: 12288 MiB (49152 slabs x 256 KiB, huge=1)
+GAMEPLAY_LIVE_K52: status=0 jobSt=[0,0,0] slices=3 comp=10.958 ms tot=14.515 ms | mobAct=[0x1,0x3,0x4] | entPairs=1 pair0=(0,1) | fldDeltas=8 fldReact=2 | pmu=0.57/16 gddr=12288 MiB
+FULL_CARD_240T_12GB_GAMEPLAY_GATE: PASS

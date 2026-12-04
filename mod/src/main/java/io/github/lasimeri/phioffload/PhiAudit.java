@@ -18,14 +18,16 @@ public final class PhiAudit implements PreLaunchEntrypoint {
         "net.minecraft.world.level.levelgen.synth.NoiseStack", "net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator",
         "net.minecraft.server.level.ServerLevel", "net.minecraft.world.level.levelgen.densityfunction.DensitySampler$Bound",
         "net.minecraft.server.level.ChunkMap", "net.minecraft.server.level.DistanceManager", "net.minecraft.server.level.ChunkTaskPriorityQueue",
-        "net.minecraft.world.level.chunk.ChunkGenerator", "net.minecraft.world.level.levelgen.synth.SimplexNoise"};
+        "net.minecraft.world.level.chunk.ChunkGenerator", "net.minecraft.world.entity.Mob",
+        "net.minecraft.world.entity.LivingEntity", "net.minecraft.world.level.levelgen.synth.SimplexNoise"};
     /**
      * Methods each target must carry; the last target is the control and must carry none. PerlinNoise: its
      * two injectors and the lambda that hands wrap to the offload, which is merged as a method of its own; the same
      * for SmearedPerlinNoise. NoiseBasedChunkGenerator: six timers, the terrain task queued, begun, ended, a column query begun, ended, and the redirect of doFill's finalDensity call (DensityFillServe). ChunkMap and
      * DistanceManager: one constant handler each. ChunkTaskPriorityQueue: three lane handlers. ChunkGenerator: the biome task begun, ended.
+     * ServerLevel: four trace handlers plus one K_MC_GAMEPLAY tick handler. Mob & LivingEntity: one K_MC_GAMEPLAY handler each.
      */
-    private static final int[] WANT = {3, 3, 2, 12, 4, 5, 1, 1, 3, 2, 0};
+    private static final int[] WANT = {3, 3, 2, 12, 5, 5, 1, 1, 3, 2, 1, 1, 0};
 
     @Override
     public void onPreLaunch() {

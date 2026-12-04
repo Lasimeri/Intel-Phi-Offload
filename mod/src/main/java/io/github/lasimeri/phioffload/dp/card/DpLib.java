@@ -19,7 +19,7 @@ import java.lang.invoke.MethodHandle;
  * volume) are read from the library at load, so Java restates no offset of a C struct; the sizes it was written for are
  * asserted against them.
  */
-final class DpLib {
+public final class DpLib {
     /** Indices of dp_api_layout's answer. */
     static final int L_VOL = 0, L_HEAD = 1, L_JOB = 2, L_MAGIC = 3, L_VERSION = 4, L_MAX_JOBS = 5, L_J_DENSITY = 6, L_H_NJOBS = 7, L_H_JOBS_OFF = 8,
         L_H_TOTAL = 9, L_H_OUT = 10, L_H_SCRATCH = 11, L_J_KIND = 12, L_J_PROG_OFF = 13, L_J_PROG_LEN = 14, L_J_VOL_OFF = 15, L_J_NHOST = 16,
@@ -57,7 +57,7 @@ final class DpLib {
 
     /** The library, loaded once; null with the reason in {@link #why()}. */
     @SuppressWarnings("restricted")
-    static synchronized DpLib get() {
+    public static synchronized DpLib get() {
         if (instance != null || failure != null) {
             return instance;
         }
@@ -116,7 +116,7 @@ final class DpLib {
         }
     }
 
-    static synchronized String why() {
+    public static synchronized String why() {
         return failure == null ? "density library loaded" : failure;
     }
 
@@ -202,7 +202,7 @@ final class DpLib {
     }
 
     /** Validates Phase 4 K_MC_GAMEPLAY (kind 52) request block with the worker's own gp_check(). */
-    boolean checkGameplay(MemorySegment base, long len, long outBytes, long scratchBytes, int slices) {
+    public boolean checkGameplay(MemorySegment base, long len, long outBytes, long scratchBytes, int slices) {
         try {
             return (int) gpCheck.invokeExact(base, len, outBytes, scratchBytes, slices) == 0;
         } catch (Throwable t) {

@@ -29,7 +29,7 @@ import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
  * ({@link Program#cutOkXz}); an axis that allows none stays whole. The pieces are put back into the chunk's float array at copy-out
  * (index y + (x + z * sizeX) * sizeY of the chunk's volume).
  */
-final class DpRunner implements CardLink.Runner {
+public final class DpRunner implements CardLink.Runner {
     static final int K_MC_DP = Pvc.K_MC_DP;
     static final int K_MC_WORLD = Pvc.K_MC_WORLD;
     static final int DPW_PROG_RESIDENT = 0xFFFFFFFF;
@@ -46,8 +46,8 @@ final class DpRunner implements CardLink.Runner {
     /** The most chunks of a request that are cut into 16 pieces, and into 4. */
     static final int FINE_CHUNKS = Integer.getInteger("phioffload.dpFine", 15);
     static final int COLUMN_CHUNKS = Integer.getInteger("phioffload.dpColumns", 60);
-    private static final int SLICES = Integer.getInteger("phioffload.dpSlices", 119);
-    private static final int GDDR_CACHE_MB = Integer.getInteger("phioffload.gddrCacheMb", 256);
+    private static final int SLICES = Integer.getInteger("phioffload.dpSlices", 240);
+    private static final int GDDR_CACHE_MB = Integer.getInteger("phioffload.gddrCacheMb", 12288);
     private static final boolean F16_DENSITY = Boolean.parseBoolean(System.getProperty("phioffload.f16Density", "true"));
     private static final int DPW_J_DENSITY_F16 = 3;
     private static final double CALL_SECONDS = Double.parseDouble(System.getProperty("phioffload.callSeconds", "10"));
@@ -199,8 +199,8 @@ final class DpRunner implements CardLink.Runner {
         }
         worldSupport = 1;
         long existingCache = window.get(java.lang.foreign.ValueLayout.JAVA_LONG, outOff + 40);
-        if (existingCache == 0 && GDDR_CACHE_MB > 0) {
-            int reqMb = Math.min(GDDR_CACHE_MB, 12288);
+        int reqMb = Math.min(GDDR_CACHE_MB, 12288);
+        if (GDDR_CACHE_MB > 0 && existingCache < (long) reqMb * 1048576L) {
             window.asSlice(auxOff, 64).fill((byte) 0);
             window.set(JAVA_INT, auxOff, WS_MAGIC);
             window.set(JAVA_INT, auxOff + 4, WS_VERSION);
@@ -210,6 +210,46 @@ final class DpRunner implements CardLink.Runner {
             card.call(K_MC_WORLD, 1, 1, 4096L, outOff, auxOff, 64L, CALL_SECONDS);
         }
         lastPmu = card.readPmu();
+    }
+
+    /** Eagerly initializes the 12 GiB GDDR5 WorldStore chunk slab cache on Card 0 at server start. Caller holds Pvc.LOCK and card.lock. */
+    public static String initWorldstore(Pvc card) {
+        if (card.window().byteSize() < Pvc.RING_BASE + (long) Pvc.RING_SLOTS * Pvc.RING_STRIDE) {
+            return "gddr worldstore: window too small (" + card.window().byteSize() + " B)";
+        }
+        MemorySegment window = card.window();
+        long auxOff = Pvc.OFF_DATA;
+        long outOff = Pvc.roundUp(auxOff + 4096L);
+        window.asSlice(auxOff, 64).fill((byte) 0);
+        window.set(JAVA_INT, auxOff, WS_MAGIC);
+        window.set(JAVA_INT, auxOff + 4, WS_VERSION);
+        window.set(JAVA_INT, auxOff + 8, WS_OP_QUERY);
+        Pvc.Reply rep = card.call(K_MC_WORLD, 1, 1, 4096L, outOff, auxOff, 64L, CALL_SECONDS);
+        if (rep.status() != 0 || window.get(JAVA_INT, outOff) != 0) {
+            return "gddr worldstore: query failed (card=" + rep.status() + ", ws=" + window.get(JAVA_INT, outOff) + ")";
+        }
+        int reqMb = Math.min(GDDR_CACHE_MB, 12288);
+        long capBytes = window.get(java.lang.foreign.ValueLayout.JAVA_LONG, outOff + 40);
+        long slabs = window.get(java.lang.foreign.ValueLayout.JAVA_LONG, outOff + 48);
+        int huge = window.get(JAVA_INT, outOff + 20);
+        if (reqMb > 0 && capBytes < (long) reqMb * 1048576L) {
+            window.asSlice(auxOff, 64).fill((byte) 0);
+            window.set(JAVA_INT, auxOff, WS_MAGIC);
+            window.set(JAVA_INT, auxOff + 4, WS_VERSION);
+            window.set(JAVA_INT, auxOff + 8, WS_OP_INIT_CACHE);
+            window.set(JAVA_INT, auxOff + 28, reqMb);
+            window.set(JAVA_INT, auxOff + 32, 262144);
+            Pvc.Reply irep = card.call(K_MC_WORLD, 1, 1, 4096L, outOff, auxOff, 64L, CALL_SECONDS);
+            int wsSt = window.get(JAVA_INT, outOff);
+            if (irep.status() != 0 || wsSt != 0) {
+                return "gddr worldstore: init " + reqMb + " MiB failed (card=" + irep.status() + ", ws=" + wsSt + ")";
+            }
+            capBytes = window.get(java.lang.foreign.ValueLayout.JAVA_LONG, outOff + 40);
+            slabs = window.get(java.lang.foreign.ValueLayout.JAVA_LONG, outOff + 48);
+            huge = window.get(JAVA_INT, outOff + 20);
+        }
+        lastPmu = card.readPmu();
+        return String.format("gddr worldstore: %d MiB (%d slabs x 256 KiB, huge=%d)", capBytes >> 20, slabs, huge);
     }
 
     private static Integer uploadProgram(Pvc card, DpLib lib, Program p) {

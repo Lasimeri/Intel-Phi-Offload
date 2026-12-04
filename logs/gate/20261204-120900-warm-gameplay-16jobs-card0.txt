@@ -1,0 +1,10 @@
+tick 0: st=0 slices=16 pull=1.585 comp=3.545 push=1.395 tot=6.540 wall=8.543 ms | pmu=8.11/16
+tick 1: st=0 slices=16 pull=1.252 comp=1.699 push=2.469 tot=5.434 wall=5.707 ms | pmu=9.52/16
+tick 2: st=0 slices=16 pull=0.619 comp=1.468 push=2.859 tot=4.959 wall=5.132 ms | pmu=10.11/16
+tick 3: st=0 slices=16 pull=0.545 comp=1.657 push=2.859 tot=5.073 wall=5.183 ms | pmu=10.44/16
+tick 4: st=0 slices=16 pull=0.638 comp=1.566 push=2.861 tot=5.077 wall=5.161 ms | pmu=10.65/16
+tick 5: st=0 slices=16 pull=0.529 comp=1.819 push=2.891 tot=5.252 wall=5.456 ms | pmu=10.79/16
+tick 6: st=0 slices=16 pull=0.964 comp=1.166 push=2.848 tot=4.989 wall=5.152 ms | pmu=10.90/16
+tick 7: st=0 slices=16 pull=1.051 comp=1.007 push=2.861 tot=4.932 wall=5.190 ms | pmu=10.98/16
+tick 8: st=0 slices=16 pull=1.033 comp=1.053 push=2.891 tot=4.989 wall=5.198 ms | pmu=11.04/16
+tick 9: st=0 slices=16 pull=0.550 comp=1.685 push=2.840 tot=5.087 wall=5.294 ms | pmu=11.09/16
