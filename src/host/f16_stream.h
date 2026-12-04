@@ -94,6 +94,15 @@ void f16s_hdr_f16_to_rgba8_scale_parallel(struct f16s_pool *pool, uint32_t *dst_
                                           const uint16_t *src_r, const uint16_t *src_g, const uint16_t *src_b,
                                           uint32_t src_w, uint32_t src_h, uint32_t dst_w, uint32_t dst_h,
                                           float exposure, int tonemap, int non_temporal);
+/* Stage 6 Complete 8-Physical-Core Pure-VEX Post-Processor (AVX2+FMA3+VEX-SSE3+F16C, legacy_sse=0):
+ * Quarter-res HDR Bloom (threshold + 2-pass separable 5-tap Gaussian) + Temporal Auto-Exposure
+ * (when exposure <= 0) + 5-tap clamped Contrast Adaptive Sharpening (CAS) + ACES Filmic Tonemap
+ * + sRGB gamma (_mm256_sqrt_ps) + 2x AVX2 upscale directly into NativeImage.getPointer()! */
+void f16s_hdr_f16_post_parallel(struct f16s_pool *pool, uint32_t *dst_rgba,
+                                const uint16_t *src_r, const uint16_t *src_g, const uint16_t *src_b,
+                                uint32_t src_w, uint32_t src_h, uint32_t dst_w, uint32_t dst_h,
+                                float exposure, float bloom_strength, float sharpen_strength,
+                                int tonemap, int non_temporal);
 
 /* Lock-free 4-slot multi-image ring coordinator over a live struct pvc (/dev/shm/phi-hostmem).
  * Allows completely out-of-order acquire -> parallel pack -> async KNC submit -> OOO poll ->

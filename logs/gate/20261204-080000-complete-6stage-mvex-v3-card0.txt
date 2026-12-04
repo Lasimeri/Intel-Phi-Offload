@@ -1,0 +1,9 @@
+WS_UPLOAD slot=16 gen=1 bytes=131072 huge=1 fnv1a=f78c097c3b3694fe [OK]
+WS_UPLOAD slot=17 gen=1 bytes=131072 huge=1 fnv1a=9ef0f0626dc7aaad [OK]
+WS_UPLOAD slot=18 gen=1 bytes=262144 huge=1 fnv1a=8947e348b98c8e05 [OK]
+WS_UPLOAD slot=19 gen=1 bytes=4096 huge=1 fnv1a=0ad6804056de8525 [OK]
+WORLD_DELTA: 720 sections (192x80x192 blocks) ingested into 269 MiB GDDR5 ring in 99.21 ms [OK]
+PRESET_FAST     (960x544->1920x1080): knc_comp=14.18 ms (70.5 FPS) | 8c_bloom_cas=0.84 ms | e2e=19.11 ms (52.3 FPS) | pmu_lanes=12.55/16 [PASS]
+PRESET_BALANCED (960x544->1920x1080): knc_comp=18.44 ms (54.2 FPS) | 8c_bloom_cas=0.92 ms | e2e=24.16 ms (41.4 FPS) | pmu_lanes=12.67/16 [PASS]
+PRESET_ULTRA    (960x544->1920x1080): knc_comp=19.39 ms (51.6 FPS) | 8c_bloom_cas=0.95 ms | e2e=25.03 ms (40.0 FPS) | pmu_lanes=12.72/16 [PASS]
+COMPLETE_6STAGE_MVEX_CARD0_GATE: ALL PASS!

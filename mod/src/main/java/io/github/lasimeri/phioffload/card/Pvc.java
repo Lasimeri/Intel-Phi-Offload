@@ -79,6 +79,7 @@ public final class Pvc implements AutoCloseable {
     private final MethodHandle f16Unpack;
     private final MethodHandle f16HdrToRgba8;
     private final MethodHandle f16HdrToRgba8Scale;
+    private final MethodHandle f16HdrPost;
     private boolean held;
 
     private static volatile MemorySegment sharedF16Pool = MemorySegment.NULL;
@@ -88,7 +89,7 @@ public final class Pvc implements AutoCloseable {
     private Pvc(Arena arena, MemorySegment handle, MemorySegment window, MethodHandle call, MethodHandle callLocked,
         MethodHandle ringSubmit, MethodHandle ringPoll, MethodHandle ringWait, MethodHandle readPmu,
         MethodHandle lock, MethodHandle unlock, MethodHandle close,
-        MethodHandle f16Unpack, MethodHandle f16HdrToRgba8, MethodHandle f16HdrToRgba8Scale) {
+        MethodHandle f16Unpack, MethodHandle f16HdrToRgba8, MethodHandle f16HdrToRgba8Scale, MethodHandle f16HdrPost) {
         this.arena = arena;
         this.handle = handle;
         this.window = window;
@@ -104,6 +105,7 @@ public final class Pvc implements AutoCloseable {
         this.f16Unpack = f16Unpack;
         this.f16HdrToRgba8 = f16HdrToRgba8;
         this.f16HdrToRgba8Scale = f16HdrToRgba8Scale;
+        this.f16HdrPost = f16HdrPost;
     }
 
     /** Opens the default MC worker control page (offset 0) and waits for readiness. */
@@ -158,6 +160,10 @@ public final class Pvc implements AutoCloseable {
             MethodHandle f16HdrToRgba8Scale = linker.downcallHandle(lib.find("f16s_hdr_f16_to_rgba8_scale_parallel").orElseThrow(),
                 FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT,
                     java.lang.foreign.ValueLayout.JAVA_FLOAT, JAVA_INT, JAVA_INT));
+            MethodHandle f16HdrPost = linker.downcallHandle(lib.find("f16s_hdr_f16_post_parallel").orElseThrow(),
+                FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT,
+                    java.lang.foreign.ValueLayout.JAVA_FLOAT, java.lang.foreign.ValueLayout.JAVA_FLOAT,
+                    java.lang.foreign.ValueLayout.JAVA_FLOAT, JAVA_INT, JAVA_INT));
             MemorySegment path = arena.allocateFrom(windowPath);
             MemorySegment handle = (MemorySegment) openAt.invokeExact(path, ctrlOff, 5.0);
             if (handle.equals(MemorySegment.NULL)) {
@@ -173,7 +179,7 @@ public final class Pvc implements AutoCloseable {
                 }
             }
             return new Pvc(arena, handle, window, call, callLocked, ringSubmit, ringPoll, ringWait, readPmu,
-                lock, unlock, close, f16Unpack, f16HdrToRgba8, f16HdrToRgba8Scale);
+                lock, unlock, close, f16Unpack, f16HdrToRgba8, f16HdrToRgba8Scale, f16HdrPost);
         } catch (RuntimeException e) {
             arena.close();
             throw e;
@@ -341,6 +347,51 @@ public final class Pvc implements AutoCloseable {
         } finally {
             F16_DISPATCH_LOCK.unlock();
         }
+    }
+
+    /** Stage 6 complete 8-physical-core pure-VEX post-processor (Bloom + Auto-Exposure + CAS + ACES + sRGB + 2x upscale). */
+    @SuppressWarnings("restricted")
+    public void hdrF16Post(long dstRgbaPtr, MemorySegment srcR, MemorySegment srcG, MemorySegment srcB,
+                           int srcW, int srcH, int dstW, int dstH,
+                           float exposure, float bloomStrength, float sharpenStrength, boolean tonemap) {
+        F16_DISPATCH_LOCK.lock();
+        try {
+            MemorySegment dst = MemorySegment.ofAddress(dstRgbaPtr).reinterpret((long) dstW * (long) dstH * 4L);
+            f16HdrPost.invokeExact(sharedF16Pool, dst, srcR, srcG, srcB, srcW, srcH, dstW, dstH,
+                exposure, bloomStrength, sharpenStrength, tonemap ? 1 : 0, 0);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        } finally {
+            F16_DISPATCH_LOCK.unlock();
+        }
+    }
+
+    /** Uploads an immutable GDDR5 bank (texture atlas, material LUT, biome LUT) via K_MC_WORLD (WS_OP_PUT_PROG). */
+    public long wsPutProg(int slotId, int genId, long stageOff, int payloadLen) {
+        if ((payloadLen & 63) != 0 || payloadLen <= 0) {
+            throw new IllegalArgumentException("wsPutProg payloadLen must be >0 and 64B-aligned: " + payloadLen);
+        }
+        long reqLen = 64L + (long) payloadLen;
+        long outOff = roundUp(stageOff + reqLen);
+        MemorySegment w = window;
+        w.asSlice(stageOff, 64L).fill((byte) 0);
+        w.set(JAVA_INT, stageOff + 0, 0x5357434D); /* WS_MAGIC "MCWS" */
+        w.set(JAVA_INT, stageOff + 4, 1);          /* WS_VERSION */
+        w.set(JAVA_INT, stageOff + 8, 1);          /* WS_OP_PUT_PROG */
+        w.set(JAVA_INT, stageOff + 12, slotId);
+        w.set(JAVA_INT, stageOff + 16, genId);
+        w.set(JAVA_INT, stageOff + 20, 0);         /* flags */
+        w.set(JAVA_INT, stageOff + 24, payloadLen);
+        /* worker.S .Lreq_mc_world: aux_off=stage, aux_len=reqLen, in_off=replyBytes (>=128), out_off=outOff */
+        Reply rep = call(K_MC_WORLD, 1, 0L, 128L, outOff, stageOff, reqLen, 15.0);
+        if (rep.status() != 0) {
+            throw new IllegalStateException("wsPutProg slot=" + slotId + " failed with worker status=" + rep.status());
+        }
+        int wsStatus = w.get(JAVA_INT, outOff);
+        if (wsStatus != 0) {
+            throw new IllegalStateException("wsPutProg slot=" + slotId + " failed with ws_reply status=" + wsStatus);
+        }
+        return w.get(JAVA_LONG, outOff + 24); /* fnv1a64 integrity hash */
     }
 
     @Override

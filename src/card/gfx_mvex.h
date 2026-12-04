@@ -1,22 +1,28 @@
-/* gfx_mvex.h: Pure 512-Bit, F16-via-F32 MVEX Minecraft Graphics Renderer (K_MC_GFX, kind 55).
+/* gfx_mvex.h: Complete Pure 512-Bit, F16-via-F32 MVEX Minecraft Graphics Engine (K_MC_GFX, kind 55).
  *
- * Runs on its dedicated separate Xeon Phi 7120A VPU worker (phi-vpu-worker-gfx:
- * 1 orchestrator on core 60 CPU 241 + 118 MVEX pool threads on cores 30..59, disjoint
- * control page -W 16384, disjoint window [512..1024) MiB) replacing Minecraft's GPU
- * 3D renderer with ONLY 512-bit MVEX instructions:
+ * Runs exclusively on Xeon Phi 7120A Card 0 Partition 1 (phi-vpu-worker-gfx: 118 MVEX pool threads
+ * on cores 30..59 + 1 orchestrator on core 60 CPU 241, -W 16384, [512..1024) MiB, >12 GiB GDDR5):
  *
  *   GFX_OP_XFORM_CULL      (1): 16-vertex FP16->FP32->FP16 MVP transform + frustum project
  *   GFX_OP_RASTER_MESH     (2): 118-thread L1-tiled (16x16) 16-pixel-wide MVEX triangle rasterizer
- *                               + Z-buffer + hardware vpgatherdd texture atlas + lighting + fog
- *   GFX_OP_VOXEL_DDA       (3): 118-thread 16-ray lockstep MVEX 3D voxel raycaster (single-level)
- *   GFX_OP_QUAD_PIPELINE   (4): Complete F16-via-F32 Minecraft Chunk Quad Pipeline:
- *                               16-quad FP16 SoA (ld_f16) -> ZMM FP32 MVP + backface/frustum cull
- *                               -> L1-tiled 16-pixel-wide rasterizer + vpgatherdd atlas + fog
- *                               -> RGBA8888 or 3-plane linear HDR FP16 (st_f16_nrngo, 2x lighter!)
- *   GFX_OP_WORLD_VOXEL_F16 (5): 2-level hierarchical 4x4x4-skip live Minecraft world MVEX raycaster
- *                               (4x4x4 L1d macro-occupancy leaps empty air/sky 4 blocks/step!)
- *                               with 6-face lighting, sun disc, sky dome, water tint, fog, and
- *                               RGBA8888 or 3-plane linear HDR FP16 (st_f16_nrngo) output.
+ *   GFX_OP_VOXEL_DDA       (3): Legacy single-level uint8 3D voxel raycaster
+ *   GFX_OP_QUAD_PIPELINE   (4): Complete F16-via-F32 Minecraft Chunk Quad Pipeline
+ *   GFX_OP_WORLD_VOXEL_F16 (5): Legacy 2-level 4x4x4 uint8 voxel raycaster
+ *   GFX_OP_WORLD_DELTA     (6): Dirty 16x16x16 chunk-section delta upload into Partition 1's 269 MiB
+ *                               2 MiB-hugepage GDDR5 toroidal 32x16x32 ring (512x256x512 blocks!)
+ *                               with 118-thread parallel sec_occ/brick_occ bitmask & 4x4x4 LOD build
+ *   GFX_OP_UNIFIED_SCENE   (7): Complete 6-Stage Pure 512-Bit MVEX Rendering Engine:
+ *                               - Card-resident Morton-swizzled 32/16/8/4 mipmapped resource-pack
+ *                                 texture atlas + PBR normal/roughness/emissive maps (WS slots 16..19)
+ *                               - Single-gather packed u32 voxels (mat:12 | blk:4 | sky:4 | tint:8 | flg:4)
+ *                               - 16^3 + 4^3 u32 bitmask empty-space skip + 4x4x4 far-field LOD
+ *                               - Branchless 27-neighbor corner AO + 16-ray sun/moon shadow DDA
+ *                               - GGX PBR specular + rain wetness + animated water Fresnel reflection &
+ *                                 Beer-Lambert depth absorption + underwater caustics + foliage SSS
+ *                               - Analytical Rayleigh/Mie sky + sun/moon/stars + 3D clouds + godrays
+ *                               - In-L1d Z-tested hybrid quad overlay (non-cubes, entities, held item)
+ *                               - In-L1d Z-tested MVEX particles + depth-occluded rain/snow weather
+ *                               - Single non-temporal st_f16_nrngo flush to 3-plane linear HDR FP16!
  *
  * 0 x87, 0 FP64 (*pd), 0 host SSE/AVX, 0 GPU compute, 64-byte aligned, freestanding. */
 #ifndef GFX_MVEX_H
@@ -34,27 +40,115 @@ enum gfx_op {
     GFX_OP_RASTER_MESH     = 2u,
     GFX_OP_VOXEL_DDA       = 3u,
     GFX_OP_QUAD_PIPELINE   = 4u,
-    GFX_OP_WORLD_VOXEL_F16 = 5u
+    GFX_OP_WORLD_VOXEL_F16 = 5u,
+    GFX_OP_WORLD_DELTA     = 6u,
+    GFX_OP_UNIFIED_SCENE   = 7u
 };
 
-/* Output pixel format flags (h->flags) */
-#define GFX_F_RGBA8888 0u /* uint32_t ABGR/RGBA packed framebuffer (4 B/pixel) */
-#define GFX_F_HDR_F16  1u /* 3 planar 64B-padded FP16 linear HDR buffers (R_f16, G_f16, B_f16; 6 B/px vs 12 B/px FP32 HDR) */
+/* Output pixel & mode flags (h->flags) */
+#define GFX_F_RGBA8888       0u
+#define GFX_F_HDR_F16        (1u << 0) /* 3 planar 64B-padded FP16 linear HDR buffers (R, G, B) */
+#define GFX_F_WORLD_RESIDENT (1u << 1) /* Read voxels from Partition 1 persistent 269 MiB GDDR5 ring */
+
+/* Persistent worldstore.c GDDR5 slot assignments on Partition 1 (WS_OP_PUT_PROG) */
+#define GFX_SLOT_MAT_LUT        16u /* struct gfx_mat_entry[4096] (128 KiB) */
+#define GFX_SLOT_ATLAS          17u /* Morton-swizzled 8 KiB tiles (2048 u32/tile, up to 4096 tiles) */
+#define GFX_SLOT_PARTICLE_ATLAS 18u /* 256x256 RGBA8 particle sprite atlas (256 KiB) */
+#define GFX_SLOT_BIOME_LUT      19u /* 256x4 u32 biome tint table: grass, foliage, water, sky (4 KiB) */
+
+/* Morton Atlas tile layout: exactly 2048 uint32_t (8192 bytes, tile_id << 11) per sprite tile:
+ *   [   0 .. 1023]: 32x32 Morton-swizzled Albedo RGBA8 (mip 0)
+ *   [1024 .. 1279]: 16x16 Morton-swizzled Albedo RGBA8 (mip 1)
+ *   [1280 .. 1343]:  8x8  Morton-swizzled Albedo RGBA8 (mip 2)
+ *   [1344 .. 1359]:  4x4  Morton-swizzled Albedo RGBA8 (mip 3)
+ *   [1536 .. 1791]: 16x16 Morton-swizzled PBR map (R=nx, G=ny, B=roughness, A=specular_emissive)
+ *   [1792 .. 1855]:  8x8  Morton-swizzled PBR map (mip 1) */
+#define GFX_ATLAS_TILE_SHIFT    11u
+#define GFX_ATLAS_TILE_WORDS    2048u
+#define GFX_ATLAS_OFF_MIP0      0u
+#define GFX_ATLAS_OFF_MIP1      1024u
+#define GFX_ATLAS_OFF_MIP2      1280u
+#define GFX_ATLAS_OFF_MIP3      1344u
+#define GFX_ATLAS_OFF_PBR0      1536u
+#define GFX_ATLAS_OFF_PBR1      1792u
+#define GFX_MAX_MATERIALS       4096u
+#define GFX_PARTICLE_ATLAS_DIM  256u
+
+/* Material flags (gfx_mat_entry.flags) */
+#define MAT_F_OPAQUE       (1u << 0)
+#define MAT_F_CUTOUT       (1u << 1)  /* Leaves, tall grass, glass panes: alpha < 128 continues DDA */
+#define MAT_F_TRANSLUCENT  (1u << 2)  /* Stained glass, ice, slime, honey */
+#define MAT_F_WATER        (1u << 3)  /* Animated ripples + Fresnel reflection + Beer-Lambert depth */
+#define MAT_F_LAVA         (1u << 4)  /* Animated emissive magma */
+#define MAT_F_EMISSIVE     (1u << 5)  /* Torches, glowstone, lanterns -> HDR linear radiance > 1.5 */
+#define MAT_F_FOLIAGE_SSS  (1u << 6)  /* Backlit leaf subsurface scattering */
+#define MAT_F_TINT_GRASS   (1u << 7)  /* Multiply albedo by biome grass tint */
+#define MAT_F_TINT_FOLIAGE (1u << 8)  /* Multiply albedo by biome foliage tint */
+#define MAT_F_TINT_WATER   (1u << 9)  /* Multiply albedo by biome water tint */
+#define MAT_F_NON_CUBE     (1u << 10) /* Non-cube geometry rendered via hybrid quad pass */
+#define MAT_F_SPECULAR     (1u << 11) /* Ore/metal/ice/polished stone specular highlight boost */
+
+/* Shader feature flags (gfx_scene_uniforms.shader_flags) */
+#define SH_TEXTURES        (1u << 0)
+#define SH_LIGHTMAP        (1u << 1)
+#define SH_AO              (1u << 2)
+#define SH_SHADOWS         (1u << 3)
+#define SH_SOFT_SHADOWS    (1u << 4)
+#define SH_PBR             (1u << 5)
+#define SH_WATER_REFL      (1u << 6)
+#define SH_CLOUDS          (1u << 7)
+#define SH_GODRAYS         (1u << 8)
+#define SH_FOG             (1u << 9)
+#define SH_WEATHER         (1u << 10)
+#define SH_FOLIAGE_SSS     (1u << 11)
+
+#define SH_PRESET_FAST     (SH_TEXTURES | SH_LIGHTMAP | SH_AO | SH_FOG)
+#define SH_PRESET_BALANCED (SH_TEXTURES | SH_LIGHTMAP | SH_AO | SH_SHADOWS | SH_PBR | \
+                            SH_WATER_REFL | SH_CLOUDS | SH_FOG | SH_WEATHER | SH_FOLIAGE_SSS)
+#define SH_PRESET_ULTRA    (SH_PRESET_BALANCED | SH_SOFT_SHADOWS | SH_GODRAYS)
+
+/* Toroidal GDDR5 3D Chunk-Section Ring geometry (32 x 16 x 32 sections = 512 x 256 x 512 blocks!) */
+#define GFX_RING_SX        32u
+#define GFX_RING_SY        16u
+#define GFX_RING_SZ        32u
+#define GFX_RING_SECS      (GFX_RING_SX * GFX_RING_SY * GFX_RING_SZ) /* 16,384 sections */
+
+/* Packed single-gather uint32_t voxel encoding:
+ *   bits  0..11: mat_id (0 = air, 1..4095 = block material ID)
+ *   bits 12..15: block_light (0..15)
+ *   bits 16..19: sky_light   (0..15)
+ *   bits 20..27: biome_tint  (0..255 index into GFX_SLOT_BIOME_LUT)
+ *   bits 28..31: vox_flags   (bit 28: fluid/waterlogged, bit 29: non_cube_skip) */
+#define GFX_VOX_PACK(mat, blk, sky, tint, flg) \
+    (((uint32_t)(mat) & 0xFFFu) | (((uint32_t)(blk) & 0xFu) << 12) | \
+     (((uint32_t)(sky) & 0xFu) << 16) | (((uint32_t)(tint) & 0xFFu) << 20) | \
+     (((uint32_t)(flg) & 0xFu) << 28))
+
+/* Per-material descriptor in GFX_SLOT_MAT_LUT (32 bytes = 2 per cache line) */
+struct gfx_mat_entry {
+    uint16_t tile[6];       /* sprite tile index: 0:+X, 1:-X, 2:+Y, 3:-Y, 4:+Z, 5:-Z */
+    uint32_t flags;         /* MAT_F_* */
+    uint32_t fallback_abgr; /* average ABGR8 color for far LOD & fallback */
+    uint8_t  emit_r, emit_g, emit_b, emit_lvl; /* HDR linear emission color + strength 0..15 */
+    uint8_t  rough, metal, alpha_base, anim_frames;
+    uint32_t pad;
+};
+_Static_assert(sizeof(struct gfx_mat_entry) == 32, "gfx_mat_entry is 32 bytes");
 
 /* Pre-projected screen-space triangle (64 bytes = 1 cache line). */
 struct gfx_tri { /* 64 bytes */
     int32_t  bb_x0, bb_y0, bb_x1, bb_y1; /* inclusive screen-space pixel bounding box */
-    uint32_t x0, y0, z0, x1;             /* float32 bits: v0=(x0,y0,z0), v1.x */
+    uint32_t x0, y0, z0, x1;             /* float32 bits: v0=(x0,y0,z0), v1.x (z = linear view depth in UNIFIED) */
     uint32_t y1, z1, x2, y2;             /* float32 bits: v1=(y1,z1), v2=(x2,y2) */
     uint32_t z2, inv_area;               /* float32 bits: v2.z, 1/(2*signed_area) */
     uint32_t shade_rgb;                  /* packed 0x00BBGGRR face light/tint (0..255) */
-    uint32_t tex_meta;                   /* bits 0..7: tile_u0, 8..15: tile_v0, 16..23: flags, 24..31: ao */
+    uint32_t tex_meta;                   /* UNIFIED: bits 0..11 tile_id, 12..15 flags, 16..23 u0, 24..31 v0 */
 };
 _Static_assert(sizeof(struct gfx_tri) == 64, "gfx_tri is 1 cache line");
 
-/* Padded-FP16 SoA chunk quad header for GFX_OP_QUAD_PIPELINE (64 bytes, located at base + h->tris_off).
- * Followed immediately by 12 uint16_t[npad32] corner coordinate arrays (x0,y0,z0 .. x3,y3,z3)
- * and 2 uint32_t[npad16] attribute arrays (shade_rgb, tex_meta). 2.00x lighter over PCIe Gen2! */
+/* Padded-FP16 SoA quad header (64 bytes).
+ * Followed by 12 uint16_t[npad32] corner coordinate arrays (x0,y0,z0 .. x3,y3,z3)
+ * and 2 uint32_t[npad16] attribute arrays (shade_rgb, tex_meta). */
 struct gfx_quad_soa_hdr { /* 64 bytes */
     uint32_t n_quads;
     uint32_t npad32;     /* KV32_PAD_F16(n_quads), multiple of 32 */
@@ -65,23 +159,99 @@ struct gfx_quad_soa_hdr { /* 64 bytes */
 };
 _Static_assert(sizeof(struct gfx_quad_soa_hdr) == 64, "gfx_quad_soa_hdr is 1 cache line");
 
+/* Padded-FP16 SoA particle billboard header (64 bytes).
+ * Followed by 4 uint16_t[npad32] arrays (px, py, pz, size relative to origin_b)
+ * and 3 uint32_t[npad16] arrays (rgba, uv_pack, flags_light). */
+struct gfx_particle_soa_hdr { /* 64 bytes */
+    uint32_t n_particles;
+    uint32_t npad32;
+    uint32_t npad16;
+    uint32_t ch_f16_b;
+    uint32_t ch_u32_b;
+    uint32_t pad[11];
+};
+_Static_assert(sizeof(struct gfx_particle_soa_hdr) == 64, "gfx_particle_soa_hdr is 1 cache line");
+
+/* Pre-projected screen-space particle billboard in scratch (32 bytes) */
+struct gfx_part_proj {
+    int32_t  bb_x0, bb_y0, bb_x1, bb_y1;
+    uint32_t z_view;      /* float32 linear view depth */
+    uint32_t rgba;        /* packed ABGR8 */
+    uint32_t uv_pack;     /* u0:8 | v0:8 | du:8 | dv:8 in 256x256 particle atlas */
+    uint32_t flags_light; /* bit 0: additive HDR; bits 4..7: blk; bits 8..11: sky */
+};
+_Static_assert(sizeof(struct gfx_part_proj) == 32, "gfx_part_proj is 32 bytes");
+
+/* Dirty chunk-section delta request header (64 bytes, located at base + 192 for GFX_OP_WORLD_DELTA) */
+struct gfx_world_delta_hdr {
+    uint32_t n_sections;
+    uint32_t dim_id;
+    uint32_t clear_all;  /* 1 = clear entire toroidal GDDR5 ring before applying sections */
+    uint32_t pad[13];
+};
+_Static_assert(sizeof(struct gfx_world_delta_hdr) == 64, "gfx_world_delta_hdr is 1 cache line");
+
+/* Per-section delta entry header (64 bytes; if is_air == 0, followed immediately by 4096 uint32_t = 16384 B) */
+struct gfx_sec_delta_entry {
+    int32_t  cx, sy, cz; /* section coords: world_x = cx*16, world_y = sy*16, world_z = cz*16 */
+    uint32_t is_air;     /* 1 = empty air section (0 payload bytes follow); 0 = 16384 B follow */
+    uint32_t payload_off;/* byte offset from base to 4096 uint32_t packed voxels (0 if is_air) */
+    uint32_t pad[11];
+};
+_Static_assert(sizeof(struct gfx_sec_delta_entry) == 64, "gfx_sec_delta_entry is 1 cache line");
+
+/* Unified scene uniforms (256 bytes = 4 cache lines, located at base + 192 for GFX_OP_UNIFIED_SCENE) */
+struct gfx_scene_uniforms {
+    /* CL 0 (bytes 0..63): World anchor, shader flags, resident slot gens, overlay offsets */
+    int32_t  origin_bx, origin_by, origin_bz;
+    uint32_t dimension_id;       /* 0 = Overworld, 1 = Nether, 2 = End */
+    uint32_t shader_flags;       /* SH_* bitmask */
+    uint32_t mat_gen;            /* WS slot 16 generation (0 = use latest) */
+    uint32_t atlas_gen;          /* WS slot 17 generation (0 = use latest) */
+    uint32_t part_atlas_gen;     /* WS slot 18 generation (0 = use latest) */
+    uint32_t biome_gen;          /* WS slot 19 generation (0 = use latest) */
+    uint32_t max_ray_dist;       /* e.g. 160..384 blocks */
+    uint32_t lod_start_dist;     /* switch to 4x4x4 macro LOD past this distance (e.g. 96..160) */
+    uint32_t anim_tick;          /* integer animation frame counter (20 Hz MC tick) */
+    uint32_t quads_off;          /* offset to gfx_quad_soa_hdr (0 if none) */
+    uint32_t n_quads;
+    uint32_t particles_off;      /* offset to gfx_particle_soa_hdr (0 if none) */
+    uint32_t n_particles;
+    /* CL 1 (bytes 64..127): Sun, sky zenith, sky horizon, fog */
+    uint32_t sun_dir[4];         /* (sx, sy, sz, sun_elevation [-1..1]) float32 bits */
+    uint32_t sun_col[4];         /* (sr, sg, sb, day_factor [0..1]) float32 bits */
+    uint32_t sky_zenith[4];      /* (zr, zg, zb, fog_inv_dist) float32 bits */
+    uint32_t sky_horizon[4];     /* (hr, hg, hb, world_time_sec) float32 bits */
+    /* CL 2 (bytes 128..191): Weather, camera fractional origin, block outline target */
+    uint32_t weather[4];         /* (rain_level, thunder_level, underwater_f, held_light_f) float32 bits */
+    uint32_t cam_frac[4];        /* (cam_x - origin_bx, cam_y - origin_by, cam_z - origin_bz, tan_half_v) */
+    int32_t  outline_bx, outline_by, outline_bz;
+    uint32_t outline_flags;      /* bit 0: active; bits 1..4: break crack stage 0..9 */
+    uint32_t cam_fwd_unit[4];    /* unit forward vector (fx, fy, fz, pixel_angle_rad) float32 bits */
+    /* CL 3 (bytes 192..255): Cloud/shadow tuning + reserved */
+    uint32_t cloud_params[4];    /* (cloud_y_min, cloud_y_max, cloud_coverage, godray_strength) */
+    uint32_t water_params[4];    /* (absorb_r, absorb_g, absorb_b, ripple_amp) */
+    uint32_t pad_cl3[8];
+};
+_Static_assert(sizeof(struct gfx_scene_uniforms) == 256, "gfx_scene_uniforms is 4 cache lines");
+
 /* Main K_MC_GFX request header (192 bytes = 3 cache lines, 64B aligned). */
 struct gfx_head {
     uint32_t magic, version;
     uint32_t op;            /* enum gfx_op */
-    uint32_t flags;         /* GFX_F_RGBA8888 or GFX_F_HDR_F16 */
+    uint32_t flags;         /* GFX_F_* */
     uint32_t width, height; /* multiples of 16 (e.g. 1280x720, 960x544, 640x368) */
-    uint32_t n_tris;        /* GFX_OP_RASTER_MESH: tri count; GFX_OP_QUAD_PIPELINE: quad count */
-    uint32_t n_verts;       /* GFX_OP_XFORM_CULL: vertex count; GFX_OP_WORLD_VOXEL_F16: macro_off (4x4x4 occ grid) */
+    uint32_t n_tris;        /* RASTER_MESH / QUAD_PIPELINE: tri/quad count */
+    uint32_t n_verts;       /* XFORM_CULL: vert count; WORLD_VOXEL_F16: macro_off */
     uint32_t total_bytes;   /* total request block bytes (multiple of 64) */
     uint32_t out_bytes;     /* total output bytes (64B header + framebuffer or verts) */
     uint32_t tris_off;      /* offset of gfx_tri[] / gfx_quad_soa_hdr / vertex FP16 SoA */
-    uint32_t atlas_off;     /* offset of uint32_t tex_atlas[atlas_w * atlas_h] (0 if none) */
-    uint32_t atlas_mask;    /* atlas_w - 1 (power of 2, e.g. 63 or 255) */
-    uint32_t atlas_shift;   /* log2(atlas_w) (e.g. 6 or 8) */
-    uint32_t voxel_off;     /* GFX_OP_VOXEL_DDA / WORLD_VOXEL_F16: offset of uint8_t grid[nz][nx][ny] */
-    uint32_t voxel_dims;    /* bits 0..9: nx, 10..19: ny, 20..29: nz (multiples of 4 for WORLD_VOXEL_F16) */
-    /* Cache line 1 (bytes 64..127): 4x4 MVP matrix (float32 bits, column-major) */
+    uint32_t atlas_off;     /* offset of inline tex_atlas (0 if none or resident) */
+    uint32_t atlas_mask;    /* atlas_w - 1 */
+    uint32_t atlas_shift;   /* log2(atlas_w) */
+    uint32_t voxel_off;     /* VOXEL_DDA / WORLD_VOXEL_F16 / inline UNIFIED_SCENE voxel offset */
+    uint32_t voxel_dims;    /* bits 0..9: nx, 10..19: ny, 20..29: nz */
+    /* Cache line 1 (bytes 64..127): 4x4 MVP matrix (float32 bits, column-major, relative to origin_b in UNIFIED) */
     uint32_t mvp_bits[16];
     /* Cache line 2 (bytes 128..191): Camera origin/basis + sky/sun/fog parameters (float32 bits) */
     uint32_t cam_pos[4];    /* (cx, cy, cz, max_dist) */
@@ -98,8 +268,10 @@ struct gfx_out_hdr { /* 64 bytes */
     uint32_t pixels_shaded;
     uint32_t op;
     uint32_t flags;
-    uint32_t tris_visible;  /* GFX_OP_QUAD_PIPELINE: surviving culled triangles */
-    uint32_t pad[8];
+    uint32_t tris_visible;  /* surviving culled triangles / sections updated */
+    uint32_t parts_visible; /* surviving visible particles */
+    uint32_t ring_sections; /* active non-empty sections resident in GDDR5 ring */
+    uint32_t pad[6];
 };
 _Static_assert(sizeof(struct gfx_out_hdr) == 64, "gfx_out_hdr is 1 cache line");
 
@@ -109,6 +281,29 @@ struct gfx_ctx {
     uint8_t *scratch;
     uint64_t scratch_bytes;
 };
+
+/* Persistent GDDR5 toroidal 3D chunk-section ring exposed by gfx_world.c */
+struct gfx_sec_hdr {
+    int32_t  cx, sy, cz;
+    uint32_t flags; /* bit 0: valid, bit 1: non_empty, bit 2: has_water */
+};
+
+struct gfx_world_ring {
+    int32_t  ready;
+    uint32_t huge_backed;
+    uint32_t dim_id;
+    uint32_t active_sections;
+    struct gfx_sec_hdr *hdr;       /* [GFX_RING_SECS] */
+    uint32_t           *tag;       /* [GFX_RING_SECS] 64 KiB L2-hot packed (cx:10|cz:10|sy:8|flg:4) */
+    uint32_t           *sec_occ;   /* [GFX_RING_SECS * 2] (64-bit brick occ split lo/hi) */
+    uint32_t           *brick_occ; /* [GFX_RING_SECS * 128] (64-bit voxel occ per 4^3 brick) */
+    uint32_t           *lod4;      /* [GFX_RING_SECS * 64] (dominant packed u32 per 4^3 brick) */
+    uint32_t           *vox;       /* [GFX_RING_SECS * 4096] (256 MiB packed u32 voxels!) */
+};
+
+#define GFX_SEC_TAG(cx, sy, cz, flg) \
+    (((((uint32_t)(cx)) & 0x3FFu) << 22) | ((((uint32_t)(cz)) & 0x3FFu) << 12) | \
+     ((((uint32_t)(sy)) & 0xFFu) << 4) | (((uint32_t)(flg)) & 0x3u))
 
 static inline uint64_t gfx_fb_bytes(uint32_t w, uint32_t h, uint32_t flags)
 {
@@ -120,6 +315,20 @@ static inline uint64_t gfx_fb_bytes(uint32_t w, uint32_t h, uint32_t flags)
     return npx * 4u; /* RGBA8888 */
 }
 
-int gfx_check(const uint8_t *base, uint64_t len, uint64_t out_bytes, uint64_t scratch_bytes, uint32_t nslices);
+/* World ring & atmosphere module entry points */
+int  gfx_world_check(const struct gfx_head *h, const uint8_t *base);
+void gfx_world_delta_slice(const struct gfx_head *h, const uint8_t *base, uint8_t *out, int slice, int nslices);
+const struct gfx_world_ring *gfx_world_get(void);
+
+void gfx_sin_v(const v16f *x, v16f *out);
+void gfx_cos_v(const v16f *x, v16f *out);
+void gfx_eval_sky(const v16f *dx, const v16f *dy, const v16f *dz, const struct gfx_scene_uniforms *u,
+                  v16f *out_r, v16f *out_g, v16f *out_b);
+void gfx_eval_clouds(const v16f *ox, const v16f *oy, const v16f *oz,
+                     const v16f *dx, const v16f *dy, const v16f *dz,
+                     const v16f *hit_dist, kmask is_hit, const struct gfx_scene_uniforms *u,
+                     v16f *io_r, v16f *io_g, v16f *io_b);
+
+int  gfx_check(const uint8_t *base, uint64_t len, uint64_t out_bytes, uint64_t scratch_bytes, uint32_t nslices);
 void gfx_slice(void *arg, int slice, int nslices);
 #endif

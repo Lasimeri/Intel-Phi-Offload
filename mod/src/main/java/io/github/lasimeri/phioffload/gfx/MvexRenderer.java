@@ -1,6 +1,5 @@
 package io.github.lasimeri.phioffload.gfx;
 
-import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
@@ -13,146 +12,166 @@ import com.mojang.renderpearl.api.textures.GpuTexture;
 import io.github.lasimeri.phioffload.card.NativeLib;
 import io.github.lasimeri.phioffload.card.Pvc;
 import java.lang.foreign.MemorySegment;
-import java.util.Arrays;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3fc;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Live 512-Bit, F16-via-F32 MVEX Minecraft Graphics Renderer running exclusively on
- * Xeon Phi 7120A Card 0 Partition 1 (phi-vpu-worker-gfx: 118+1 threads on cores 30..59,
- * disjoint control page -W 16384, disjoint window [512..1024) MiB).
+ * Complete 6-Stage Pure 512-Bit MVEX Rendering Engine for Minecraft 26.3 running exclusively
+ * on Xeon Phi 7120A Card 0 Partition 1 (phi-vpu-worker-gfx: 118+1 threads on cores 30..59,
+ * -W 16384, [512..1024) MiB, >12 GiB GDDR5) + 8-Physical-Core Pure-VEX Ryzen Host Post-Processor.
  *
- * When enabled (config gfx=on or /phi gfx on), intercepts GameRenderer.renderLevel(),
- * streams a 128x96x128 ClientLevel voxel volume (extracted via zero-air LevelChunkSection
- * skipping) + camera basis to K_MC_GFX (kind 55) at strictly 16-aligned render resolution,
- * receives 3-plane linear HDR FP16 (CV_F16, 2.00x lighter than FP32 HDR), unpacks + ACES-
- * tonemaps + scales directly into exact full-screen NativeImage.getPointer() across all 8
- * physical Ryzen cores (cpu0..7, futex-idle 0.003% CPU, pure VEX AVX2+FMA3+VEX-SSE3+F16C),
- * and uploads via a single writeToTexture(colorTex, fbImage, 0, 0, 0, 0) blit onto
- * GameRenderer.mainRenderTarget() with zero GPU 3D passes.
+ * Stages active on every frame (zero GPU 3D passes; GPU fallback DISABLED):
+ *   1. Card-resident Morton-swizzled active resource-pack atlas + Sobel PBR maps + real MC lightmaps
+ *   2. Pure MVEX shader core: 27-neighbor AO, 16-ray sun/moon shadow DDA, GGX PBR + rain wetness,
+ *      animated water Fresnel reflection + Beer-Lambert depth absorption + caustics, foliage SSS, HDR emissives
+ *   3. Persistent 269 MiB GDDR5 toroidal 512x256x512 world ring + dirty-section delta + 4x4x4 far LOD
+ *   4. Hybrid L1d Z-tested quad pipeline: non-cube blocks, articulated entities/mobs, held item, block outline
+ *   5. Z-tested MVEX ParticleEngine billboards + Rayleigh/Mie sky + sun/moon/stars + 3D clouds + godrays + rain
+ *   6. 8-core pure-VEX AVX2+FMA3+F16C quarter-res Bloom + Auto-Exposure + clamped CAS + ACES + sRGB + 2x upscale
  */
 public final class MvexRenderer {
     private static final Logger LOG = LoggerFactory.getLogger("phioffload-gfx");
     private static final String WINDOW = "/dev/shm/phi-hostmem";
     private static final int GFX_MAGIC = 0x31584647;
-    private static final int GFX_OP_VOXEL_DDA = 3;
-    private static final int GFX_F_HDR_F16 = 1;
-    private static final int VX = 128;
-    private static final int VY = 96;
-    private static final int VZ = 128;
-    private static final int VOX_BYTES = VX * VY * VZ; /* 1,572,864 B = 1.5 MiB */
+    private static final int GFX_OP_UNIFIED_SCENE = 7;
+    private static final int GFX_F_HDR_F16 = 1 << 0;
+    private static final int GFX_F_WORLD_RESIDENT = 1 << 1;
+
+    public static final int SH_TEXTURES    = 1 << 0;
+    public static final int SH_LIGHTMAP    = 1 << 1;
+    public static final int SH_AO          = 1 << 2;
+    public static final int SH_SHADOWS     = 1 << 3;
+    public static final int SH_SOFT_SHADOW = 1 << 4;
+    public static final int SH_PBR         = 1 << 5;
+    public static final int SH_WATER_REFL  = 1 << 6;
+    public static final int SH_CLOUDS      = 1 << 7;
+    public static final int SH_GODRAYS     = 1 << 8;
+    public static final int SH_FOG         = 1 << 9;
+    public static final int SH_WEATHER     = 1 << 10;
+    public static final int SH_FOLIAGE_SSS = 1 << 11;
+
+    public static final int PRESET_FAST     = SH_TEXTURES | SH_LIGHTMAP | SH_AO | SH_FOG;
+    public static final int PRESET_BALANCED = SH_TEXTURES | SH_LIGHTMAP | SH_AO | SH_SHADOWS | SH_PBR
+        | SH_WATER_REFL | SH_CLOUDS | SH_FOG | SH_WEATHER | SH_FOLIAGE_SSS;
+    public static final int PRESET_ULTRA    = PRESET_BALANCED | SH_SOFT_SHADOW | SH_GODRAYS;
 
     private static volatile boolean enabled;
     private static volatile boolean activeThisFrame;
-    private static volatile int scaleDiv = 2; /* 2 = 2x upscale (960x544->1920x1080 at ~80-110 FPS); 1 = native */
+    private static volatile int scaleDiv = 2; /* 2 = 960x544->1920x1080 CAS upscale; 1 = native 1920x1072 */
+    private static volatile int shaderFlags = PRESET_BALANCED;
+    private static volatile String presetName = "balanced";
+    private static volatile boolean bloomEnabled = true;
+
     private static Pvc gfxCard;
     private static NativeImage fbImage;
     private static int fbW;
     private static int fbH;
     private static int lastRenderW;
     private static int lastRenderH;
-    private static int volOx = Integer.MIN_VALUE;
-    private static int volOy = Integer.MIN_VALUE;
-    private static int volOz = Integer.MIN_VALUE;
-    private static int framesSinceVolSync = 999;
-    private static int lastNonZeroVoxels;
     private static int ringSlot;
-    private static int lastErrStatus;
-    private static final byte[] LOCAL_VOX = new byte[VOX_BYTES];
+    private static final MvexAtlasPacker ATLAS = new MvexAtlasPacker();
+    private static final MvexWorldCache WORLD = new MvexWorldCache();
+    private static final MvexOverlayExtractor OVERLAY = new MvexOverlayExtractor();
+    private static final float[] TMP_MVP_ARR = new float[16];
+    private static final long START_NS = System.nanoTime();
 
     /* Live telemetry */
     private static volatile long totalFrames;
     private static volatile double lastCompMs;
-    private static volatile double lastTonemapMs;
+    private static volatile double lastPostMs;
     private static volatile double lastTotalMs;
     private static volatile double lastAvgLanes;
+    private static volatile int lastQuads;
+    private static volatile int lastParts;
     private static volatile String lastStatus = "mvex-gfx: disabled (use /phi gfx on)";
 
     private MvexRenderer() {}
 
-    public static boolean isEnabled() {
-        return enabled;
-    }
-
-    public static boolean wasActiveThisFrame() {
-        return activeThisFrame;
-    }
-
-    public static long totalFrames() {
-        return totalFrames;
-    }
+    public static boolean isEnabled() { return enabled; }
+    public static boolean wasActiveThisFrame() { return activeThisFrame; }
+    public static long totalFrames() { return totalFrames; }
+    public static int getScaleDiv() { return scaleDiv; }
+    public static String getPresetName() { return presetName; }
+    public static boolean isBloomEnabled() { return bloomEnabled; }
+    public static int getDistanceChunks() { return WORLD.getRadiusChunks(); }
 
     public static synchronized void setScaleDiv(int div) {
         scaleDiv = (div <= 1) ? 1 : 2;
     }
 
-    public static int getScaleDiv() {
-        return scaleDiv;
+    public static synchronized void setPreset(String name) {
+        switch (name.toLowerCase(java.util.Locale.ROOT)) {
+            case "fast" -> { shaderFlags = PRESET_FAST; presetName = "fast"; }
+            case "ultra" -> { shaderFlags = PRESET_ULTRA; presetName = "ultra"; }
+            default -> { shaderFlags = PRESET_BALANCED; presetName = "balanced"; }
+        }
+    }
+
+    public static synchronized void setBloomEnabled(boolean on) {
+        bloomEnabled = on;
+    }
+
+    public static synchronized void setDistanceChunks(int chunks) {
+        WORLD.setRadiusChunks(chunks);
+    }
+
+    public static synchronized void triggerAtlasReload() {
+        ATLAS.markReloadNeeded();
+        WORLD.reset();
     }
 
     public static synchronized void setEnabled(boolean on) {
         enabled = on;
         activeThisFrame = false;
-        lastErrStatus = 0;
         if (!on) {
             lastStatus = "mvex-gfx: disabled";
             closeResources();
         } else {
-            lastStatus = "mvex-gfx: armed (waiting for ClientLevel)";
+            lastStatus = "mvex-gfx: armed (Complete 6-Stage Pure 512-Bit MVEX Pipeline)";
         }
     }
 
     public static String statsLine() {
         return String.format(
-            "%s | frames=%d knc=%dx%d->win=%dx%d vox=%d knc_comp=%.2f ms (%.1f FPS) 8c_f16c_tm=%.2f ms tot=%.2f ms pmu_lanes=%.2f/16",
-            lastStatus, totalFrames, lastRenderW, lastRenderH, fbW, fbH, lastNonZeroVoxels,
+            "%s | preset=%s frames=%d knc=%dx%d->win=%dx%d secs=%d(delta=%d) tiles=%d quads=%d parts=%d knc_comp=%.2f ms (%.1f FPS) 8c_post=%.2f ms tot=%.2f ms lanes=%.2f/16",
+            lastStatus, presetName, totalFrames, lastRenderW, lastRenderH, fbW, fbH,
+            WORLD.activeRingSections(), WORLD.lastUploadedCount(), ATLAS.tileCount(), lastQuads, lastParts,
             lastCompMs, lastCompMs > 0.01 ? 1000.0 / lastCompMs : 0.0,
-            lastTonemapMs, lastTotalMs, lastAvgLanes);
+            lastPostMs, lastTotalMs, lastAvgLanes);
     }
 
     private static void closeResources() {
-        if (fbImage != null) {
-            fbImage.close();
-            fbImage = null;
-        }
+        if (fbImage != null) { fbImage.close(); fbImage = null; }
         if (gfxCard != null) {
-            try {
-                gfxCard.close();
-            } catch (RuntimeException ignored) {
-            }
+            try { gfxCard.close(); } catch (RuntimeException ignored) {}
             gfxCard = null;
         }
-        fbW = 0;
-        fbH = 0;
-        lastRenderW = 0;
-        lastRenderH = 0;
-        volOx = Integer.MIN_VALUE;
+        fbW = 0; fbH = 0; lastRenderW = 0; lastRenderH = 0;
+        WORLD.reset();
     }
 
     private static void ensureCard() {
-        if (gfxCard != null) {
-            return;
-        }
+        if (gfxCard != null) return;
         String lib = NativeLib.path();
         if (lib == null) {
             throw new IllegalStateException("mvex-gfx: GPU fallback disabled; libpvc.so missing (" + NativeLib.why() + ")");
         }
         try {
             gfxCard = Pvc.openAt(lib, WINDOW, Pvc.GFX_CTRL_OFF);
-            lastStatus = "mvex-gfx: FORCED ON Partition 1 (118+1 MVEX cores 30..59, -W 16384, GPU fallback DISABLED)";
+            lastStatus = "mvex-gfx: FORCED ON Partition 1 (118+1 MVEX cores 30..59, 6-Stage Unified Engine, GPU fallback DISABLED)";
             LOG.info("phioffload-gfx: {}", lastStatus);
         } catch (RuntimeException e) {
             throw new IllegalStateException("mvex-gfx: GPU fallback disabled; Partition 1 worker unavailable at "
@@ -160,171 +179,80 @@ public final class MvexRenderer {
         }
     }
 
-    private static byte classifyBlock(BlockState st) {
-        if (st.isAir()) {
-            return 0;
-        }
-        Block b = st.getBlock();
-        if (b == Blocks.GRASS_BLOCK) return 2;
-        if (b == Blocks.DIRT || b == Blocks.COARSE_DIRT || b == Blocks.PODZOL || b == Blocks.MYCELIUM) return 3;
-        if (b == Blocks.COBBLESTONE || b == Blocks.DEEPSLATE || b == Blocks.COBBLED_DEEPSLATE) return 4;
-        if (b == Blocks.SAND || b == Blocks.SANDSTONE || b == Blocks.RED_SAND) return 5;
-        if (b == Blocks.WATER) return 6;
-        if (b == Blocks.LAVA) return 7;
-        if (b == Blocks.OAK_LOG || b == Blocks.SPRUCE_LOG || b == Blocks.BIRCH_LOG || b == Blocks.DARK_OAK_LOG) return 8;
-        if (b == Blocks.OAK_LEAVES || b == Blocks.SPRUCE_LEAVES || b == Blocks.BIRCH_LEAVES || b == Blocks.DARK_OAK_LEAVES) return 9;
-        if (b == Blocks.OAK_PLANKS || b == Blocks.SPRUCE_PLANKS || b == Blocks.BIRCH_PLANKS) return 10;
-        if (b == Blocks.DIAMOND_BLOCK || b == Blocks.DIAMOND_ORE || b == Blocks.LAPIS_ORE || b == Blocks.ICE) return 11;
-        if (b == Blocks.GLOWSTONE || b == Blocks.TORCH || b == Blocks.LANTERN || b == Blocks.GOLD_BLOCK) return 12;
-        if (b == Blocks.BEDROCK || b == Blocks.OBSIDIAN) return 13;
-        if (b == Blocks.SNOW || b == Blocks.SNOW_BLOCK) return 15;
-        return 1; /* stone / default opaque block */
-    }
-
-    /**
-     * Ultra-fast chunk-section voxel extractor: skips empty LevelChunkSection.hasOnlyAir()
-     * 16x16x16 cubes in 1 ns and biases Y downward [cam.y - 64 .. cam.y + 32) so flying
-     * players still capture the full overworld terrain below them.
-     */
-    private static void syncVolumeIfNeeded(ClientLevel level, Vec3 camPos, MemorySegment win, long voxDstOff) {
-        int wantOx = ((int) Math.floor(camPos.x) - (VX / 2)) & ~15;
-        int wantOy = ((int) Math.floor(camPos.y) - 64) & ~15;
-        int wantOz = ((int) Math.floor(camPos.z) - (VZ / 2)) & ~15;
-        int minY = level.getMinY();
-        if (wantOy < minY) {
-            wantOy = minY;
-        }
-        int dx = Math.abs(wantOx - volOx);
-        int dy = Math.abs(wantOy - volOy);
-        int dz = Math.abs(wantOz - volOz);
-        boolean rescan = (volOx == Integer.MIN_VALUE) || dx >= 16 || dy >= 16 || dz >= 16 || framesSinceVolSync >= 30;
-        if (!rescan) {
-            framesSinceVolSync++;
-            MemorySegment.copy(LOCAL_VOX, 0, win, JAVA_BYTE, voxDstOff, VOX_BYTES);
-            return;
-        }
-        volOx = wantOx;
-        volOy = wantOy;
-        volOz = wantOz;
-        framesSinceVolSync = 0;
-        Arrays.fill(LOCAL_VOX, (byte) 0);
-
-        ClientChunkCache chunks = level.getChunkSource();
-        int minSecY = minY >> 4;
-        int baseCx = volOx >> 4;
-        int baseCz = volOz >> 4;
-        int baseSecY = volOy >> 4;
-        int chunksX = VX >> 4; /* 8 */
-        int secsY = VY >> 4;   /* 6 */
-        int chunksZ = VZ >> 4; /* 8 */
-        int nzCount = 0;
-
-        for (int czOff = 0; czOff < chunksZ; czOff++) {
-            int cz = baseCz + czOff;
-            int zBase = czOff << 4;
-            for (int cxOff = 0; cxOff < chunksX; cxOff++) {
-                LevelChunk chunk = chunks.getChunk(baseCx + cxOff, cz, ChunkStatus.FULL, false);
-                if (chunk == null) {
-                    continue;
-                }
-                LevelChunkSection[] sections = chunk.getSections();
-                int xBase = cxOff << 4;
-                for (int syOff = 0; syOff < secsY; syOff++) {
-                    int secIdx = (baseSecY + syOff) - minSecY;
-                    if (secIdx < 0 || secIdx >= sections.length) {
-                        continue;
-                    }
-                    LevelChunkSection sec = sections[secIdx];
-                    if (sec == null || sec.hasOnlyAir()) {
-                        continue;
-                    }
-                    int yBase = syOff << 4;
-                    for (int lz = 0; lz < 16; lz++) {
-                        int gz = zBase + lz;
-                        for (int lx = 0; lx < 16; lx++) {
-                            int colBase = (gz * VX + (xBase + lx)) * VY + yBase;
-                            for (int ly = 0; ly < 16; ly++) {
-                                byte m = classifyBlock(sec.getBlockState(lx, ly, lz));
-                                if (m != 0) {
-                                    LOCAL_VOX[colBase + ly] = m;
-                                    nzCount++;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        lastNonZeroVoxels = nzCount;
-        MemorySegment.copy(LOCAL_VOX, 0, win, JAVA_BYTE, voxDstOff, VOX_BYTES);
-    }
-
-    /**
-     * Called from GameRendererMvex at HEAD of GameRenderer.renderLevel().
-     * When enabled inside a loaded ClientLevel, GPU fallback is DISABLED: any fault throws
-     * IllegalStateException so Minecraft writes a full crash report instead of silently using the GPU.
-     */
+    /** Called from GameRendererMvex at HEAD of GameRenderer.renderLevel(). Zero GPU 3D passes! */
     public static boolean renderLevel(GameRenderer gr) {
         activeThisFrame = false;
-        if (!enabled) {
-            return false;
-        }
+        if (!enabled) return false;
+
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        if (level == null) {
-            return false;
-        }
+        if (level == null) return false;
+
         Camera cam = gr.mainCamera();
         if (cam == null || !cam.isInitialized()) {
-            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; mainCamera is null or uninitialized (cam=" + cam + ")");
+            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; mainCamera null or uninitialized");
         }
         RenderTarget target = gr.mainRenderTarget();
         if (target == null || target.getColorTexture() == null) {
-            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; mainRenderTarget or colorTexture is null (target=" + target + ")");
+            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; mainRenderTarget null");
         }
         GpuTexture colorTex = target.getColorTexture();
         if (colorTex.isClosed()
             || (colorTex.usage() & GpuTexture.USAGE_COPY_DST) == 0
             || colorTex.getFormat().componentType() != GpuFormat.ComponentType.UNORM_8) {
             throw new IllegalStateException("mvex-gfx: GPU fallback disabled; incompatible MainRenderTarget format="
-                + colorTex.getFormat() + " usage=" + colorTex.usage() + " closed=" + colorTex.isClosed()
-                + " label=" + colorTex.getLabel());
+                + colorTex.getFormat() + " usage=" + colorTex.usage());
         }
         ensureCard();
 
         int tw = colorTex.getWidth(0);
         int th = colorTex.getHeight(0);
         if (tw < 16 || th < 16) {
-            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; invalid MainRenderTarget dims " + tw + "x" + th);
+            throw new IllegalStateException("mvex-gfx: invalid MainRenderTarget dims " + tw + "x" + th);
         }
-        /* Strictly 16-aligned KNC Partition 1 render resolution (NEVER 1080! max 1920x1072 -> 0 status=-4 ever) */
         int effScale = (scaleDiv >= 2 && (tw > 1280 || th > 720)) ? 2 : 1;
         int rw = Math.max(16, Math.min(1920, (tw / effScale) & ~15));
         int rh = Math.max(16, Math.min(1072, (th / effScale) & ~15));
         if (fbImage == null || fbW != tw || fbH != th) {
-            if (fbImage != null) {
-                fbImage.close();
-            }
+            if (fbImage != null) fbImage.close();
             fbImage = new NativeImage(NativeImage.Format.RGBA, tw, th, false);
-            fbW = tw;
-            fbH = th;
+            fbW = tw; fbH = th;
         }
         lastRenderW = rw;
         lastRenderH = rh;
 
         long tStart = System.nanoTime();
+        Vec3 pos = cam.position();
+
+        /* Stage 1 & Stage 3: Resource reload detection + dirty chunk delta sync to Partition 1 GDDR5 */
+        ATLAS.checkResourceReload(mc);
+        WORLD.syncDirtySections(gfxCard, level, mc, pos, ATLAS);
+        ATLAS.syncToCard(gfxCard);
+
+        int originBx = (int) Math.floor(pos.x);
+        int originBy = (int) Math.floor(pos.y);
+        int originBz = (int) Math.floor(pos.z);
+        float fracX = (float) (pos.x - originBx);
+        float fracY = (float) (pos.y - originBy);
+        float fracZ = (float) (pos.z - originBz);
+
         MemorySegment win = gfxCard.window();
         int slot = ringSlot++ & (Pvc.RING_SLOTS - 1);
         long reqOff = Pvc.GFX_RING_BASE + (long) slot * Pvc.RING_STRIDE;
-        long reqLen = 192L + VOX_BYTES;
+
+        /* Stage 4 & Stage 5: Extract dynamic overlays (non-cubes, entities, held item, live ParticleEngine) */
+        MvexOverlayExtractor.PackedOffsets ov = OVERLAY.extractAndStage(
+            mc, level, cam, ATLAS, originBx, originBy, originBz, win, reqOff, reqOff + 192L + 256L);
+        lastQuads = ov.nQuads();
+        lastParts = ov.nParts();
+
+        long reqLen = (ov.endOff() - reqOff + 63L) & ~63L;
         long npx = (long) rw * (long) rh;
         long planeBytes = ((npx * 2L) + 63L) & ~63L;
         long outLen = 64L + 3L * planeBytes;
         long outOff = Pvc.roundUp(reqOff + reqLen);
 
-        Vec3 pos = cam.position();
-        syncVolumeIfNeeded(level, pos, win, reqOff + 192L);
-
+        /* Camera basis + column-major View-Projection matrix relative to origin_b */
         Vector3fc fwd = cam.forwardVector();
         Vector3fc left = cam.leftVector();
         Vector3fc up = cam.upVector();
@@ -332,67 +260,209 @@ public final class MvexRenderer {
         float tanHalfV = 0.70f;
         float tanHalfH = tanHalfV * aspect;
 
-        win.asSlice(reqOff, 192L).fill((byte) 0);
+        float rx = -left.x(), ry = -left.y(), rz = -left.z();
+        /* Build exact column-major VP matching DDA ray basis (zero JOML Matrix4f dependency) */
+        float invH = 1.0f / tanHalfH;
+        float invV = 1.0f / tanHalfV;
+        TMP_MVP_ARR[ 0] = rx * invH;
+        TMP_MVP_ARR[ 1] = up.x() * invV;
+        TMP_MVP_ARR[ 2] = fwd.x();
+        TMP_MVP_ARR[ 3] = fwd.x();
+        TMP_MVP_ARR[ 4] = ry * invH;
+        TMP_MVP_ARR[ 5] = up.y() * invV;
+        TMP_MVP_ARR[ 6] = fwd.y();
+        TMP_MVP_ARR[ 7] = fwd.y();
+        TMP_MVP_ARR[ 8] = rz * invH;
+        TMP_MVP_ARR[ 9] = up.z() * invV;
+        TMP_MVP_ARR[10] = fwd.z();
+        TMP_MVP_ARR[11] = fwd.z();
+        TMP_MVP_ARR[12] = -(rx * fracX + ry * fracY + rz * fracZ) * invH;
+        TMP_MVP_ARR[13] = -(up.x() * fracX + up.y() * fracY + up.z() * fracZ) * invV;
+        TMP_MVP_ARR[14] = -(fwd.x() * fracX + fwd.y() * fracY + fwd.z() * fracZ);
+        TMP_MVP_ARR[15] = -(fwd.x() * fracX + fwd.y() * fracY + fwd.z() * fracZ);
+
+        /* Header (192 B) */
+        win.asSlice(reqOff, 192L + 256L).fill((byte) 0);
         win.set(JAVA_INT, reqOff + 0, GFX_MAGIC);
         win.set(JAVA_INT, reqOff + 4, 1);
-        win.set(JAVA_INT, reqOff + 8, GFX_OP_VOXEL_DDA);
-        win.set(JAVA_INT, reqOff + 12, GFX_F_HDR_F16);
+        win.set(JAVA_INT, reqOff + 8, GFX_OP_UNIFIED_SCENE);
+        win.set(JAVA_INT, reqOff + 12, GFX_F_HDR_F16 | GFX_F_WORLD_RESIDENT);
         win.set(JAVA_INT, reqOff + 16, rw);
         win.set(JAVA_INT, reqOff + 20, rh);
         win.set(JAVA_INT, reqOff + 32, (int) reqLen);
         win.set(JAVA_INT, reqOff + 36, (int) outLen);
-        win.set(JAVA_INT, reqOff + 56, 192);
-        win.set(JAVA_INT, reqOff + 60, VX | (VY << 10) | (VZ << 20));
-        /* Local camera origin inside the 128x96x128 volume */
-        win.set(JAVA_FLOAT, reqOff + 128, (float) (pos.x - volOx));
-        win.set(JAVA_FLOAT, reqOff + 132, (float) (pos.y - volOy));
-        win.set(JAVA_FLOAT, reqOff + 136, (float) (pos.z - volOz));
-        /* Camera basis (right = -left; negate cam_up for OpenGL bottom-up glTexSubImage2D) */
+        for (int i = 0; i < 16; i++) {
+            win.set(JAVA_FLOAT, reqOff + 64L + (long) i * 4L, TMP_MVP_ARR[i]);
+        }
         win.set(JAVA_FLOAT, reqOff + 144, fwd.x());
         win.set(JAVA_FLOAT, reqOff + 148, fwd.y());
         win.set(JAVA_FLOAT, reqOff + 152, fwd.z());
-        win.set(JAVA_FLOAT, reqOff + 160, -left.x() * tanHalfH);
-        win.set(JAVA_FLOAT, reqOff + 164, -left.y() * tanHalfH);
-        win.set(JAVA_FLOAT, reqOff + 168, -left.z() * tanHalfH);
+        win.set(JAVA_FLOAT, reqOff + 160, rx * tanHalfH);
+        win.set(JAVA_FLOAT, reqOff + 164, ry * tanHalfH);
+        win.set(JAVA_FLOAT, reqOff + 168, rz * tanHalfH);
+        /* Negate cam_up for RenderPearl OpenGL bottom-up writeToTexture row-0 = bottom! */
         win.set(JAVA_FLOAT, reqOff + 176, -up.x() * tanHalfV);
         win.set(JAVA_FLOAT, reqOff + 180, -up.y() * tanHalfV);
         win.set(JAVA_FLOAT, reqOff + 184, -up.z() * tanHalfV);
 
-        long seq = gfxCard.ringSubmit(slot, Pvc.K_MC_GFX, 119, 65536L, outLen, outOff, reqOff, reqLen);
-        Pvc.Reply rep = gfxCard.ringWait(slot, seq, 2.0);
+        /* Unified Scene Uniforms (256 B at reqOff + 192) */
+        long uOff = reqOff + 192L;
+        int dimId = MvexWorldCache.dimensionId(level);
+        int maxDist = Math.min(352, WORLD.getRadiusChunks() * 16);
+        int lodDist = Math.min(maxDist - 16, 112);
+
+        win.set(JAVA_INT, uOff + 0, originBx);
+        win.set(JAVA_INT, uOff + 4, originBy);
+        win.set(JAVA_INT, uOff + 8, originBz);
+        win.set(JAVA_INT, uOff + 12, dimId);
+        win.set(JAVA_INT, uOff + 16, shaderFlags);
+        win.set(JAVA_INT, uOff + 20, ATLAS.matGen());
+        win.set(JAVA_INT, uOff + 24, ATLAS.atlasGen());
+        win.set(JAVA_INT, uOff + 28, ATLAS.partGen());
+        win.set(JAVA_INT, uOff + 32, ATLAS.biomeGen());
+        win.set(JAVA_INT, uOff + 36, maxDist);
+        win.set(JAVA_INT, uOff + 40, lodDist);
+        win.set(JAVA_INT, uOff + 44, (int) (level.getOverworldClockTime() & 0x7FFFFFFFL));
+        win.set(JAVA_INT, uOff + 48, (int) ov.quadsOff());
+        win.set(JAVA_INT, uOff + 52, ov.nQuads());
+        win.set(JAVA_INT, uOff + 56, (int) ov.partsOff());
+        win.set(JAVA_INT, uOff + 60, ov.nParts());
+
+        /* Real Minecraft day-night solar elevation & color */
+        long dayTicks = level.getOverworldClockTime() % 24000L;
+        double sunAngle = ((double) dayTicks / 24000.0) * Math.PI * 2.0;
+        float sx = (float) (Math.cos(sunAngle) * 0.92);
+        float sy = (float) Math.sin(sunAngle);
+        float sz = 0.39f;
+        float sLen = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
+        sx /= sLen; sy /= sLen; sz /= sLen;
+        float dayF = Math.max(0.0f, Math.min(1.0f, (sy + 0.12f) * 2.2f));
+        float sunset = Math.max(0.0f, 1.0f - Math.abs(sy) * 4.5f);
+
+        float sr = 1.05f + sunset * 0.45f;
+        float sg = 0.98f - sunset * 0.35f;
+        float sb = 0.88f - sunset * 0.58f;
+        float zr = 0.09f * dayF + 0.008f;
+        float zg = 0.28f * dayF + 0.012f;
+        float zb = 0.82f * dayF + 0.035f;
+        float hr = (0.48f + sunset * 0.55f) * dayF + 0.015f;
+        float hg = (0.64f - sunset * 0.12f) * dayF + 0.020f;
+        float hb = (0.94f - sunset * 0.48f) * dayF + 0.045f;
+        float worldSec = (float) ((System.nanoTime() - START_NS) * 1e-9);
+
+        win.set(JAVA_FLOAT, uOff + 64, sx);
+        win.set(JAVA_FLOAT, uOff + 68, sy);
+        win.set(JAVA_FLOAT, uOff + 72, sz);
+        win.set(JAVA_FLOAT, uOff + 76, sy);
+        win.set(JAVA_FLOAT, uOff + 80, sr);
+        win.set(JAVA_FLOAT, uOff + 84, sg);
+        win.set(JAVA_FLOAT, uOff + 88, sb);
+        win.set(JAVA_FLOAT, uOff + 92, dayF);
+        win.set(JAVA_FLOAT, uOff + 96, zr);
+        win.set(JAVA_FLOAT, uOff + 100, zg);
+        win.set(JAVA_FLOAT, uOff + 104, zb);
+        win.set(JAVA_FLOAT, uOff + 108, 1.0f / (float) Math.max(64, maxDist));
+        win.set(JAVA_FLOAT, uOff + 112, hr);
+        win.set(JAVA_FLOAT, uOff + 116, hg);
+        win.set(JAVA_FLOAT, uOff + 120, hb);
+        win.set(JAVA_FLOAT, uOff + 124, worldSec);
+
+        /* Weather, underwater camera detection & dynamic held-torch light */
+        float rain = level.getRainLevel(1.0f);
+        float thunder = level.getThunderLevel(1.0f);
+        FluidState camFluid = level.getFluidState(BlockPos.containing(pos.x, pos.y, pos.z));
+        float underwater = camFluid.isEmpty() ? 0.0f : 1.0f;
+        float heldLight = computeHeldLight(mc.player);
+
+        win.set(JAVA_FLOAT, uOff + 128, rain);
+        win.set(JAVA_FLOAT, uOff + 132, thunder);
+        win.set(JAVA_FLOAT, uOff + 136, underwater);
+        win.set(JAVA_FLOAT, uOff + 140, heldLight);
+        win.set(JAVA_FLOAT, uOff + 144, fracX);
+        win.set(JAVA_FLOAT, uOff + 148, fracY);
+        win.set(JAVA_FLOAT, uOff + 152, fracZ);
+        win.set(JAVA_FLOAT, uOff + 156, tanHalfV);
+
+        /* Targeted block wireframe outline (Minecraft.hitResult) */
+        HitResult hit = mc.hitResult;
+        if (hit instanceof BlockHitResult bhr && hit.getType() == HitResult.Type.BLOCK) {
+            BlockPos bp = bhr.getBlockPos();
+            win.set(JAVA_INT, uOff + 160, bp.getX());
+            win.set(JAVA_INT, uOff + 164, bp.getY());
+            win.set(JAVA_INT, uOff + 168, bp.getZ());
+            win.set(JAVA_INT, uOff + 172, 1);
+        }
+
+        win.set(JAVA_FLOAT, uOff + 176, fwd.x());
+        win.set(JAVA_FLOAT, uOff + 180, fwd.y());
+        win.set(JAVA_FLOAT, uOff + 184, fwd.z());
+        win.set(JAVA_FLOAT, uOff + 188, (2.0f * tanHalfV) / (float) rh);
+
+        /* Cloud slab + Beer-Lambert water absorption + ripple amplitude */
+        win.set(JAVA_FLOAT, uOff + 192, 192.0f);
+        win.set(JAVA_FLOAT, uOff + 196, 212.0f);
+        win.set(JAVA_FLOAT, uOff + 200, 0.56f);
+        win.set(JAVA_FLOAT, uOff + 204, 0.28f);
+        win.set(JAVA_FLOAT, uOff + 208, 0.26f); /* absorb R */
+        win.set(JAVA_FLOAT, uOff + 212, 0.11f); /* absorb G */
+        win.set(JAVA_FLOAT, uOff + 216, 0.055f); /* absorb B */
+        win.set(JAVA_FLOAT, uOff + 220, 0.045f); /* ripple amplitude */
+
+        /* worker.S .Lreq_gfx: n=scratchBytes (>0), in_off=outLen, out_off=outOff, aux_off=reqOff, aux_len=reqLen */
+        long scratchBytes = 4096L + (long) ov.nQuads() * 128L + (long) ov.nParts() * 32L;
+        long seq = gfxCard.ringSubmit(slot, Pvc.K_MC_GFX, 119, scratchBytes, outLen, outOff, reqOff, reqLen);
+        Pvc.Reply rep = gfxCard.ringWait(slot, seq, 5.0);
         if (rep.status() != 0) {
-            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; K_MC_GFX failed status=" + rep.status()
-                + " knc=" + rw + "x" + rh + " win=" + tw + "x" + th
-                + " reqLen=" + reqLen + " outLen=" + outLen + " slices=" + rep.slices()
-                + " slot=" + slot + " seq=" + seq);
+            throw new IllegalStateException("mvex-gfx: GFX_OP_UNIFIED_SCENE failed status=" + rep.status()
+                + " knc=" + rw + "x" + rh + " quads=" + ov.nQuads() + " parts=" + ov.nParts());
         }
-        lastErrStatus = 0;
 
-        long tTm0 = System.nanoTime();
-        MemorySegment rPlane = win.asSlice(outOff + 64L, planeBytes);
-        MemorySegment gPlane = win.asSlice(outOff + 64L + planeBytes, planeBytes);
-        MemorySegment bPlane = win.asSlice(outOff + 64L + 2L * planeBytes, planeBytes);
-        gfxCard.hdrF16ToRgba8Scaled(fbImage.getPointer(), rPlane, gPlane, bPlane, rw, rh, tw, th, 1.15f, true);
-        long tTm1 = System.nanoTime();
+        /* Stage 6: 8-Physical-Core Pure-VEX Post-Processor (Bloom + Auto-Exposure + CAS + ACES + sRGB + 2x Upscale) */
+        long tPost0 = System.nanoTime();
+        MemorySegment srcR = win.asSlice(outOff + 64L, planeBytes);
+        MemorySegment srcG = win.asSlice(outOff + 64L + planeBytes, planeBytes);
+        MemorySegment srcB = win.asSlice(outOff + 64L + 2L * planeBytes, planeBytes);
+        float bloomStr = bloomEnabled ? 0.34f : 0.0f;
+        float sharpStr = (effScale >= 2) ? 0.42f : 0.22f;
+        gfxCard.hdrF16Post(fbImage.getPointer(), srcR, srcG, srcB, rw, rh, tw, th,
+            0.0f, bloomStr, sharpStr, true);
+        long tPost1 = System.nanoTime();
 
-        /* Single zero-3D-shader full-screen upload onto Minecraft's MainRenderTarget at (mip=0, layer=0, x=0, y=0) */
-        CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
-        enc.writeToTexture(colorTex, fbImage, 0, 0, 0, 0);
+        /* Single 2D blit onto MainRenderTarget (zero GPU 3D passes!) */
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        encoder.writeToTexture(colorTex, fbImage, 0, 0, 0, 0);
 
+        long tEnd = System.nanoTime();
         totalFrames++;
-        activeThisFrame = true;
-        lastCompMs = rep.computeNs() / 1e6;
-        lastTonemapMs = (tTm1 - tTm0) / 1e6;
-        lastTotalMs = (System.nanoTime() - tStart) / 1e6;
-        if (totalFrames == 1L) {
-            LOG.info("phioffload-gfx: FIRST LIVE MVEX FRAME BLITTED! knc={}x{} -> win={}x{} vox={} comp={}ms 8c_tm={}ms tot={}ms tex={} usage={}",
-                rw, rh, tw, th, lastNonZeroVoxels,
-                String.format("%.2f", lastCompMs), String.format("%.3f", lastTonemapMs), String.format("%.2f", lastTotalMs),
-                colorTex.getFormat(), colorTex.usage());
-        }
-        if ((totalFrames & 15L) == 0L) {
+        lastCompMs = rep.computeNs() * 1e-6;
+        lastPostMs = (tPost1 - tPost0) * 1e-6;
+        lastTotalMs = (tEnd - tStart) * 1e-6;
+        if ((totalFrames & 31L) == 1L) {
             lastAvgLanes = gfxCard.readPmu().avgActiveLanes();
         }
+        if (totalFrames == 1L) {
+            LOG.info("phioffload-gfx: FIRST COMPLETE 6-STAGE MVEX FRAME! preset={} knc={}x{}->win={}x{} secs={} tiles={} quads={} parts={} comp={}ms 8c_post={}ms tot={}ms",
+                presetName, rw, rh, tw, th, WORLD.activeRingSections(), ATLAS.tileCount(), ov.nQuads(), ov.nParts(),
+                String.format("%.2f", lastCompMs), String.format("%.2f", lastPostMs), String.format("%.2f", lastTotalMs));
+        }
+        activeThisFrame = true;
         return true;
+    }
+
+    private static float computeHeldLight(LocalPlayer p) {
+        if (p == null) return 0.0f;
+        float a = itemLight(p.getMainHandItem());
+        float b = itemLight(p.getOffhandItem());
+        return Math.max(a, b);
+    }
+
+    private static float itemLight(ItemStack st) {
+        if (st == null || st.isEmpty()) return 0.0f;
+        if (st.is(Items.TORCH) || st.is(Items.SOUL_TORCH) || st.is(Items.LANTERN)
+            || st.is(Items.SOUL_LANTERN) || st.is(Items.GLOWSTONE) || st.is(Items.LAVA_BUCKET)
+            || st.is(Items.JACK_O_LANTERN) || st.is(Items.SEA_LANTERN) || st.is(Items.SHROOMLIGHT)) {
+            return 1.0f;
+        }
+        return 0.0f;
     }
 }

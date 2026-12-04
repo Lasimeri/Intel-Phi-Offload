@@ -344,7 +344,8 @@ enum f16s_task_op {
     F16S_TASK_UNPACK          = 2,
     F16S_TASK_HDR_RGBA8       = 3,
     F16S_TASK_HDR_RGBA8_SCALE = 4,
-    F16S_TASK_STOP            = 5
+    F16S_TASK_HDR_POST        = 5,
+    F16S_TASK_STOP            = 6
 };
 
 struct f16s_worker_slot {
@@ -357,10 +358,15 @@ struct f16s_worker_slot {
     int      non_temporal;
     int      tonemap;
     float    scale, bias;
+    float    bloom_str, sharp_str;
     void    *dst;
     const void *src;
     const void *src2;
     const void *src3;
+    const float *bloom_r;
+    const float *bloom_g;
+    const float *bloom_b;
+    uint32_t bloom_w, bloom_h;
     size_t   count;
     uint32_t src_w, src_h, dst_w, dst_h;
     uint32_t dst_y0, dst_y1;
@@ -368,7 +374,7 @@ struct f16s_worker_slot {
     float    partial_sum;
     uint32_t cpu_id;
     pthread_t tid;
-    uint8_t  pad[64];
+    uint8_t  pad[32];
 } __attribute__((aligned(64)));
 
 struct f16s_image_slot {
@@ -392,6 +398,9 @@ struct f16s_pool {
     uint64_t stat_images_submitted;
     uint64_t stat_images_completed;
     uint64_t stat_ooo_completions;
+    float   *bloom_buf;
+    size_t   bloom_cap_floats;
+    float    auto_exp;
     struct f16s_image_slot  images[F16S_RING_SLOTS] __attribute__((aligned(64)));
     struct f16s_worker_slot workers[F16S_MAX_WORKERS] __attribute__((aligned(64)));
 };
@@ -556,6 +565,150 @@ static void f16s_hdr_f16_to_rgba8_scale_rows(uint32_t *dst_rgba,
     }
 }
 
+/* Stage 6 Pure-VEX AVX2+FMA3+F16C Post-Processing Row Kernel:
+ * Quarter-res Bloom add + 5-tap clamped Contrast Adaptive Sharpening (CAS) + Exposure
+ * + ACES Filmic Tonemap + sRGB gamma (_mm256_sqrt_ps) + optional 2x AVX2 upscale. */
+static void f16s_hdr_f16_post_rows(uint32_t *dst_rgba,
+                                   const uint16_t *src_r, const uint16_t *src_g, const uint16_t *src_b,
+                                   const float *blm_r, const float *blm_g, const float *blm_b,
+                                   uint32_t blm_w, uint32_t blm_h,
+                                   uint32_t src_w, uint32_t src_h, uint32_t dst_w, uint32_t dst_h,
+                                   uint32_t y0, uint32_t y1,
+                                   float exposure, float bloom_str, float sharp_str, int tonemap, int non_temporal)
+{
+    uint32_t row_buf[4096];
+    if (src_w == 0u || src_h == 0u || dst_w == 0u || dst_h == 0u || src_w > 4096u) return;
+    const uint32_t exact_2x = (dst_w == src_w * 2u) ? 1u : 0u;
+    const uint32_t exact_1x = (dst_w == src_w) ? 1u : 0u;
+    const uint64_t x_step = ((uint64_t)src_w << 16) / (uint64_t)dst_w;
+    const int do_bloom = (blm_r && blm_w > 0u && blm_h > 0u && bloom_str > 0.0005f);
+    const int do_cas   = (sharp_str > 0.001f && src_w >= 16u && src_h >= 4u);
+
+    const __m256 vexp   = _mm256_set1_ps(exposure);
+    const __m256 vblm   = _mm256_set1_ps(bloom_str);
+    const __m256 vshp   = _mm256_set1_ps(sharp_str);
+    const __m256 vq     = _mm256_set1_ps(0.25f);
+    const __m256 vz0    = _mm256_setzero_ps();
+    const __m256 v1     = _mm256_set1_ps(1.0f);
+    const __m256 v255   = _mm256_set1_ps(255.0f);
+    const __m256i valp  = _mm256_set1_epi32((int)0xFF000000u);
+
+    uint32_t last_sy = UINT32_MAX;
+    uint32_t *last_dst_row = NULL;
+    (void)non_temporal;
+
+    for (uint32_t dy = y0; dy < y1; dy++) {
+        uint32_t sy = (uint32_t)(((uint64_t)dy * (uint64_t)src_h) / (uint64_t)dst_h);
+        if (sy >= src_h) sy = src_h - 1u;
+        uint32_t *drow = dst_rgba + (size_t)dy * (size_t)dst_w;
+
+        if (sy == last_sy && last_dst_row != NULL) {
+            memcpy(drow, last_dst_row, (size_t)dst_w * 4u);
+            continue;
+        }
+
+        const size_t soff = (size_t)sy * (size_t)src_w;
+        const size_t sm1  = (size_t)(sy > 0u ? sy - 1u : 0u) * (size_t)src_w;
+        const size_t sp1  = (size_t)(sy + 1u < src_h ? sy + 1u : src_h - 1u) * (size_t)src_w;
+        const uint32_t by = do_bloom ? ((sy >> 2) < blm_h ? (sy >> 2) : (blm_h - 1u)) : 0u;
+        const size_t boff = (size_t)by * (size_t)blm_w;
+        uint32_t *out_row = exact_1x ? drow : row_buf;
+
+        uint32_t sx = 0;
+        for (; sx + 8u <= src_w; sx += 8u) {
+            __m256 r = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_r + soff + sx)));
+            __m256 g = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_g + soff + sx)));
+            __m256 b = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_b + soff + sx)));
+
+            if (do_cas && sx >= 1u && sx + 9u <= src_w) {
+                /* 5-tap clamped Contrast Adaptive Sharpening (zero ringing halos!) */
+                __m256 rn = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_r + sm1 + sx)));
+                __m256 rs = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_r + sp1 + sx)));
+                __m256 rw = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_r + soff + sx - 1u)));
+                __m256 re = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_r + soff + sx + 1u)));
+                __m256 ravg = _mm256_mul_ps(_mm256_add_ps(_mm256_add_ps(rn, rs), _mm256_add_ps(rw, re)), vq);
+                __m256 rmin = _mm256_min_ps(r, _mm256_min_ps(_mm256_min_ps(rn, rs), _mm256_min_ps(rw, re)));
+                __m256 rmax = _mm256_max_ps(r, _mm256_max_ps(_mm256_max_ps(rn, rs), _mm256_max_ps(rw, re)));
+                r = _mm256_min_ps(rmax, _mm256_max_ps(rmin, _mm256_fmadd_ps(_mm256_sub_ps(r, ravg), vshp, r)));
+
+                __m256 gn = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_g + sm1 + sx)));
+                __m256 gs = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_g + sp1 + sx)));
+                __m256 gw = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_g + soff + sx - 1u)));
+                __m256 ge = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_g + soff + sx + 1u)));
+                __m256 gavg = _mm256_mul_ps(_mm256_add_ps(_mm256_add_ps(gn, gs), _mm256_add_ps(gw, ge)), vq);
+                __m256 gmin = _mm256_min_ps(g, _mm256_min_ps(_mm256_min_ps(gn, gs), _mm256_min_ps(gw, ge)));
+                __m256 gmax = _mm256_max_ps(g, _mm256_max_ps(_mm256_max_ps(gn, gs), _mm256_max_ps(gw, ge)));
+                g = _mm256_min_ps(gmax, _mm256_max_ps(gmin, _mm256_fmadd_ps(_mm256_sub_ps(g, gavg), vshp, g)));
+
+                __m256 bn = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_b + sm1 + sx)));
+                __m256 bs = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_b + sp1 + sx)));
+                __m256 bw = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_b + soff + sx - 1u)));
+                __m256 be = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_b + soff + sx + 1u)));
+                __m256 bavg = _mm256_mul_ps(_mm256_add_ps(_mm256_add_ps(bn, bs), _mm256_add_ps(bw, be)), vq);
+                __m256 bmin = _mm256_min_ps(b, _mm256_min_ps(_mm256_min_ps(bn, bs), _mm256_min_ps(bw, be)));
+                __m256 bmax = _mm256_max_ps(b, _mm256_max_ps(_mm256_max_ps(bn, bs), _mm256_max_ps(bw, be)));
+                b = _mm256_min_ps(bmax, _mm256_max_ps(bmin, _mm256_fmadd_ps(_mm256_sub_ps(b, bavg), vshp, b)));
+            }
+
+            if (do_bloom) {
+                const uint32_t bx0 = (sx >> 2) < blm_w ? (sx >> 2) : (blm_w - 1u);
+                const uint32_t bx1 = (bx0 + 1u) < blm_w ? (bx0 + 1u) : (blm_w - 1u);
+                /* 8 src pixels cover exactly 2 quarter-res bloom texels (4 px each): broadcast via VEX! */
+                __m256 br = _mm256_insertf128_ps(_mm256_castps128_ps256(_mm_broadcast_ss(blm_r + boff + bx0)),
+                                                 _mm_broadcast_ss(blm_r + boff + bx1), 1);
+                __m256 bg = _mm256_insertf128_ps(_mm256_castps128_ps256(_mm_broadcast_ss(blm_g + boff + bx0)),
+                                                 _mm_broadcast_ss(blm_g + boff + bx1), 1);
+                __m256 bb = _mm256_insertf128_ps(_mm256_castps128_ps256(_mm_broadcast_ss(blm_b + boff + bx0)),
+                                                 _mm_broadcast_ss(blm_b + boff + bx1), 1);
+                r = _mm256_fmadd_ps(br, vblm, r);
+                g = _mm256_fmadd_ps(bg, vblm, g);
+                b = _mm256_fmadd_ps(bb, vblm, b);
+            }
+
+            r = _mm256_mul_ps(_mm256_max_ps(r, vz0), vexp);
+            g = _mm256_mul_ps(_mm256_max_ps(g, vz0), vexp);
+            b = _mm256_mul_ps(_mm256_max_ps(b, vz0), vexp);
+            if (tonemap) {
+                r = aces_tonemap8(r);
+                g = aces_tonemap8(g);
+                b = aces_tonemap8(b);
+            }
+            /* Linear HDR -> sRGB display gamma 2.0 via 1-cycle pure-VEX _mm256_sqrt_ps! */
+            r = _mm256_sqrt_ps(_mm256_min_ps(_mm256_max_ps(r, vz0), v1));
+            g = _mm256_sqrt_ps(_mm256_min_ps(_mm256_max_ps(g, vz0), v1));
+            b = _mm256_sqrt_ps(_mm256_min_ps(_mm256_max_ps(b, vz0), v1));
+
+            __m256i ir = _mm256_cvttps_epi32(_mm256_mul_ps(r, v255));
+            __m256i ig = _mm256_slli_epi32(_mm256_cvttps_epi32(_mm256_mul_ps(g, v255)), 8);
+            __m256i ib = _mm256_slli_epi32(_mm256_cvttps_epi32(_mm256_mul_ps(b, v255)), 16);
+            __m256i px = _mm256_or_si256(_mm256_or_si256(ir, ig), _mm256_or_si256(ib, valp));
+            _mm256_storeu_si256((__m256i *)(out_row + sx), px);
+        }
+
+        if (!exact_1x) {
+            if (exact_2x) {
+                for (uint32_t x = 0; x + 8u <= src_w; x += 8u) {
+                    __m256i v  = _mm256_loadu_si256((const __m256i *)(row_buf + x));
+                    __m256i lo = _mm256_unpacklo_epi32(v, v);
+                    __m256i hi = _mm256_unpackhi_epi32(v, v);
+                    _mm256_storeu_si256((__m256i *)(drow + x * 2u + 0u), _mm256_permute2x128_si256(lo, hi, 0x20));
+                    _mm256_storeu_si256((__m256i *)(drow + x * 2u + 8u), _mm256_permute2x128_si256(lo, hi, 0x31));
+                }
+            } else {
+                uint64_t xf = 0;
+                for (uint32_t dx = 0; dx < dst_w; dx++) {
+                    uint32_t x = (uint32_t)(xf >> 16);
+                    if (x >= src_w) x = src_w - 1u;
+                    drow[dx] = row_buf[x];
+                    xf += x_step;
+                }
+            }
+        }
+        last_sy = sy;
+        last_dst_row = drow;
+    }
+}
+
 static inline void f16s_wake_worker(struct f16s_worker_slot *w, uint64_t next_ep)
 {
     __atomic_store_n(&w->epoch, next_ep, __ATOMIC_RELEASE);
@@ -630,6 +783,13 @@ static void *f16s_worker_main(void *arg)
                                              (const uint16_t *)w->src2, (const uint16_t *)w->src3,
                                              w->src_w, w->src_h, w->dst_w, w->dst_h,
                                              w->dst_y0, w->dst_y1, w->scale, w->tonemap, w->non_temporal);
+        } else if (op == F16S_TASK_HDR_POST) {
+            f16s_hdr_f16_post_rows((uint32_t *)w->dst, (const uint16_t *)w->src,
+                                   (const uint16_t *)w->src2, (const uint16_t *)w->src3,
+                                   w->bloom_r, w->bloom_g, w->bloom_b, w->bloom_w, w->bloom_h,
+                                   w->src_w, w->src_h, w->dst_w, w->dst_h,
+                                   w->dst_y0, w->dst_y1, w->scale, w->bloom_str, w->sharp_str,
+                                   w->tonemap, w->non_temporal);
         }
         w->partial_sum = psum;
         __atomic_store_n(&w->done_epoch, seen, __ATOMIC_RELEASE);
@@ -672,6 +832,7 @@ void f16s_pool_destroy(struct f16s_pool *pool)
     for (uint32_t i = 0; i < pool->n_workers; i++) {
         pthread_join(pool->workers[i].tid, NULL);
     }
+    free(pool->bloom_buf);
     free(pool);
 }
 
@@ -831,6 +992,173 @@ void f16s_hdr_f16_to_rgba8_scale_parallel(struct f16s_pool *pool, uint32_t *dst_
         w->src = src_r;
         w->src2 = src_g;
         w->src3 = src_b;
+        w->src_w = src_w;
+        w->src_h = src_h;
+        w->dst_w = dst_w;
+        w->dst_h = dst_h;
+        w->dst_y0 = y0;
+        w->dst_y1 = y1;
+        w->want_sum = 0;
+        uint64_t next_ep = w->epoch + 1u;
+        targets[i] = next_ep;
+        f16s_wake_worker(w, next_ep);
+        launched++;
+    }
+    for (uint32_t i = 0; i < launched; i++) {
+        f16s_wait_worker_done(&pool->workers[i], targets[i]);
+    }
+    __atomic_add_fetch(&pool->stat_unpack_elems, (uint64_t)src_w * (uint64_t)src_h * 3ULL, __ATOMIC_RELAXED);
+}
+
+void f16s_hdr_f16_post_parallel(struct f16s_pool *pool, uint32_t *dst_rgba,
+                                const uint16_t *src_r, const uint16_t *src_g, const uint16_t *src_b,
+                                uint32_t src_w, uint32_t src_h, uint32_t dst_w, uint32_t dst_h,
+                                float exposure, float bloom_strength, float sharpen_strength,
+                                int tonemap, int non_temporal)
+{
+    if (src_w == 0u || src_h == 0u || dst_w == 0u || dst_h == 0u) return;
+
+    const uint32_t bw = (src_w >= 8u) ? (src_w >> 2) : 1u;
+    const uint32_t bh = (src_h >= 8u) ? (src_h >> 2) : 1u;
+    const size_t bpx = (size_t)bw * (size_t)bh;
+    const int want_bloom = (bloom_strength > 0.0005f && bw >= 4u && bh >= 4u);
+
+    /* Ensure quarter-res FP32 bloom scratch (6 planes: R,G,B + tmp R,G,B) */
+    float *blm_r = NULL, *blm_g = NULL, *blm_b = NULL;
+    if (pool && want_bloom) {
+        const size_t need = bpx * 6u;
+        if (pool->bloom_cap_floats < need) {
+            free(pool->bloom_buf);
+            pool->bloom_buf = NULL;
+            pool->bloom_cap_floats = 0;
+            if (posix_memalign((void **)&pool->bloom_buf, 64, need * sizeof(float)) == 0) {
+                pool->bloom_cap_floats = need;
+            }
+        }
+        if (pool->bloom_buf) {
+            blm_r = pool->bloom_buf;
+            blm_g = blm_r + bpx;
+            blm_b = blm_g + bpx;
+            float *tmp_r = blm_b + bpx;
+            float *tmp_g = tmp_r + bpx;
+            float *tmp_b = tmp_g + bpx;
+
+            /* 1. Quarter-res bright-pass extract + average scene luminance for auto-exposure */
+            float lum_sum = 0.0f;
+            const __m256 vthr = _mm256_set1_ps(0.95f);
+            const __m256 vz0  = _mm256_setzero_ps();
+            const __m256 vlr  = _mm256_set1_ps(0.2126f);
+            const __m256 vlg  = _mm256_set1_ps(0.7152f);
+            const __m256 vlb  = _mm256_set1_ps(0.0722f);
+            for (uint32_t by = 0; by < bh; by++) {
+                const size_t srow = (size_t)(by << 2) * (size_t)src_w;
+                const size_t brow = (size_t)by * (size_t)bw;
+                for (uint32_t bx = 0; bx < bw; bx++) {
+                    const size_t si = srow + (size_t)(bx << 2);
+                    __m256 rv = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_r + si)));
+                    __m256 gv = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_g + si)));
+                    __m256 bv = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_b + si)));
+                    /* Use first 4 lanes = 4 pixels in this 4x1 strip */
+                    __m128 r4 = _mm256_castps256_ps128(rv);
+                    __m128 g4 = _mm256_castps256_ps128(gv);
+                    __m128 b4 = _mm256_castps256_ps128(bv);
+                    r4 = _mm_hadd_ps(r4, r4); r4 = _mm_hadd_ps(r4, r4);
+                    g4 = _mm_hadd_ps(g4, g4); g4 = _mm_hadd_ps(g4, g4);
+                    b4 = _mm_hadd_ps(b4, b4); b4 = _mm_hadd_ps(b4, b4);
+                    float cr = _mm_cvtss_f32(r4) * 0.25f;
+                    float cg = _mm_cvtss_f32(g4) * 0.25f;
+                    float cb = _mm_cvtss_f32(b4) * 0.25f;
+                    float lum = cr * 0.2126f + cg * 0.7152f + cb * 0.0722f;
+                    lum_sum += (lum > 4.0f ? 4.0f : (lum < 0.0f ? 0.0f : lum));
+                    float ex = lum - 0.95f;
+                    if (ex > 0.0f) {
+                        float s = ex / (lum + 1e-4f);
+                        tmp_r[brow + bx] = cr * s;
+                        tmp_g[brow + bx] = cg * s;
+                        tmp_b[brow + bx] = cb * s;
+                    } else {
+                        tmp_r[brow + bx] = 0.0f;
+                        tmp_g[brow + bx] = 0.0f;
+                        tmp_b[brow + bx] = 0.0f;
+                    }
+                }
+            }
+            (void)vthr; (void)vz0; (void)vlr; (void)vlg; (void)vlb;
+
+            if (exposure <= 0.0f) {
+                float avg_l = lum_sum / (float)(bpx > 0u ? bpx : 1u);
+                if (avg_l < 0.06f) avg_l = 0.06f;
+                float target_e = 0.42f / avg_l;
+                if (target_e < 0.65f) target_e = 0.65f;
+                if (target_e > 1.85f) target_e = 1.85f;
+                if (pool->auto_exp <= 0.01f) pool->auto_exp = target_e;
+                else pool->auto_exp = pool->auto_exp * 0.90f + target_e * 0.10f;
+                exposure = pool->auto_exp;
+            }
+
+            /* 2. Separable 5-tap Gaussian blur [1, 4, 6, 4, 1]/16: H-pass (tmp -> blm), then V-pass (blm -> tmp -> blm) */
+            const float w0 = 6.0f / 16.0f, w1 = 4.0f / 16.0f, w2 = 1.0f / 16.0f;
+            for (uint32_t by = 0; by < bh; by++) {
+                const size_t row = (size_t)by * (size_t)bw;
+                for (uint32_t bx = 0; bx < bw; bx++) {
+                    const uint32_t xm2 = (bx >= 2u) ? bx - 2u : 0u;
+                    const uint32_t xm1 = (bx >= 1u) ? bx - 1u : 0u;
+                    const uint32_t xp1 = (bx + 1u < bw) ? bx + 1u : bw - 1u;
+                    const uint32_t xp2 = (bx + 2u < bw) ? bx + 2u : bw - 1u;
+                    blm_r[row + bx] = tmp_r[row + bx] * w0 + (tmp_r[row + xm1] + tmp_r[row + xp1]) * w1 + (tmp_r[row + xm2] + tmp_r[row + xp2]) * w2;
+                    blm_g[row + bx] = tmp_g[row + bx] * w0 + (tmp_g[row + xm1] + tmp_g[row + xp1]) * w1 + (tmp_g[row + xm2] + tmp_g[row + xp2]) * w2;
+                    blm_b[row + bx] = tmp_b[row + bx] * w0 + (tmp_b[row + xm1] + tmp_b[row + xp1]) * w1 + (tmp_b[row + xm2] + tmp_b[row + xp2]) * w2;
+                }
+            }
+            for (uint32_t by = 0; by < bh; by++) {
+                const size_t ym2 = (size_t)(by >= 2u ? by - 2u : 0u) * (size_t)bw;
+                const size_t ym1 = (size_t)(by >= 1u ? by - 1u : 0u) * (size_t)bw;
+                const size_t y0r = (size_t)by * (size_t)bw;
+                const size_t yp1 = (size_t)(by + 1u < bh ? by + 1u : bh - 1u) * (size_t)bw;
+                const size_t yp2 = (size_t)(by + 2u < bh ? by + 2u : bh - 1u) * (size_t)bw;
+                for (uint32_t bx = 0; bx < bw; bx++) {
+                    tmp_r[y0r + bx] = blm_r[y0r + bx] * w0 + (blm_r[ym1 + bx] + blm_r[yp1 + bx]) * w1 + (blm_r[ym2 + bx] + blm_r[yp2 + bx]) * w2;
+                    tmp_g[y0r + bx] = blm_g[y0r + bx] * w0 + (blm_g[ym1 + bx] + blm_g[yp1 + bx]) * w1 + (blm_g[ym2 + bx] + blm_g[yp2 + bx]) * w2;
+                    tmp_b[y0r + bx] = blm_b[y0r + bx] * w0 + (blm_b[ym1 + bx] + blm_b[yp1 + bx]) * w1 + (blm_b[ym2 + bx] + blm_b[yp2 + bx]) * w2;
+                }
+            }
+            blm_r = tmp_r; blm_g = tmp_g; blm_b = tmp_b;
+        }
+    }
+    if (exposure <= 0.0f) exposure = 1.15f;
+
+    if (!pool || pool->n_workers <= 1u || dst_h < 16u) {
+        f16s_hdr_f16_post_rows(dst_rgba, src_r, src_g, src_b, blm_r, blm_g, blm_b, bw, bh,
+                               src_w, src_h, dst_w, dst_h, 0u, dst_h,
+                               exposure, bloom_strength, sharpen_strength, tonemap, non_temporal);
+        return;
+    }
+
+    const uint32_t nw = pool->n_workers;
+    const uint32_t rows_per = (dst_h + nw - 1u) / nw;
+    uint32_t launched = 0;
+    uint64_t targets[F16S_MAX_WORKERS];
+    for (uint32_t i = 0; i < nw; i++) {
+        uint32_t y0 = i * rows_per;
+        if (y0 >= dst_h) break;
+        uint32_t y1 = y0 + rows_per;
+        if (y1 > dst_h) y1 = dst_h;
+        struct f16s_worker_slot *w = &pool->workers[i];
+        w->op = F16S_TASK_HDR_POST;
+        w->non_temporal = non_temporal;
+        w->tonemap = tonemap;
+        w->scale = exposure;
+        w->bloom_str = bloom_strength;
+        w->sharp_str = sharpen_strength;
+        w->dst = dst_rgba;
+        w->src = src_r;
+        w->src2 = src_g;
+        w->src3 = src_b;
+        w->bloom_r = blm_r;
+        w->bloom_g = blm_g;
+        w->bloom_b = blm_b;
+        w->bloom_w = bw;
+        w->bloom_h = bh;
         w->src_w = src_w;
         w->src_h = src_h;
         w->dst_w = dst_w;

@@ -17,7 +17,12 @@
 	],
 	"client": [
 		"GameRendererMvex",
-		"LevelRendererMvex"
+		"LevelRendererMvex",
+		"SpriteContentsAccessor",
+		"ParticleEngineAccessor",
+		"ParticleGroupAccessor",
+		"ParticleAccessor",
+		"SingleQuadParticleAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

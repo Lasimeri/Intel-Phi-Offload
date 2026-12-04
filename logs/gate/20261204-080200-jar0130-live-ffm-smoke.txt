@@ -1,0 +1,4 @@
+PART0_MC_POLY: n 262144, slices 114, status 0, wrong 0, control 1 (want 1); ms compute 1.521 pull 3.708 push 2.418 total 23.089 wall 25.631 pass=true
+PART1_WS_PUT_PROG: slot=19 fnv1a=ad6804056de8525 [OK]
+PART1_UNIFIED_FFM: status=0 slices=119 comp=182.37 ms 8c_bloom_cas=1.98 ms sample_lit=21378 [PASS]
+SMOKE_0130_UNIFIED_DUAL_CARD0: ALL PASS!

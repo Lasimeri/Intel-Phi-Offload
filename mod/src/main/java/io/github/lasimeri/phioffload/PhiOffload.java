@@ -71,7 +71,7 @@ public final class PhiOffload implements ModInitializer {
                 .then(Commands.literal("gfx")
                     .then(Commands.literal("on").executes(context -> {
                         MvexRenderer.setEnabled(true);
-                        context.getSource().sendSuccess(() -> Component.literal("phi gfx: ON (Partition 1 118+1 pure 512-bit MVEX renderer, scale=" + MvexRenderer.getScaleDiv() + "x)"), false);
+                        context.getSource().sendSuccess(() -> Component.literal("phi gfx: ON (6-Stage Pure 512-Bit MVEX Engine, preset=" + MvexRenderer.getPresetName() + ", scale=" + MvexRenderer.getScaleDiv() + "x)"), false);
                         return 1;
                     }))
                     .then(Commands.literal("off").executes(context -> {
@@ -86,7 +86,35 @@ public final class PhiOffload implements ModInitializer {
                     }))
                     .then(Commands.literal("half").executes(context -> {
                         MvexRenderer.setScaleDiv(2);
-                        context.getSource().sendSuccess(() -> Component.literal("phi gfx: fast 2x AVX2+F16C upscale mode (~80-110 FPS on 1080p)"), false);
+                        context.getSource().sendSuccess(() -> Component.literal("phi gfx: 2x pure-VEX CAS upscale mode (960x544->1920x1080)"), false);
+                        return 1;
+                    }))
+                    .then(Commands.literal("preset")
+                        .then(Commands.literal("fast").executes(context -> {
+                            MvexRenderer.setPreset("fast");
+                            context.getSource().sendSuccess(() -> Component.literal("phi gfx preset: FAST (textures + lightmaps + AO + fog)"), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("balanced").executes(context -> {
+                            MvexRenderer.setPreset("balanced");
+                            context.getSource().sendSuccess(() -> Component.literal("phi gfx preset: BALANCED (+shadows +PBR +water reflections +clouds +weather)"), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("ultra").executes(context -> {
+                            MvexRenderer.setPreset("ultra");
+                            context.getSource().sendSuccess(() -> Component.literal("phi gfx preset: ULTRA (+soft Bayer penumbra +volumetric godrays)"), false);
+                            return 1;
+                        })))
+                    .then(Commands.literal("distance")
+                        .then(Commands.literal("8").executes(context -> { MvexRenderer.setDistanceChunks(8); context.getSource().sendSuccess(() -> Component.literal("phi gfx distance: 8 chunks (128m)"), false); return 1; }))
+                        .then(Commands.literal("12").executes(context -> { MvexRenderer.setDistanceChunks(12); context.getSource().sendSuccess(() -> Component.literal("phi gfx distance: 12 chunks (192m)"), false); return 1; }))
+                        .then(Commands.literal("15").executes(context -> { MvexRenderer.setDistanceChunks(15); context.getSource().sendSuccess(() -> Component.literal("phi gfx distance: 15 chunks (240m)"), false); return 1; })))
+                    .then(Commands.literal("bloom")
+                        .then(Commands.literal("on").executes(context -> { MvexRenderer.setBloomEnabled(true); context.getSource().sendSuccess(() -> Component.literal("phi gfx bloom: ON (8-core pure-VEX FP16 bloom)"), false); return 1; }))
+                        .then(Commands.literal("off").executes(context -> { MvexRenderer.setBloomEnabled(false); context.getSource().sendSuccess(() -> Component.literal("phi gfx bloom: OFF"), false); return 1; })))
+                    .then(Commands.literal("reload").executes(context -> {
+                        MvexRenderer.triggerAtlasReload();
+                        context.getSource().sendSuccess(() -> Component.literal("phi gfx: Partition 1 Morton atlas & world ring queued for full rebuild"), false);
                         return 1;
                     }))
                     .then(Commands.literal("stats").executes(context -> {

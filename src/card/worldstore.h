@@ -84,10 +84,13 @@ _Static_assert(sizeof(struct mc_pmu_stats) == 64, "mc_pmu_stats is 1 cache line"
 /* Main dispatcher entry point for K_MC_WORLD_UPLOAD (kind 50) */
 int ws_handle(const uint8_t *req_buf, uint64_t req_len, uint8_t *out_buf, uint64_t out_len);
 
-/* O(1) resident program lookup for dpw_check / dpw_slice */
+/* O(1) resident program lookup for dpw_check / dpw_slice / gfx_mvex */
 const uint8_t *ws_get_prog(uint32_t slot_id, uint32_t gen_id, uint32_t *out_len);
+const uint8_t *ws_get_prog_any(uint32_t slot_id, uint32_t *out_len, uint32_t *out_gen);
 /* Same, requiring WS_F_DP_PROG (already verified by dp_program_check_kernels on upload) */
 const uint8_t *ws_get_dp_prog(uint32_t slot_id, uint32_t gen_id, uint32_t *out_len);
+/* Public 2 MiB hugepage GDDR5 allocator shared with Partition 1 gfx_world resident ring */
+void *ws_alloc_gddr_public(uint64_t bytes, uint64_t *actual_cap, uint32_t *is_huge);
 
 /* Per-slot cached dp_density_arena_bytes lookup (returns -1 on miss) */
 int64_t ws_arena_get(uint32_t slot_id, uint32_t gen_id, int32_t sx, int32_t sy, int32_t sz,

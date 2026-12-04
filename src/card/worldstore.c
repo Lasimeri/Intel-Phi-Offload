@@ -61,6 +61,11 @@ static void *ws_alloc_gddr(uint64_t bytes, uint64_t *actual_cap, uint32_t *is_hu
 static void ws_free_gddr(void *p, uint64_t cap) { (void)cap; free(p); }
 #endif
 
+void *ws_alloc_gddr_public(uint64_t bytes, uint64_t *actual_cap, uint32_t *is_huge)
+{
+    return ws_alloc_gddr(bytes, actual_cap, is_huge);
+}
+
 /* ================================================================ 16-LANE MVEX ZERO & COPY */
 void ws_zero_mvex(void *dst, uint64_t bytes)
 {
@@ -228,6 +233,16 @@ const uint8_t *ws_get_prog(uint32_t slot_id, uint32_t gen_id, uint32_t *out_len)
     const struct ws_prog_slot *s = &g_slots[slot_id];
     if (!s->data || s->len == 0 || s->gen_id != gen_id) return 0;
     if (out_len) *out_len = s->len;
+    return s->data;
+}
+
+const uint8_t *ws_get_prog_any(uint32_t slot_id, uint32_t *out_len, uint32_t *out_gen)
+{
+    if (slot_id >= WS_MAX_SLOTS) return 0;
+    const struct ws_prog_slot *s = &g_slots[slot_id];
+    if (!s->data || s->len == 0) return 0;
+    if (out_len) *out_len = s->len;
+    if (out_gen) *out_gen = s->gen_id;
     return s->data;
 }
 
