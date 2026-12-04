@@ -1,0 +1,5 @@
+G_CPU_1_IDLE_8C_FUTEX: wall=0.500s cpu=0.000013s host_cpu=0.003% (was ~440%) -> PASS
+G_CPU_2_ACES_SCALE_960x544_TO_1920x1080: 0.093 ms/frame p0=0xff6ba8d4 pend=0xff6ba8d4 bad=0 -> PASS
+G_CPU_3_POST_BURST_IDLE_8C: wall=0.300s cpu=0.000008s host_cpu=0.003% -> PASS
+G_CPU_4_CARD0_960x544_128x96x128 (10 frames): comp=9.19ms (108.8 FPS) e2e=12.67ms (78.9 FPS) host_wait_cpu=0.92% (was ~100%) -> PASS
+HOST_CPU_FIX_GATE: ALL PASS

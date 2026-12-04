@@ -4,12 +4,25 @@
 #include "pvc.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <sched.h>
 #include <signal.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+
+static inline void pvc_wait_backoff(unsigned spins)
+{
+    if (spins < 64u) {
+        __builtin_ia32_pause();
+    } else if (spins < 128u) {
+        sched_yield();
+    } else {
+        struct timespec ts = { 0, 150000 }; /* 150 us: <0.5% host CPU while waiting on KNC PCIe/compute */
+        nanosleep(&ts, NULL);
+    }
+}
 
 double pvc_now(void)
 {
@@ -88,14 +101,15 @@ int pvc_exchange(struct pvc *w, struct vpu_request req, struct vpu_reply *rep, d
     rq->aux_len = req.aux_len;
     t0 = pvc_now();
     __atomic_store_n((uint64_t *)&rq->seq, seq, __ATOMIC_RELEASE); /* the doorbell */
+    unsigned spins = 0;
     for (;;) {
         if (__atomic_load_n((uint64_t *)&rp->seq, __ATOMIC_ACQUIRE) == seq) {
             if (wall_s) *wall_s = pvc_now() - t0;
             memcpy(rep, (const void *)rp, sizeof *rep);
             return 0;
         }
-        if (pvc_now() > end) return -1;
-        __builtin_ia32_pause();
+        if ((spins & 63u) == 0u && pvc_now() > end) return -1;
+        pvc_wait_backoff(spins++);
     }
 }
 
@@ -141,14 +155,15 @@ int pvc_ring_wait(struct pvc *w, uint32_t slot, uint64_t seq, struct vpu_reply *
     volatile struct vpu_reply *rp =
         (volatile struct vpu_reply *)(w->ctrl + VPU_OFF_MC_RING_REP + (size_t)slot * VPU_MC_RING_STRIDE);
     double t0 = pvc_now(), end = t0 + timeout_s;
+    unsigned spins = 0;
     for (;;) {
         if (__atomic_load_n((uint64_t *)&rp->seq, __ATOMIC_ACQUIRE) == seq) {
             if (wall_s) *wall_s = pvc_now() - t0;
             if (rep) memcpy(rep, (const void *)rp, sizeof *rep);
             return 0;
         }
-        if (pvc_now() > end) return -1;
-        __builtin_ia32_pause();
+        if ((spins & 63u) == 0u && pvc_now() > end) return -1;
+        pvc_wait_backoff(spins++);
     }
 }
 

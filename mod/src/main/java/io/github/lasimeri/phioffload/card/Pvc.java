@@ -78,6 +78,7 @@ public final class Pvc implements AutoCloseable {
     private final MethodHandle close;
     private final MethodHandle f16Unpack;
     private final MethodHandle f16HdrToRgba8;
+    private final MethodHandle f16HdrToRgba8Scale;
     private boolean held;
 
     private static volatile MemorySegment sharedF16Pool = MemorySegment.NULL;
@@ -86,7 +87,7 @@ public final class Pvc implements AutoCloseable {
     private Pvc(Arena arena, MemorySegment handle, MemorySegment window, MethodHandle call, MethodHandle callLocked,
         MethodHandle ringSubmit, MethodHandle ringPoll, MethodHandle ringWait, MethodHandle readPmu,
         MethodHandle lock, MethodHandle unlock, MethodHandle close,
-        MethodHandle f16Unpack, MethodHandle f16HdrToRgba8) {
+        MethodHandle f16Unpack, MethodHandle f16HdrToRgba8, MethodHandle f16HdrToRgba8Scale) {
         this.arena = arena;
         this.handle = handle;
         this.window = window;
@@ -101,6 +102,7 @@ public final class Pvc implements AutoCloseable {
         this.close = close;
         this.f16Unpack = f16Unpack;
         this.f16HdrToRgba8 = f16HdrToRgba8;
+        this.f16HdrToRgba8Scale = f16HdrToRgba8Scale;
     }
 
     /** Opens the default MC worker control page (offset 0) and waits for readiness. */
@@ -152,6 +154,9 @@ public final class Pvc implements AutoCloseable {
             MethodHandle f16HdrToRgba8 = linker.downcallHandle(lib.find("f16s_hdr_f16_to_rgba8_parallel").orElseThrow(),
                 FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_LONG,
                     java.lang.foreign.ValueLayout.JAVA_FLOAT, JAVA_INT, JAVA_INT));
+            MethodHandle f16HdrToRgba8Scale = linker.downcallHandle(lib.find("f16s_hdr_f16_to_rgba8_scale_parallel").orElseThrow(),
+                FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT,
+                    java.lang.foreign.ValueLayout.JAVA_FLOAT, JAVA_INT, JAVA_INT));
             MemorySegment path = arena.allocateFrom(windowPath);
             MemorySegment handle = (MemorySegment) openAt.invokeExact(path, ctrlOff, 5.0);
             if (handle.equals(MemorySegment.NULL)) {
@@ -167,7 +172,7 @@ public final class Pvc implements AutoCloseable {
                 }
             }
             return new Pvc(arena, handle, window, call, callLocked, ringSubmit, ringPoll, ringWait, readPmu,
-                lock, unlock, close, f16Unpack, f16HdrToRgba8);
+                lock, unlock, close, f16Unpack, f16HdrToRgba8, f16HdrToRgba8Scale);
         } catch (RuntimeException e) {
             arena.close();
             throw e;
@@ -310,6 +315,19 @@ public final class Pvc implements AutoCloseable {
         try {
             MemorySegment dst = MemorySegment.ofAddress(dstRgbaPtr).reinterpret(nPixels * 4L);
             f16HdrToRgba8.invokeExact(sharedF16Pool, dst, srcR, srcG, srcB, nPixels, exposure, tonemap ? 1 : 0, 0);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** Unpacks & scales srcW x srcH KNC HDR FP16 -> full-screen dstW x dstH RGBA8888 across 8 physical Ryzen cores. */
+    @SuppressWarnings("restricted")
+    public void hdrF16ToRgba8Scaled(long dstRgbaPtr, MemorySegment srcR, MemorySegment srcG, MemorySegment srcB,
+                                    int srcW, int srcH, int dstW, int dstH, float exposure, boolean tonemap) {
+        try {
+            MemorySegment dst = MemorySegment.ofAddress(dstRgbaPtr).reinterpret((long) dstW * (long) dstH * 4L);
+            f16HdrToRgba8Scale.invokeExact(sharedF16Pool, dst, srcR, srcG, srcB, srcW, srcH, dstW, dstH,
+                exposure, tonemap ? 1 : 0, 0);
         } catch (Throwable t) {
             throw new IllegalStateException(t);
         }

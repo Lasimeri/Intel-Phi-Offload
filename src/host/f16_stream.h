@@ -90,6 +90,10 @@ void f16s_hdr_f16_to_rgba8_avx2(uint32_t *dst_rgba, const uint16_t *src_r, const
 void f16s_hdr_f16_to_rgba8_parallel(struct f16s_pool *pool, uint32_t *dst_rgba,
                                     const uint16_t *src_r, const uint16_t *src_g, const uint16_t *src_b,
                                     size_t n_pixels, float exposure, int tonemap, int non_temporal);
+void f16s_hdr_f16_to_rgba8_scale_parallel(struct f16s_pool *pool, uint32_t *dst_rgba,
+                                          const uint16_t *src_r, const uint16_t *src_g, const uint16_t *src_b,
+                                          uint32_t src_w, uint32_t src_h, uint32_t dst_w, uint32_t dst_h,
+                                          float exposure, int tonemap, int non_temporal);
 
 /* Lock-free 4-slot multi-image ring coordinator over a live struct pvc (/dev/shm/phi-hostmem).
  * Allows completely out-of-order acquire -> parallel pack -> async KNC submit -> OOO poll ->

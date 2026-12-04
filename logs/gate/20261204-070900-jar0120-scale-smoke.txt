@@ -1,0 +1,1 @@
+SMOKE_0120_SCALE_1080P: knc=960x544->win=1920x1080 status=0 comp=9.79ms 8c_scale=1.288ms px=2073600/2073600 badA=0 bot=0xffd2c7bd top=0xffd2bca1 -> PASS

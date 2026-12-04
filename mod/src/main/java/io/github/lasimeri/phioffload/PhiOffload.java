@@ -71,12 +71,22 @@ public final class PhiOffload implements ModInitializer {
                 .then(Commands.literal("gfx")
                     .then(Commands.literal("on").executes(context -> {
                         MvexRenderer.setEnabled(true);
-                        context.getSource().sendSuccess(() -> Component.literal("phi gfx: ON (Partition 1 118+1 pure 512-bit MVEX renderer)"), false);
+                        context.getSource().sendSuccess(() -> Component.literal("phi gfx: ON (Partition 1 118+1 pure 512-bit MVEX renderer, scale=" + MvexRenderer.getScaleDiv() + "x)"), false);
                         return 1;
                     }))
                     .then(Commands.literal("off").executes(context -> {
                         MvexRenderer.setEnabled(false);
                         context.getSource().sendSuccess(() -> Component.literal("phi gfx: OFF"), false);
+                        return 1;
+                    }))
+                    .then(Commands.literal("native").executes(context -> {
+                        MvexRenderer.setScaleDiv(1);
+                        context.getSource().sendSuccess(() -> Component.literal("phi gfx: native 1x resolution (strictly 16-aligned)"), false);
+                        return 1;
+                    }))
+                    .then(Commands.literal("half").executes(context -> {
+                        MvexRenderer.setScaleDiv(2);
+                        context.getSource().sendSuccess(() -> Component.literal("phi gfx: fast 2x AVX2+F16C upscale mode (~80-110 FPS on 1080p)"), false);
                         return 1;
                     }))
                     .then(Commands.literal("stats").executes(context -> {

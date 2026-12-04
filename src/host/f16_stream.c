@@ -11,12 +11,24 @@
 #define _GNU_SOURCE
 #include "f16_stream.h"
 #include <immintrin.h>
+#include <linux/futex.h>
 #include <pthread.h>
 #include <sched.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/syscall.h>
 #include <unistd.h>
+
+static inline void f16s_futex_wait(uint32_t *addr, uint32_t expected)
+{
+    syscall(SYS_futex, addr, FUTEX_WAIT_PRIVATE, expected, NULL, NULL, 0);
+}
+
+static inline void f16s_futex_wake(uint32_t *addr)
+{
+    syscall(SYS_futex, addr, FUTEX_WAKE_PRIVATE, 1, NULL, NULL, 0);
+}
 
 /* ================================================================ VEX-SSE3 + AVX2 + FMA3 + F16C KERNELS */
 
@@ -327,17 +339,20 @@ void f16s_unpack_soa4_f16_to_aos4_avx2(float *dst_xyzw,
 /* ================================================================ 8-PHYSICAL-CORE LOCK-FREE WORKER POOL */
 
 enum f16s_task_op {
-    F16S_TASK_NONE      = 0,
-    F16S_TASK_PACK      = 1,
-    F16S_TASK_UNPACK    = 2,
-    F16S_TASK_HDR_RGBA8 = 3,
-    F16S_TASK_STOP      = 4
+    F16S_TASK_NONE            = 0,
+    F16S_TASK_PACK            = 1,
+    F16S_TASK_UNPACK          = 2,
+    F16S_TASK_HDR_RGBA8       = 3,
+    F16S_TASK_HDR_RGBA8_SCALE = 4,
+    F16S_TASK_STOP            = 5
 };
 
 struct f16s_worker_slot {
     /* Cache-line isolated per-worker mailbox (64B aligned -> zero false sharing!) */
     uint64_t epoch;
     uint64_t done_epoch;
+    uint32_t futex_ep;
+    uint32_t sleeping;
     uint32_t op;
     int      non_temporal;
     int      tonemap;
@@ -347,11 +362,13 @@ struct f16s_worker_slot {
     const void *src2;
     const void *src3;
     size_t   count;
+    uint32_t src_w, src_h, dst_w, dst_h;
+    uint32_t dst_y0, dst_y1;
     int      want_sum;
     float    partial_sum;
     uint32_t cpu_id;
     pthread_t tid;
-    uint8_t  pad[32];
+    uint8_t  pad[64];
 } __attribute__((aligned(64)));
 
 struct f16s_image_slot {
@@ -468,12 +485,97 @@ void f16s_hdr_f16_to_rgba8_avx2(uint32_t *dst_rgba, const uint16_t *src_r, const
         float cr = _mm_cvtss_f32(_mm_cvtph_ps(_mm_cvtsi32_si128((int)src_r[i]))) * exposure;
         float cg = _mm_cvtss_f32(_mm_cvtph_ps(_mm_cvtsi32_si128((int)src_g[i]))) * exposure;
         float cb = _mm_cvtss_f32(_mm_cvtph_ps(_mm_cvtsi32_si128((int)src_b[i]))) * exposure;
-        if (cr < 0.0f) cr = 0.0f; if (cr > 1.0f) cr = 1.0f;
-        if (cg < 0.0f) cg = 0.0f; if (cg > 1.0f) cg = 1.0f;
-        if (cb < 0.0f) cb = 0.0f; if (cb > 1.0f) cb = 1.0f;
+        if (cr < 0.0f) cr = 0.0f;
+        if (cr > 1.0f) cr = 1.0f;
+        if (cg < 0.0f) cg = 0.0f;
+        if (cg > 1.0f) cg = 1.0f;
+        if (cb < 0.0f) cb = 0.0f;
+        if (cb > 1.0f) cb = 1.0f;
         dst_rgba[i] = 0xFF000000u | ((uint32_t)(cb * 255.0f) << 16) | ((uint32_t)(cg * 255.0f) << 8) | (uint32_t)(cr * 255.0f);
     }
     if (use_nt) _mm_sfence();
+}
+
+static void f16s_hdr_f16_to_rgba8_scale_rows(uint32_t *dst_rgba,
+                                             const uint16_t *src_r, const uint16_t *src_g, const uint16_t *src_b,
+                                             uint32_t src_w, uint32_t src_h, uint32_t dst_w, uint32_t dst_h,
+                                             uint32_t y0, uint32_t y1, float exposure, int tonemap, int non_temporal)
+{
+    uint32_t row_buf[4096];
+    if (src_w == 0u || src_h == 0u || dst_w == 0u || dst_h == 0u || src_w > 4096u) return;
+    const uint32_t exact_2x = (dst_w == src_w * 2u) ? 1u : 0u;
+    const uint32_t exact_1x = (dst_w == src_w) ? 1u : 0u;
+    const uint64_t x_step = ((uint64_t)src_w << 16) / (uint64_t)dst_w;
+    uint32_t last_sy = UINT32_MAX;
+    uint32_t *last_dst_row = NULL;
+
+    for (uint32_t dy = y0; dy < y1; dy++) {
+        uint32_t sy = (uint32_t)(((uint64_t)dy * (uint64_t)src_h) / (uint64_t)dst_h);
+        if (sy >= src_h) sy = src_h - 1u;
+        uint32_t *drow = dst_rgba + (size_t)dy * (size_t)dst_w;
+
+        if (sy == last_sy && last_dst_row != NULL) {
+            memcpy(drow, last_dst_row, (size_t)dst_w * 4u);
+            continue;
+        }
+        const size_t soff = (size_t)sy * (size_t)src_w;
+        if (exact_1x) {
+            f16s_hdr_f16_to_rgba8_avx2(drow, src_r + soff, src_g + soff, src_b + soff,
+                                       src_w, exposure, tonemap, non_temporal);
+        } else {
+            f16s_hdr_f16_to_rgba8_avx2(row_buf, src_r + soff, src_g + soff, src_b + soff,
+                                       src_w, exposure, tonemap, 0);
+            if (exact_2x) {
+                uint32_t sx = 0;
+                for (; sx + 8u <= src_w; sx += 8u) {
+                    __m256i v = _mm256_loadu_si256((const __m256i *)(row_buf + sx));
+                    __m256i lo = _mm256_unpacklo_epi32(v, v); /* [p0 p0 p1 p1 | p4 p4 p5 p5] */
+                    __m256i hi = _mm256_unpackhi_epi32(v, v); /* [p2 p2 p3 p3 | p6 p6 p7 p7] */
+                    __m256i o0 = _mm256_permute2x128_si256(lo, hi, 0x20); /* p0 p0 p1 p1 p2 p2 p3 p3 */
+                    __m256i o1 = _mm256_permute2x128_si256(lo, hi, 0x31); /* p4 p4 p5 p5 p6 p6 p7 p7 */
+                    _mm256_storeu_si256((__m256i *)(drow + sx * 2u + 0u), o0);
+                    _mm256_storeu_si256((__m256i *)(drow + sx * 2u + 8u), o1);
+                }
+                for (; sx < src_w; sx++) {
+                    uint32_t px = row_buf[sx];
+                    drow[sx * 2u + 0u] = px;
+                    drow[sx * 2u + 1u] = px;
+                }
+            } else {
+                uint64_t xf = 0;
+                for (uint32_t dx = 0; dx < dst_w; dx++) {
+                    uint32_t sx = (uint32_t)(xf >> 16);
+                    if (sx >= src_w) sx = src_w - 1u;
+                    drow[dx] = row_buf[sx];
+                    xf += x_step;
+                }
+            }
+        }
+        last_sy = sy;
+        last_dst_row = drow;
+    }
+}
+
+static inline void f16s_wake_worker(struct f16s_worker_slot *w, uint64_t next_ep)
+{
+    __atomic_store_n(&w->epoch, next_ep, __ATOMIC_RELEASE);
+    __atomic_store_n(&w->futex_ep, (uint32_t)next_ep, __ATOMIC_SEQ_CST);
+    if (__atomic_load_n(&w->sleeping, __ATOMIC_ACQUIRE) != 0u) {
+        f16s_futex_wake(&w->futex_ep);
+    }
+}
+
+static inline void f16s_wait_worker_done(struct f16s_worker_slot *w, uint64_t target)
+{
+    unsigned spins = 0;
+    while (__atomic_load_n(&w->done_epoch, __ATOMIC_ACQUIRE) < target) {
+        if (spins < 256u) {
+            _mm_pause();
+        } else {
+            sched_yield();
+        }
+        spins++;
+    }
 }
 
 static void *f16s_worker_main(void *arg)
@@ -488,15 +590,19 @@ static void *f16s_worker_main(void *arg)
     for (;;) {
         uint64_t ep = __atomic_load_n(&w->epoch, __ATOMIC_ACQUIRE);
         if (ep == seen) {
-            /* Hybrid low-latency spin -> yield (0 mutex contention, sub-us wakeup) */
-            for (int sp = 0; sp < 4096; sp++) {
+            /* Brief 32-pause window (~0.5 us) for back-to-back bursts, then true 0% CPU futex sleep */
+            for (int sp = 0; sp < 32; sp++) {
                 _mm_pause();
                 ep = __atomic_load_n(&w->epoch, __ATOMIC_ACQUIRE);
                 if (ep != seen) break;
             }
             if (ep == seen) {
-                struct timespec ts = { 0, 50000 }; /* 50 us idle backoff */
-                nanosleep(&ts, NULL);
+                __atomic_store_n(&w->sleeping, 1u, __ATOMIC_SEQ_CST);
+                ep = __atomic_load_n(&w->epoch, __ATOMIC_ACQUIRE);
+                if (ep == seen) {
+                    f16s_futex_wait(&w->futex_ep, (uint32_t)seen);
+                }
+                __atomic_store_n(&w->sleeping, 0u, __ATOMIC_RELAXED);
                 continue;
             }
         }
@@ -519,6 +625,11 @@ static void *f16s_worker_main(void *arg)
             f16s_hdr_f16_to_rgba8_avx2((uint32_t *)w->dst, (const uint16_t *)w->src,
                                        (const uint16_t *)w->src2, (const uint16_t *)w->src3,
                                        w->count, w->scale, w->tonemap, w->non_temporal);
+        } else if (op == F16S_TASK_HDR_RGBA8_SCALE) {
+            f16s_hdr_f16_to_rgba8_scale_rows((uint32_t *)w->dst, (const uint16_t *)w->src,
+                                             (const uint16_t *)w->src2, (const uint16_t *)w->src3,
+                                             w->src_w, w->src_h, w->dst_w, w->dst_h,
+                                             w->dst_y0, w->dst_y1, w->scale, w->tonemap, w->non_temporal);
         }
         w->partial_sum = psum;
         __atomic_store_n(&w->done_epoch, seen, __ATOMIC_RELEASE);
@@ -556,7 +667,7 @@ void f16s_pool_destroy(struct f16s_pool *pool)
     for (uint32_t i = 0; i < pool->n_workers; i++) {
         struct f16s_worker_slot *w = &pool->workers[i];
         w->op = F16S_TASK_STOP;
-        __atomic_store_n(&w->epoch, w->epoch + 1u, __ATOMIC_RELEASE);
+        f16s_wake_worker(w, w->epoch + 1u);
     }
     for (uint32_t i = 0; i < pool->n_workers; i++) {
         pthread_join(pool->workers[i].tid, NULL);
@@ -618,16 +729,14 @@ static void f16s_dispatch_striped(struct f16s_pool *pool, uint32_t op, void *dst
         w->want_sum = (out_sum != NULL);
         uint64_t next_ep = w->epoch + 1u;
         targets[i] = next_ep;
-        __atomic_store_n(&w->epoch, next_ep, __ATOMIC_RELEASE);
+        f16s_wake_worker(w, next_ep);
         launched++;
     }
 
     float total_sum = 0.0f;
     for (uint32_t i = 0; i < launched; i++) {
         struct f16s_worker_slot *w = &pool->workers[i];
-        while (__atomic_load_n(&w->done_epoch, __ATOMIC_ACQUIRE) < targets[i]) {
-            _mm_pause();
-        }
+        f16s_wait_worker_done(w, targets[i]);
         if (out_sum) total_sum += w->partial_sum;
     }
     if (out_sum) *out_sum = total_sum;
@@ -678,16 +787,66 @@ void f16s_hdr_f16_to_rgba8_parallel(struct f16s_pool *pool, uint32_t *dst_rgba,
         w->want_sum = 0;
         uint64_t next_ep = w->epoch + 1u;
         targets[i] = next_ep;
-        __atomic_store_n(&w->epoch, next_ep, __ATOMIC_RELEASE);
+        f16s_wake_worker(w, next_ep);
         launched++;
     }
     for (uint32_t i = 0; i < launched; i++) {
-        struct f16s_worker_slot *w = &pool->workers[i];
-        while (__atomic_load_n(&w->done_epoch, __ATOMIC_ACQUIRE) < targets[i]) {
-            _mm_pause();
-        }
+        f16s_wait_worker_done(&pool->workers[i], targets[i]);
     }
     __atomic_add_fetch(&pool->stat_unpack_elems, (uint64_t)n_pixels * 3ULL, __ATOMIC_RELAXED);
+}
+
+void f16s_hdr_f16_to_rgba8_scale_parallel(struct f16s_pool *pool, uint32_t *dst_rgba,
+                                          const uint16_t *src_r, const uint16_t *src_g, const uint16_t *src_b,
+                                          uint32_t src_w, uint32_t src_h, uint32_t dst_w, uint32_t dst_h,
+                                          float exposure, int tonemap, int non_temporal)
+{
+    if (src_w == 0u || src_h == 0u || dst_w == 0u || dst_h == 0u) return;
+    if (src_w == dst_w && src_h == dst_h) {
+        f16s_hdr_f16_to_rgba8_parallel(pool, dst_rgba, src_r, src_g, src_b,
+                                       (size_t)dst_w * (size_t)dst_h, exposure, tonemap, non_temporal);
+        return;
+    }
+    if (!pool || pool->n_workers <= 1u || dst_h < 16u) {
+        f16s_hdr_f16_to_rgba8_scale_rows(dst_rgba, src_r, src_g, src_b,
+                                         src_w, src_h, dst_w, dst_h, 0u, dst_h,
+                                         exposure, tonemap, non_temporal);
+        return;
+    }
+    const uint32_t nw = pool->n_workers;
+    const uint32_t rows_per = (dst_h + nw - 1u) / nw;
+    uint32_t launched = 0;
+    uint64_t targets[F16S_MAX_WORKERS];
+    for (uint32_t i = 0; i < nw; i++) {
+        uint32_t y0 = i * rows_per;
+        if (y0 >= dst_h) break;
+        uint32_t y1 = y0 + rows_per;
+        if (y1 > dst_h) y1 = dst_h;
+        struct f16s_worker_slot *w = &pool->workers[i];
+        w->op = F16S_TASK_HDR_RGBA8_SCALE;
+        w->non_temporal = non_temporal;
+        w->tonemap = tonemap;
+        w->scale = exposure;
+        w->dst = dst_rgba;
+        w->src = src_r;
+        w->src2 = src_g;
+        w->src3 = src_b;
+        w->src_w = src_w;
+        w->src_h = src_h;
+        w->dst_w = dst_w;
+        w->dst_h = dst_h;
+        w->dst_y0 = y0;
+        w->dst_y1 = y1;
+        w->want_sum = 0;
+        uint64_t next_ep = w->epoch + 1u;
+        targets[i] = next_ep;
+        f16s_wake_worker(w, next_ep);
+        launched++;
+    }
+    for (uint32_t i = 0; i < launched; i++) {
+        f16s_wait_worker_done(&pool->workers[i], targets[i]);
+    }
+    __atomic_add_fetch(&pool->stat_unpack_elems, (uint64_t)src_w * (uint64_t)src_h * 3ULL, __ATOMIC_RELAXED);
 }
 
 /* ================================================================ LOCK-FREE 4-IMAGE OUT-OF-ORDER RING */
