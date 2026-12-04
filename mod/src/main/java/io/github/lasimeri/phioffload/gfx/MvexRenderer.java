@@ -138,25 +138,21 @@ public final class MvexRenderer {
         volOx = Integer.MIN_VALUE;
     }
 
-    private static boolean ensureCard() {
+    private static void ensureCard() {
         if (gfxCard != null) {
-            return true;
+            return;
         }
         String lib = NativeLib.path();
         if (lib == null) {
-            lastStatus = "mvex-gfx: libpvc.so missing (" + NativeLib.why() + ")";
-            enabled = false;
-            return false;
+            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; libpvc.so missing (" + NativeLib.why() + ")");
         }
         try {
             gfxCard = Pvc.openAt(lib, WINDOW, Pvc.GFX_CTRL_OFF);
-            lastStatus = "mvex-gfx: live on Partition 1 (118+1 MVEX cores 30..59, -W 16384)";
-            return true;
+            lastStatus = "mvex-gfx: FORCED ON Partition 1 (118+1 MVEX cores 30..59, -W 16384, GPU fallback DISABLED)";
+            LOG.info("phioffload-gfx: {}", lastStatus);
         } catch (RuntimeException e) {
-            lastStatus = "mvex-gfx: Partition 1 worker unavailable (" + e.getMessage() + ")";
-            LOG.warn("phioffload-gfx: disabling MVEX renderer: {}", e.getMessage());
-            enabled = false;
-            return false;
+            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; Partition 1 worker unavailable at "
+                + WINDOW + " ctrlOff=" + Pvc.GFX_CTRL_OFF + ": " + e.getMessage(), e);
         }
     }
 
@@ -261,7 +257,8 @@ public final class MvexRenderer {
 
     /**
      * Called from GameRendererMvex at HEAD of GameRenderer.renderLevel().
-     * Returns true when KNC Partition 1 rendered and blitted the frame (skipping GPU 3D world passes).
+     * When enabled inside a loaded ClientLevel, GPU fallback is DISABLED: any fault throws
+     * IllegalStateException so Minecraft writes a full crash report instead of silently using the GPU.
      */
     public static boolean renderLevel(GameRenderer gr) {
         activeThisFrame = false;
@@ -275,29 +272,26 @@ public final class MvexRenderer {
         }
         Camera cam = gr.mainCamera();
         if (cam == null || !cam.isInitialized()) {
-            return false;
+            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; mainCamera is null or uninitialized (cam=" + cam + ")");
         }
         RenderTarget target = gr.mainRenderTarget();
         if (target == null || target.getColorTexture() == null) {
-            return false;
+            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; mainRenderTarget or colorTexture is null (target=" + target + ")");
         }
         GpuTexture colorTex = target.getColorTexture();
         if (colorTex.isClosed()
             || (colorTex.usage() & GpuTexture.USAGE_COPY_DST) == 0
             || colorTex.getFormat().componentType() != GpuFormat.ComponentType.UNORM_8) {
-            lastStatus = "mvex-gfx: incompatible MainRenderTarget format/usage (" + colorTex.getFormat() + ", usage=" + colorTex.usage() + ")";
-            LOG.warn("phioffload-gfx: {}", lastStatus);
-            enabled = false;
-            return false;
+            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; incompatible MainRenderTarget format="
+                + colorTex.getFormat() + " usage=" + colorTex.usage() + " closed=" + colorTex.isClosed()
+                + " label=" + colorTex.getLabel());
         }
-        if (!ensureCard()) {
-            return false;
-        }
+        ensureCard();
 
         int tw = colorTex.getWidth(0);
         int th = colorTex.getHeight(0);
         if (tw < 16 || th < 16) {
-            return false;
+            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; invalid MainRenderTarget dims " + tw + "x" + th);
         }
         /* Strictly 16-aligned KNC Partition 1 render resolution (NEVER 1080! max 1920x1072 -> 0 status=-4 ever) */
         int effScale = (scaleDiv >= 2 && (tw > 1280 || th > 720)) ? 2 : 1;
@@ -363,12 +357,10 @@ public final class MvexRenderer {
         long seq = gfxCard.ringSubmit(slot, Pvc.K_MC_GFX, 119, 65536L, outLen, outOff, reqOff, reqLen);
         Pvc.Reply rep = gfxCard.ringWait(slot, seq, 2.0);
         if (rep.status() != 0) {
-            if (rep.status() != lastErrStatus) {
-                lastErrStatus = rep.status();
-                lastStatus = "mvex-gfx: K_MC_GFX error status=" + rep.status() + " (" + rw + "x" + rh + " req=" + reqLen + " out=" + outLen + ")";
-                LOG.warn("phioffload-gfx: {}", lastStatus);
-            }
-            return false;
+            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; K_MC_GFX failed status=" + rep.status()
+                + " knc=" + rw + "x" + rh + " win=" + tw + "x" + th
+                + " reqLen=" + reqLen + " outLen=" + outLen + " slices=" + rep.slices()
+                + " slot=" + slot + " seq=" + seq);
         }
         lastErrStatus = 0;
 
@@ -388,6 +380,12 @@ public final class MvexRenderer {
         lastCompMs = rep.computeNs() / 1e6;
         lastTonemapMs = (tTm1 - tTm0) / 1e6;
         lastTotalMs = (System.nanoTime() - tStart) / 1e6;
+        if (totalFrames == 1L) {
+            LOG.info("phioffload-gfx: FIRST LIVE MVEX FRAME BLITTED! knc={}x{} -> win={}x{} vox={} comp={}ms 8c_tm={}ms tot={}ms tex={} usage={}",
+                rw, rh, tw, th, lastNonZeroVoxels,
+                String.format("%.2f", lastCompMs), String.format("%.3f", lastTonemapMs), String.format("%.2f", lastTotalMs),
+                colorTex.getFormat(), colorTex.usage());
+        }
         if ((totalFrames & 15L) == 0L) {
             lastAvgLanes = gfxCard.readPmu().avgActiveLanes();
         }

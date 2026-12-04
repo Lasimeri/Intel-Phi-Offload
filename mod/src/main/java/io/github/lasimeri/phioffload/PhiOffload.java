@@ -109,7 +109,8 @@ public final class PhiOffload implements ModInitializer {
         Thread writer = new Thread(PhiOffload::writeForever, "phioffload-profile-writer");
         writer.setDaemon(true);
         writer.start();
-        LOG.info("phioffload 0.12.0 (Dual 118+1 KNC: MC cores 0..29 + Pure 512-bit MVEX F16-via-F32 GFX Renderer cores 30..59 [/phi gfx on|off|stats], Host 8-Core F16C Streamer, 256 MiB Thin Ring): offload mode {}, {}; view distance limit {}; {}; density volumes from the card: {}; the profile goes to {} in the game folder",
+        LOG.info("phioffload 0.12.0 (Dual 118+1 KNC: MC cores 0..29 + Pure 512-bit MVEX F16-via-F32 GFX Renderer cores 30..59 [gfx={}, GPU fallback DISABLED]): offload mode {}, {}; view distance limit {}; {}; density volumes from the card: {}; the profile goes to {} in the game folder",
+            MvexRenderer.isEnabled() ? "FORCED ON" : "off",
             Offload.mode().name().toLowerCase(Locale.ROOT),
             Offload.hostFallback() ? "fallback to the host's code allowed" : "the host waits for the card, no fallback to its own code",
             Limits.maxViewDistance(), Recorder.state(), DensityCard.selfTest() == null ? "no (" + DensityCard.why() + ")" : "yes", PROFILE_FILE);
@@ -147,7 +148,7 @@ public final class PhiOffload implements ModInitializer {
                 throw new IllegalArgumentException("fallback=" + fallback);
             }
             Offload.configure(Offload.Mode.valueOf(p.getProperty("offload", "check").trim().toUpperCase(Locale.ROOT)), fallback.equals("host"));
-            MvexRenderer.setEnabled("on".equalsIgnoreCase(p.getProperty("gfx", "off").trim()));
+            MvexRenderer.setEnabled("on".equalsIgnoreCase(p.getProperty("gfx", fallback.equals("off") ? "on" : "off").trim()));
         } catch (IOException | IllegalArgumentException e) {
             LOG.warn("phioffload: {} is unreadable or holds a value it does not know; the offload stays off, the view distance limit 32", file, e);
             Offload.configure(Offload.Mode.OFF, true);
