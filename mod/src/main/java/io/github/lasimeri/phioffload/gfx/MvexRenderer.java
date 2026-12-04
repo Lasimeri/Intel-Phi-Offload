@@ -174,23 +174,29 @@ public final class MvexRenderer {
         WORLD.reset();
     }
 
-    private static void ensureCard() {
-        if (gfxCard != null) return;
+    private static boolean ensureCard() {
+        if (gfxCard != null) return true;
         String lib = NativeLib.path();
         if (lib == null) {
-            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; libpvc.so missing (" + NativeLib.why() + ")");
+            lastStatus = "mvex-gfx: disabled (libpvc.so missing: " + NativeLib.why() + "; falling back to GPU)";
+            LOG.warn("phioffload-gfx: {}", lastStatus);
+            setEnabled(false);
+            return false;
         }
         try {
             gfxCard = Pvc.openAt(lib, WINDOW, Pvc.GFX_CTRL_OFF);
-            lastStatus = "mvex-gfx: FORCED ON Partition 1 (118+1 MVEX cores 30..59, 6-Stage Unified Engine, GPU fallback DISABLED)";
+            lastStatus = "mvex-gfx: ON Partition 1 (118+1 MVEX cores 30..59, optional Lux v1.2 MVEX Engine)";
             LOG.info("phioffload-gfx: {}", lastStatus);
+            return true;
         } catch (RuntimeException e) {
-            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; Partition 1 worker unavailable at "
-                + WINDOW + " ctrlOff=" + Pvc.GFX_CTRL_OFF + ": " + e.getMessage(), e);
+            lastStatus = "mvex-gfx: disabled (Partition 1 unavailable at " + WINDOW + ": " + e.getMessage() + "; falling back to GPU)";
+            LOG.warn("phioffload-gfx: {}", lastStatus);
+            setEnabled(false);
+            return false;
         }
     }
 
-    /** Called from GameRendererMvex at HEAD of GameRenderer.renderLevel(). Zero GPU 3D passes! */
+    /** Called from GameRendererMvex at HEAD of GameRenderer.renderLevel(). Returns false immediately when disabled (default). */
     public static boolean renderLevel(GameRenderer gr) {
         activeThisFrame = false;
         if (!enabled) return false;
@@ -200,27 +206,20 @@ public final class MvexRenderer {
         if (level == null) return false;
 
         Camera cam = gr.mainCamera();
-        if (cam == null || !cam.isInitialized()) {
-            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; mainCamera null or uninitialized");
-        }
+        if (cam == null || !cam.isInitialized()) return false;
         RenderTarget target = gr.mainRenderTarget();
-        if (target == null || target.getColorTexture() == null) {
-            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; mainRenderTarget null");
-        }
+        if (target == null || target.getColorTexture() == null) return false;
         GpuTexture colorTex = target.getColorTexture();
         if (colorTex.isClosed()
             || (colorTex.usage() & GpuTexture.USAGE_COPY_DST) == 0
             || colorTex.getFormat().componentType() != GpuFormat.ComponentType.UNORM_8) {
-            throw new IllegalStateException("mvex-gfx: GPU fallback disabled; incompatible MainRenderTarget format="
-                + colorTex.getFormat() + " usage=" + colorTex.usage());
+            return false;
         }
-        ensureCard();
+        if (!ensureCard()) return false;
 
         int tw = colorTex.getWidth(0);
         int th = colorTex.getHeight(0);
-        if (tw < 16 || th < 16) {
-            throw new IllegalStateException("mvex-gfx: invalid MainRenderTarget dims " + tw + "x" + th);
-        }
+        if (tw < 16 || th < 16) return false;
         int effScale = (scaleDiv >= 2 && (tw > 1280 || th > 720)) ? 2 : 1;
         int rw = Math.max(16, Math.min(1920, (tw / effScale) & ~15));
         int rh = Math.max(16, Math.min(1072, (th / effScale) & ~15));
@@ -455,8 +454,9 @@ public final class MvexRenderer {
         long seq = gfxCard.ringSubmit(slot, Pvc.K_MC_GFX, 119, scratchBytes, outLen, outOff, reqOff, reqLen);
         Pvc.Reply rep = gfxCard.ringWait(slot, seq, 5.0);
         if (rep.status() != 0) {
-            throw new IllegalStateException("mvex-gfx: GFX_OP_UNIFIED_SCENE failed status=" + rep.status()
-                + " knc=" + rw + "x" + rh + " quads=" + ov.nQuads() + " parts=" + ov.nParts());
+            LOG.warn("phioffload-gfx: GFX_OP_UNIFIED_SCENE failed status={} knc={}x{} -> falling back to GPU this frame",
+                rep.status(), rw, rh);
+            return false;
         }
 
         /* Stage 6: 8-Physical-Core Pure-VEX Lux_v1.2 Post-Processor (Bloom + Auto-Exposure + TonemapPrism2024 + Vignette + IEC sRGB + ColorGrade + Sharpen2 + 2x Upscale) */

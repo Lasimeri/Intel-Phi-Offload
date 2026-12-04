@@ -142,8 +142,8 @@ public final class PhiOffload implements ModInitializer {
         Thread writer = new Thread(PhiOffload::writeForever, "phioffload-profile-writer");
         writer.setDaemon(true);
         writer.start();
-        LOG.info("phioffload 0.12.0 (Dual 118+1 KNC: MC cores 0..29 + Pure 512-bit MVEX F16-via-F32 GFX Renderer cores 30..59 [gfx={}, GPU fallback DISABLED]): offload mode {}, {}; view distance limit {}; {}; density volumes from the card: {}; the profile goes to {} in the game folder",
-            MvexRenderer.isEnabled() ? "FORCED ON" : "off",
+        LOG.info("phioffload 0.12.0 (Dual 118+1 KNC: MC cores 0..29 + optional MVEX GFX Renderer cores 30..59 [gfx={}, toggle via /phi gfx on|off]): offload mode {}, {}; view distance limit {}; {}; density volumes from the card: {}; the profile goes to {} in the game folder",
+            MvexRenderer.isEnabled() ? "ON" : "off (GPU/Iris native)",
             Offload.mode().name().toLowerCase(Locale.ROOT),
             Offload.hostFallback() ? "fallback to the host's code allowed" : "the host waits for the card, no fallback to its own code",
             Limits.maxViewDistance(), Recorder.state(), DensityCard.selfTest() == null ? "no (" + DensityCard.why() + ")" : "yes", PROFILE_FILE);
@@ -169,7 +169,9 @@ public final class PhiOffload implements ModInitializer {
                     "#         fill runs on the host; a card that is late or unreachable makes generation stand still until it answers",
                     "fallback=host",
                     "# maxViewDistance: the view distance the server accepts, 32 (the game's limit) to 124",
-                    "maxViewDistance=32"));
+                    "maxViewDistance=32",
+                    "# gfx = off | on: optional Card 0 Partition 1 MVEX renderer (default off; toggle in-game with /phi gfx on|off)",
+                    "gfx=off"));
             }
             Properties p = new Properties();
             try (Reader in = Files.newBufferedReader(file)) {
@@ -181,7 +183,7 @@ public final class PhiOffload implements ModInitializer {
                 throw new IllegalArgumentException("fallback=" + fallback);
             }
             Offload.configure(Offload.Mode.valueOf(p.getProperty("offload", "check").trim().toUpperCase(Locale.ROOT)), fallback.equals("host"));
-            MvexRenderer.setEnabled("on".equalsIgnoreCase(p.getProperty("gfx", fallback.equals("off") ? "on" : "off").trim()));
+            MvexRenderer.setEnabled("on".equalsIgnoreCase(p.getProperty("gfx", "off").trim()));
         } catch (IOException | IllegalArgumentException e) {
             LOG.warn("phioffload: {} is unreadable or holds a value it does not know; the offload stays off, the view distance limit 32", file, e);
             Offload.configure(Offload.Mode.OFF, true);
