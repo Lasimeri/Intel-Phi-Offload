@@ -91,6 +91,10 @@ public final class MvexRenderer {
         return activeThisFrame;
     }
 
+    public static long totalFrames() {
+        return totalFrames;
+    }
+
     public static synchronized void setScaleDiv(int div) {
         scaleDiv = (div <= 1) ? 1 : 2;
     }

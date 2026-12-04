@@ -16,7 +16,8 @@
 		"SmearedPerlinNoiseTrace"
 	],
 	"client": [
-		"GameRendererMvex"
+		"GameRendererMvex",
+		"LevelRendererMvex"
 	],
 	"injectors": {
 		"defaultRequire": 1

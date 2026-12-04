@@ -83,6 +83,7 @@ public final class Pvc implements AutoCloseable {
 
     private static volatile MemorySegment sharedF16Pool = MemorySegment.NULL;
     private static final Object F16_POOL_LOCK = new Object();
+    private static final ReentrantLock F16_DISPATCH_LOCK = new ReentrantLock();
 
     private Pvc(Arena arena, MemorySegment handle, MemorySegment window, MethodHandle call, MethodHandle callLocked,
         MethodHandle ringSubmit, MethodHandle ringPoll, MethodHandle ringWait, MethodHandle readPmu,
@@ -301,10 +302,13 @@ public final class Pvc implements AutoCloseable {
 
     /** Unpacks count FP16 lanes from srcF16 into dstF32 via the shared 8-physical-core AVX2+FMA3+VEX-SSE3+F16C pool. */
     public void unpackF16(MemorySegment dstF32, MemorySegment srcF16, long count) {
+        F16_DISPATCH_LOCK.lock();
         try {
             f16Unpack.invokeExact(sharedF16Pool, dstF32, srcF16, count, 1.0f, 0.0f, 0, MemorySegment.NULL);
         } catch (Throwable t) {
             throw new IllegalStateException(t);
+        } finally {
+            F16_DISPATCH_LOCK.unlock();
         }
     }
 
@@ -312,11 +316,14 @@ public final class Pvc implements AutoCloseable {
     @SuppressWarnings("restricted")
     public void hdrF16ToRgba8(long dstRgbaPtr, MemorySegment srcR, MemorySegment srcG, MemorySegment srcB,
                               long nPixels, float exposure, boolean tonemap) {
+        F16_DISPATCH_LOCK.lock();
         try {
             MemorySegment dst = MemorySegment.ofAddress(dstRgbaPtr).reinterpret(nPixels * 4L);
             f16HdrToRgba8.invokeExact(sharedF16Pool, dst, srcR, srcG, srcB, nPixels, exposure, tonemap ? 1 : 0, 0);
         } catch (Throwable t) {
             throw new IllegalStateException(t);
+        } finally {
+            F16_DISPATCH_LOCK.unlock();
         }
     }
 
@@ -324,12 +331,15 @@ public final class Pvc implements AutoCloseable {
     @SuppressWarnings("restricted")
     public void hdrF16ToRgba8Scaled(long dstRgbaPtr, MemorySegment srcR, MemorySegment srcG, MemorySegment srcB,
                                     int srcW, int srcH, int dstW, int dstH, float exposure, boolean tonemap) {
+        F16_DISPATCH_LOCK.lock();
         try {
             MemorySegment dst = MemorySegment.ofAddress(dstRgbaPtr).reinterpret((long) dstW * (long) dstH * 4L);
             f16HdrToRgba8Scale.invokeExact(sharedF16Pool, dst, srcR, srcG, srcB, srcW, srcH, dstW, dstH,
                 exposure, tonemap ? 1 : 0, 0);
         } catch (Throwable t) {
             throw new IllegalStateException(t);
+        } finally {
+            F16_DISPATCH_LOCK.unlock();
         }
     }
 

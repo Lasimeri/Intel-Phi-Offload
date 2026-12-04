@@ -21,9 +21,12 @@ public final class Recorder {
         if (recording != null) {
             return;
         }
+        boolean wantCpuTime = Boolean.getBoolean("phioffload.jfr.cputime");
         try {
-            recording = open(true);
-            state = "flight recorder: sampling Java stacks every 10 ms, with CPU-time samples";
+            recording = open(wantCpuTime);
+            state = wantCpuTime
+                ? "flight recorder: sampling Java stacks every 10 ms, with CPU-time samples"
+                : "flight recorder: sampling Java stacks every 10 ms (jdk.CPUTimeSample disabled for JDK 25 ZGC stability)";
         } catch (RuntimeException | LinkageError first) {
             try {
                 recording = open(false);
