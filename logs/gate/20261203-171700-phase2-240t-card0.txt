@@ -1,0 +1,9 @@
+=== FULL-CARD SCALING 120T (1 loop = 120 Overworld chunks) ===
+[BASE_120T] MT_120T (120 ch): wall=0.252 s | 476.6 ch/s | avg_dens=55.60 ms avg_terr=15.21 ms | PMU inst=656979792 elem=7891793366 avg_lanes=12.01/16
+[OPTA_120T] MT_120T (120 ch): wall=5.338 s | 22.5 ch/s | avg_dens=2637.81 ms avg_terr=967.12 ms | PMU inst=447916926 elem=5354186271 avg_lanes=11.95/16
+[OPTC_120T] MT_120T (120 ch): wall=0.233 s | 514.1 ch/s | avg_dens=46.91 ms avg_terr=13.49 ms | PMU inst=469568970 elem=5700573927 avg_lanes=12.14/16
+=== FULL-CARD SCALING 240T (1 loop = 240 Overworld chunks) ===
+[BASE_240T] MT_240T (240 ch): wall=0.478 s | 502.1 ch/s | avg_dens=91.52 ms avg_terr=24.11 ms | PMU inst=1313959584 elem=15788802189 avg_lanes=12.02/16
+[OPTA_240T] MT_240T (240 ch): wall=0.467 s | 514.1 ch/s | avg_dens=78.30 ms avg_terr=21.86 ms | PMU inst=895833852 elem=10713605405 avg_lanes=11.96/16
+[OPTC_240T] MT_240T (240 ch): wall=0.444 s | 540.8 ch/s | avg_dens=79.93 ms avg_terr=21.86 ms | PMU inst=939137940 elem=11406199780 avg_lanes=12.15/16
+147989 root      2d01 ./phi-vpu-worker-mc -v -e 0 -S 0 -R 0 -s 1000 240

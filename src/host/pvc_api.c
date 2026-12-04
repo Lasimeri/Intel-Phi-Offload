@@ -4,13 +4,18 @@
 #include <stdlib.h>
 #include <sys/mman.h>
 
-void *pvc_api_open(const char *path, double ready_timeout_s)
+void *pvc_api_open_at(const char *path, uint64_t ctrl_off, double ready_timeout_s)
 {
     struct pvc *w = malloc(sizeof *w);
     if (!w) return NULL;
-    if (pvc_open(w, path)) { free(w); return NULL; }
+    if (pvc_open_at(w, path, ctrl_off)) { free(w); return NULL; }
     if (pvc_ready(w, ready_timeout_s)) { munmap((void *)w->base, w->len); free(w); return NULL; }
     return w;
+}
+
+void *pvc_api_open(const char *path, double ready_timeout_s)
+{
+    return pvc_api_open_at(path, 0u, ready_timeout_s);
 }
 
 uint8_t *pvc_api_base(void *h) { return (uint8_t *)((struct pvc *)h)->base; }
@@ -34,6 +39,29 @@ int pvc_api_call_locked(void *h, uint32_t kernel, uint32_t threads, uint64_t n, 
 {
     struct vpu_request req = { 0, kernel, threads, n, in_off, out_off, aux_off, aux_len };
     return pvc_exchange(h, req, rep, timeout_s, NULL);
+}
+
+/* 4-slot async ring & live PMU telemetry for Java FFM */
+uint64_t pvc_api_ring_submit(void *h, uint32_t slot, uint32_t kernel, uint32_t threads, uint64_t n, uint64_t in_off,
+                             uint64_t out_off, uint64_t aux_off, uint64_t aux_len)
+{
+    struct vpu_request req = { 0, kernel, threads, n, in_off, out_off, aux_off, aux_len };
+    return pvc_ring_submit(h, slot, req);
+}
+
+int pvc_api_ring_poll(void *h, uint32_t slot, uint64_t seq, struct vpu_reply *rep)
+{
+    return pvc_ring_poll(h, slot, seq, rep);
+}
+
+int pvc_api_ring_wait(void *h, uint32_t slot, uint64_t seq, double timeout_s, struct vpu_reply *rep)
+{
+    return pvc_ring_wait(h, slot, seq, rep, timeout_s, NULL);
+}
+
+void pvc_api_read_pmu(void *h, void *out64)
+{
+    pvc_read_pmu(h, out64);
 }
 
 void pvc_api_close(void *h)

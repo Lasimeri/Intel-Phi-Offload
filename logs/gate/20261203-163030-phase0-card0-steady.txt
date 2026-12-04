@@ -1,0 +1,39 @@
+=== CARD 0 REPEAT 1 ===
+[G1 FP16 roundtrip] tested=65536 std_diff=0 nrngo_diff=0 sNaN_quieted=1022 ctrl=1 [PASS]
+[G2 FP16-load+FP32-FMA] tested=65536 diff=0 ctrl=1 [PASS]
+[G3 PackStore FP16+I32] cases=512 (32 aligns x 16 masks) diff=0 [PASS]
+[G4 Gather/Scatter FP16+U8+I32] elems=1024 diff=0 [PASS]
+[G5 Round+Transcendentals] n=4096 rnd_diff=0 max_err(exp2=7.23e-08 log2=1.10e-07 rcp=7.05e-08 rsqrt=6.83e-08) [PASS]
+[G6 Xoroshiro128++ 16-wide] draws=1048576 diff_long=0 diff_float=0 zero_seed_diff=0 ctrl=1 [PASS]
+PHASE0_GATE: ALL 6 FUNCTIONAL GATES PASS
+[BENCH FP32-FMA] thr=  1 iters=2000000 dt=0.0307s GFLOP/s=16.7 (0.017 TFLOP/s) PMU_VPU_INST=16000018 PMU_LANES=0.00/16
+[BENCH FP32-FMA] thr= 60 iters=2000000 dt=0.0311s GFLOP/s=988.3 (0.988 TFLOP/s) PMU_VPU_INST=960001080 PMU_LANES=16.00/16
+[BENCH FP32-FMA] thr=120 iters=2000000 dt=0.0357s GFLOP/s=1721.1 (1.721 TFLOP/s) PMU_VPU_INST=1920002160 PMU_LANES=16.00/16
+[BENCH FP32-FMA] thr=240 iters=2000000 dt=0.0822s GFLOP/s=1495.6 (1.496 TFLOP/s) PMU_VPU_INST=3840004320 PMU_LANES=16.00/16
+[BENCH FP16-STREAM] thr=240 elems=31457280 reps=40 dt=0.0788s raw_FP16_GB/s=95.8 eff_FP32_equiv_GB/s=191.7
+=== CARD 0 REPEAT 2 ===
+[G1 FP16 roundtrip] tested=65536 std_diff=0 nrngo_diff=0 sNaN_quieted=1022 ctrl=1 [PASS]
+[G2 FP16-load+FP32-FMA] tested=65536 diff=0 ctrl=1 [PASS]
+[G3 PackStore FP16+I32] cases=512 (32 aligns x 16 masks) diff=0 [PASS]
+[G4 Gather/Scatter FP16+U8+I32] elems=1024 diff=0 [PASS]
+[G5 Round+Transcendentals] n=4096 rnd_diff=0 max_err(exp2=7.23e-08 log2=1.10e-07 rcp=7.05e-08 rsqrt=6.83e-08) [PASS]
+[G6 Xoroshiro128++ 16-wide] draws=1048576 diff_long=0 diff_float=0 zero_seed_diff=0 ctrl=1 [PASS]
+PHASE0_GATE: ALL 6 FUNCTIONAL GATES PASS
+[BENCH FP32-FMA] thr=  1 iters=2000000 dt=0.0304s GFLOP/s=16.9 (0.017 TFLOP/s) PMU_VPU_INST=16000018 PMU_LANES=0.00/16
+[BENCH FP32-FMA] thr= 60 iters=2000000 dt=0.0318s GFLOP/s=967.3 (0.967 TFLOP/s) PMU_VPU_INST=960001080 PMU_LANES=16.00/16
+[BENCH FP32-FMA] thr=120 iters=2000000 dt=0.0362s GFLOP/s=1696.7 (1.697 TFLOP/s) PMU_VPU_INST=1920002160 PMU_LANES=16.00/16
+[BENCH FP32-FMA] thr=240 iters=2000000 dt=0.0677s GFLOP/s=1814.5 (1.814 TFLOP/s) PMU_VPU_INST=3840004320 PMU_LANES=16.00/16
+[BENCH FP16-STREAM] thr=240 elems=31457280 reps=40 dt=0.0808s raw_FP16_GB/s=93.5 eff_FP32_equiv_GB/s=186.9
+=== CARD 0 REPEAT 3 ===
+[G1 FP16 roundtrip] tested=65536 std_diff=0 nrngo_diff=0 sNaN_quieted=1022 ctrl=1 [PASS]
+[G2 FP16-load+FP32-FMA] tested=65536 diff=0 ctrl=1 [PASS]
+[G3 PackStore FP16+I32] cases=512 (32 aligns x 16 masks) diff=0 [PASS]
+[G4 Gather/Scatter FP16+U8+I32] elems=1024 diff=0 [PASS]
+[G5 Round+Transcendentals] n=4096 rnd_diff=0 max_err(exp2=7.23e-08 log2=1.10e-07 rcp=7.05e-08 rsqrt=6.83e-08) [PASS]
+[G6 Xoroshiro128++ 16-wide] draws=1048576 diff_long=0 diff_float=0 zero_seed_diff=0 ctrl=1 [PASS]
+PHASE0_GATE: ALL 6 FUNCTIONAL GATES PASS
+[BENCH FP32-FMA] thr=  1 iters=2000000 dt=0.0308s GFLOP/s=16.6 (0.017 TFLOP/s) PMU_VPU_INST=16000018 PMU_LANES=0.00/16
+[BENCH FP32-FMA] thr= 60 iters=2000000 dt=0.0318s GFLOP/s=965.2 (0.965 TFLOP/s) PMU_VPU_INST=960001080 PMU_LANES=16.00/16
+[BENCH FP32-FMA] thr=120 iters=2000000 dt=0.0359s GFLOP/s=1713.0 (1.713 TFLOP/s) PMU_VPU_INST=1920002160 PMU_LANES=16.00/16
+[BENCH FP32-FMA] thr=240 iters=2000000 dt=0.0684s GFLOP/s=1797.3 (1.797 TFLOP/s) PMU_VPU_INST=3840004320 PMU_LANES=16.00/16
+[BENCH FP16-STREAM] thr=240 elems=31457280 reps=40 dt=0.0811s raw_FP16_GB/s=93.1 eff_FP32_equiv_GB/s=186.3

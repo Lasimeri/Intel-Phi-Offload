@@ -12,10 +12,17 @@ root=$(cd "$here/../.." && pwd)
 vpu="$root/wrapper/card/vpu"
 out="$root/out/card/mc"
 obj="$out/obj-worker"
-VCC=${VCC:-$HOME/.cache/intel-phi-llvm-build/llvm/bin/clang}
+if [ -z "${VCC:-}" ]; then
+    if [ -x "$HOME/.cache/intel-phi-llvm-build/llvm/bin/clang" ]; then
+        VCC="$HOME/.cache/intel-phi-llvm-build/llvm/bin/clang"
+    else
+        VCC=$(command -v phiclang || echo "$HOME/.local/bin/phiclang")
+    fi
+fi
 SYS=${PHI_SYSROOT_7120A:-$HOME/.cache/intel-phi-7120a-build/toolchain/sysroot}
 flags=(--target=x86_64-unknown-linux-musl -march=knc --sysroot="$SYS" -O2 -std=gnu11 -Wall -Wextra -Werror
     -ffp-contract=off -fno-jump-tables -falign-loops=1 -fPIE -ffreestanding -fno-stack-protector -fno-builtin -I"$here")
+[ -n "${KV32_STRICT_FP32:-}" ] && flags+=(-DKV32_STRICT_FP32)
 mode=(-DMC_BUILTINS)
 [ -n "${MC_GENERIC:-}" ] && mode=()
 mkdir -p "$obj"
@@ -39,7 +46,7 @@ done
 # (src/card/dp, written on kncv.h) and the request's check and slice runner. Needs the worker source
 # patched by patch-wrapper-kind49.sh. The same refusal of x87 code applies.
 if grep -q 'K_MC_DP' "$vpu/worker.S"; then
-    for c in dp/flatten dp/link dp/arith dp/interp dp/noise dp/spline dp/aquifer dp/blocks dp/terrain dpworker; do
+    for c in dp/flatten dp/link dp/arith dp/interp dp/noise dp/spline dp/aquifer dp/blocks dp/terrain dp/surface dp/carve dp/dp_features worldstore dpworker pipeline sim_entity sim_mob sim_path sim_fluid sim_econ sim_f16stream gameplay gfx_mvex; do
         b=$(basename "$c")
         "$VCC" "${flags[@]}" -DKNCV_CARD -I"$here/dp" -S -o "$obj/$b.s" "$here/$c.c"
         n=$(grep -c -P '^\tf(ld|st|add|sub|mul|div|ild|ist|xch|chs|abs|com|ucom|sqrt|rndint|prem|scale|xam|tst|init|wait|nop)' "$obj/$b.s" || true)
@@ -48,9 +55,20 @@ if grep -q 'K_MC_DP' "$vpu/worker.S"; then
         "$VCC" "${flags[@]}" -DKNCV_CARD -I"$here/dp" -c -o "$obj/$b.o" "$here/$c.c"
         objcopy --set-section-alignment .text=1 "$obj/$b.o"
     done
+    if [ -x "$root/out/tools/mvex_audit" ]; then
+        "$root/out/tools/mvex_audit" "$obj"/*.s
+    fi
 fi
 "$VCC" --target=x86_64-unknown-linux-musl -march=knc -fPIE -c -o "$obj/mcgather.o" "$here/mcgather.S"
+objcopy --set-section-alignment .text=1 "$obj/mcgather.o"
+if [ -f "$here/mvex_fp16.S" ]; then
+    "$VCC" --target=x86_64-unknown-linux-musl -march=knc -fPIE -c -o "$obj/mvex_fp16.o" "$here/mvex_fp16.S"
+    objcopy --set-section-alignment .text=1 "$obj/mvex_fp16.o"
+fi
 [ "$x87" -eq 0 ] || { echo "build-worker.sh: x87 instructions in the mod's objects: refused" >&2; exit 1; }
 ld -static -nostdlib -e _start -z noexecstack -o "$out/phi-vpu-worker-mc" "$obj"/*.o
+if command -v phi-isa-audit >/dev/null 2>&1; then
+    phi-isa-audit "$out/phi-vpu-worker-mc"
+fi
 ls -l "$out/phi-vpu-worker-mc" | awk '{print $5, $9}'
 md5sum "$out/phi-vpu-worker-mc" | cut -c1-32

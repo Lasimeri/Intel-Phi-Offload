@@ -1,0 +1,12 @@
+[G1 FP16 roundtrip] tested=65536 std_diff=0 nrngo_diff=0 sNaN_quieted=1022 ctrl=1 [PASS]
+[G2 FP16-load+FP32-FMA] tested=65536 diff=0 ctrl=1 [PASS]
+[G3 PackStore FP16+I32] cases=512 (32 aligns x 16 masks) diff=0 [PASS]
+[G4 Gather/Scatter FP16+U8+I32] elems=1024 diff=0 [PASS]
+[G5 Round+Transcendentals] n=4096 rnd_diff=0 max_err(exp2=7.23e-08 log2=1.10e-07 rcp=7.05e-08 rsqrt=6.83e-08) [PASS]
+[G6 Xoroshiro128++ 16-wide] draws=1048576 diff_long=0 diff_float=0 zero_seed_diff=0 ctrl=1 [PASS]
+PHASE0_GATE: ALL 6 FUNCTIONAL GATES PASS
+[BENCH FP32-FMA] thr=  1 iters=2000000 dt=0.0844s GFLOP/s=6.1 (0.006 TFLOP/s) PMU_VPU_INST=48000018 PMU_LANES=0.00/16
+[BENCH FP32-FMA] thr= 60 iters=2000000 dt=0.0928s GFLOP/s=331.0 (0.331 TFLOP/s) PMU_VPU_INST=2880001080 PMU_LANES=0.00/16
+[BENCH FP32-FMA] thr=120 iters=2000000 dt=0.2210s GFLOP/s=278.0 (0.278 TFLOP/s) PMU_VPU_INST=5760002160 PMU_LANES=0.00/16
+[BENCH FP32-FMA] thr=240 iters=2000000 dt=0.2132s GFLOP/s=576.3 (0.576 TFLOP/s) PMU_VPU_INST=11520004320 PMU_LANES=0.00/16
+[BENCH FP16-STREAM] thr=240 elems=31457280 reps=40 dt=0.0812s raw_FP16_GB/s=92.9 eff_FP32_equiv_GB/s=185.8

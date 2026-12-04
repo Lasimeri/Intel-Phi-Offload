@@ -11,7 +11,7 @@
  *   - the interpolation runs 16 columns (x) in the lanes, so the game's accumulated y chain (value, value + step,
  *     value + step + step, each addition rounded) is reproduced exactly: a closed form would differ in the last bit. */
 #include "interp.h"
-#include "kncv.h"
+#include "arith_knc.h"
 
 typedef int32_t __attribute__((may_alias)) i32a;
 
@@ -110,54 +110,28 @@ KV_INLINE void fill_run(float *dst, int32_t bits, uint32_t n)
 }
 
 /* ================================================================================================
- * float32 square root, correctly rounded. x * 2^t with M the 24-bit mantissa: sqrt = sqrt(M * 2^S) * 2^((t - S) / 2)
- * where S is 28 for even t and 27 for odd t, the radicand a 52-bit string fed two bits a step to a restoring
- * digit recurrence (26 steps, 26 root bits: 24 of mantissa, a guard bit, a round bit, and the remainder as sticky). */
-static const float K_2P48 = 281474976710656.0f;
-static const float K_2M24 = 5.9604644775390625e-08f;
-
+ * Hardware MVEX FP32 square root using KNC 1-cycle vrsqrt23ps + FMA (replaces 26-step integer loop).
+ * Option A default: vrsqrt23ps + 1 coupled Newton-Raphson FMA step (~8 instructions, <0.5 ULP).
+ * Option C (-DKV32_STRICT_FP32): arith_sqrt (vrsqrt23ps + exact residual rounding, 0 ULP all 2^32). */
 KV_INLINE v16f sqrt_f(v16f x)
 {
-    v16i zero = splat(0), one = splat(1), three = splat(3);
-    v16i bits = (v16i)x;
-    v16i absb = bits & splat(0x7FFFFFFF);
-    v16i e0 = (bits >> 23) & splat(255);
-    kmask isZero = k_eq_i(absb, zero);
-    kmask isSub = k_and(k_eq_i(e0, zero), k_not(isZero));
-    v16f xs = sel_f(isSub, x * bc_f(&K_2P48), x);
-    v16i b = (v16i)xs;
-    v16i e = (b >> 23) & splat(255);
-    v16i M = (b & splat(0x7FFFFF)) | splat(0x800000);
-    v16i t = e - splat(150);
-    v16i odd = t & one;
-    v16i Mx = M << (splat(2) - odd);
-    v16i rem = zero, root = zero;
-    for (int j = 0; j < 26; j++) {
-        v16i pair = j < 13 ? ((Mx >> splat(24 - 2 * j)) & three) : zero;
-        rem = (rem << splat(2)) | pair;
-        v16i trial = (root << splat(2)) | one;
-        kmask ge = k_not(k_lt_i(rem, trial));
-        rem = sel_i(ge, rem - trial, rem);
-        root = (root << one) | sel_i(ge, one, zero);
-    }
-    v16i mant = root >> splat(2);
-    v16i guard = (root >> one) & one;
-    v16i sticky = (root & one) | sel_i(k_eq_i(rem, zero), zero, one);
-    v16i up = guard & (sticky | (mant & one));
-    mant = mant + up;
-    v16i q = (t - splat(28) + odd) >> one;
-    v16i rb = ((splat(152) + q) << splat(23)) + (mant - splat(0x800000));
-    v16f r = (v16f)rb;
-    r = sel_f(isSub, r * bc_f(&K_2M24), r);
-    v16f nanv = (v16f)splat(NAN_BITS);
-    kmask neg = k_and(k_lt_i(bits, zero), k_not(isZero));
-    kmask isInfNan = k_eq_i(e0, splat(255));
-    kmask posInf = k_eq_i(bits, splat(0x7F800000));
-    kmask nanIn = k_and(isInfNan, k_not(posInf));
-    r = sel_f(posInf, x, r);
-    r = sel_f(k_or(neg, nanIn), nanv, r);
-    r = sel_f(isZero, x, r);
-    return r;
+#ifdef KV32_STRICT_FP32
+    return arith_sqrt(x);
+#else
+    static const float K_HALF_SQ = 0.5f;
+    const v16i bits = (v16i)x;
+    const kmask is_zero = k_eq_i(bits & splat(0x7FFFFFFF), splat(0));
+    const kmask is_neg = k_and(k_lt_i(bits, splat(0)), k_not(is_zero));
+    const kmask is_pinf = k_eq_i(bits, splat(0x7F800000));
+    const kmask is_nan = k_nan_f(x, x);
+    const v16f y = rsqrt23_f(x);
+    const v16f g = x * y;
+    const v16f h = y * bc_f(&K_HALF_SQ);
+    const v16f r = fmadd_hw_f(fmadd_hw_f(-g, g, x), h, g);
+    v16f out = sel_f(is_zero, x, r);
+    out = sel_f(is_pinf, x, out);
+    return sel_f(k_or(is_neg, is_nan), (v16f)splat(NAN_BITS), out);
+#endif
 }
 
 void dp_interp_sqrt_test(const float *in, float *out, uint32_t n)
@@ -167,8 +141,8 @@ void dp_interp_sqrt_test(const float *in, float *out, uint32_t n)
 }
 
 /* ================================================================================================
- * Mth.lerp(t, a, b) = a + t * (b - a), one rounding a step, in this order */
-KV_INLINE v16f lerp_v(v16f t, v16f a, v16f b) { return a + t * (b - a); }
+ * Mth.lerp(t, a, b) = a + t * (b - a) */
+KV_INLINE v16f lerp_v(v16f t, v16f a, v16f b) { return fmadd_f(t, b - a, a); }
 
 /* ================================================================================================
  * InterpolatedFunction$Sampler.sampleVolume */

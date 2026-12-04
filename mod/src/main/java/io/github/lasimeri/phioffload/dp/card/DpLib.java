@@ -34,12 +34,25 @@ final class DpLib {
     private final MethodHandle programOk;
     private final MethodHandle check;
     private final MethodHandle vol;
+    private final MethodHandle wsHandle;
+    private final MethodHandle pipCheck;
+    private final MethodHandle surfaceCheck;
+    private final MethodHandle carveCheck;
+    private final MethodHandle gpCheck;
+    private final MethodHandle gfxCheck;
 
-    private DpLib(MethodHandle arenaBytes, MethodHandle programOk, MethodHandle check, MethodHandle vol) {
+    private DpLib(MethodHandle arenaBytes, MethodHandle programOk, MethodHandle check, MethodHandle vol, MethodHandle wsHandle,
+        MethodHandle pipCheck, MethodHandle surfaceCheck, MethodHandle carveCheck, MethodHandle gpCheck, MethodHandle gfxCheck) {
         this.arenaBytes = arenaBytes;
         this.programOk = programOk;
         this.check = check;
         this.vol = vol;
+        this.wsHandle = wsHandle;
+        this.pipCheck = pipCheck;
+        this.surfaceCheck = surfaceCheck;
+        this.carveCheck = carveCheck;
+        this.gpCheck = gpCheck;
+        this.gfxCheck = gfxCheck;
     }
 
     /** The library, loaded once; null with the reason in {@link #why()}. */
@@ -63,8 +76,20 @@ final class DpLib {
                 FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_INT));
             MethodHandle v = linker.downcallHandle(lib.find("dp_api_vol").orElseThrow(), FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT,
                 JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
+            MethodHandle ws = linker.downcallHandle(lib.find("ws_handle").orElseThrow(),
+                FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG));
+            MethodHandle pchk = linker.downcallHandle(lib.find("pip_check").orElseThrow(),
+                FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_INT));
+            MethodHandle schk = linker.downcallHandle(lib.find("dp_surface_check").orElseThrow(),
+                FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG));
+            MethodHandle cchk = linker.downcallHandle(lib.find("dp_carve_check").orElseThrow(),
+                FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG));
+            MethodHandle gchk = linker.downcallHandle(lib.find("gp_check").orElseThrow(),
+                FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_INT));
+            MethodHandle gfxchk = linker.downcallHandle(lib.find("gfx_check").orElseThrow(),
+                FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_INT));
             MethodHandle lay = linker.downcallHandle(lib.find("dp_api_layout").orElseThrow(), FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT));
-            DpLib made = new DpLib(arena, ok, chk, v);
+            DpLib made = new DpLib(arena, ok, chk, v, ws, pchk, schk, cchk, gchk, gfxchk);
             try (Arena local = Arena.ofConfined()) {
                 MemorySegment out = local.allocate(4L * LAYOUT_NUMBERS, 8);
                 int n = (int) lay.invokeExact(out, LAYOUT_NUMBERS);
@@ -135,6 +160,60 @@ final class DpLib {
     boolean checkBlock(MemorySegment base, long len, long outBytes, long scratchBytes, int slices) {
         try {
             return (int) check.invokeExact(base, len, outBytes, scratchBytes, slices) == 0;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** Mirrors a K_MC_WORLD request into host libdp.so so host dpw_check validates resident program handles identically. */
+    int wsHandle(MemorySegment req, long reqLen, MemorySegment out, long outLen) {
+        try {
+            return (int) wsHandle.invokeExact(req, reqLen, out, outLen);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** Validates a Phase 3 K_MC_PIPELINE (kind 51) request block with the worker's own pip_check(). */
+    boolean checkPipeline(MemorySegment base, long len, long outBytes, long scratchBytes, int slices) {
+        try {
+            return (int) pipCheck.invokeExact(base, len, outBytes, scratchBytes, slices) == 0;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** Validates Phase 3 pure-FP32 MVEX surface PARAMS + CHUNK blocks. */
+    boolean checkSurface(MemorySegment params, long plen, MemorySegment chunk, long clen) {
+        try {
+            return (int) surfaceCheck.invokeExact(params, plen, chunk, clen) == 0;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** Validates Phase 3 16-lane MVEX carve params block. */
+    boolean checkCarve(MemorySegment params, long len) {
+        try {
+            return (int) carveCheck.invokeExact(params, len) == 0;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** Validates Phase 4 K_MC_GAMEPLAY (kind 52) request block with the worker's own gp_check(). */
+    boolean checkGameplay(MemorySegment base, long len, long outBytes, long scratchBytes, int slices) {
+        try {
+            return (int) gpCheck.invokeExact(base, len, outBytes, scratchBytes, slices) == 0;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** Validates pure 512-bit MVEX K_MC_GFX (kind 55) request block with the GFX worker's own gfx_check(). */
+    boolean checkGfx(MemorySegment base, long len, long outBytes, long scratchBytes, int slices) {
+        try {
+            return (int) gfxCheck.invokeExact(base, len, outBytes, scratchBytes, slices) == 0;
         } catch (Throwable t) {
             throw new IllegalStateException(t);
         }

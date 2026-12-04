@@ -39,7 +39,11 @@ DP_ARITH_NOCONST(reciprocal); /* UnaryFunction$ReciprocalSampler     nin 1 */
 DP_ARITH_NOCONST(sign);       /* UnaryFunction$SignSampler           nin 1 */
 DP_ARITH_NOCONST(sqrt);       /* UnaryFunction$SqrtSampler           nin 1 */
 DP_ARITH_NOCONST(squeeze);    /* UnaryFunction$SqueezeSampler        nin 1 */
+DP_ARITH_NOCONST(log);        /* UnaryFunction$LogSampler            nin 1: ln(x) via KNC vlog2ps */
+DP_ARITH_NOCONST(pow);        /* PowFunction$Sampler                 nin 2: a^b via KNC vlog2ps + vexp223ps */
 DP_ARITH_NOCONST(lerp);       /* LerpFunction$Sampler                nin 3: alpha, first, second */
+struct dp_arith_pow_const_base { double base; }; /* PowFunction$ConstBaseSampler     nin 1: exponent */
+struct dp_arith_pow_const_exp  { double exp; };  /* PowFunction$ConstExponentSampler nin 1: base */
 
 struct dp_arith_const_add { float c; };  /* ConstAddSampler (left, c)      nin 1: left   out = left + c */
 struct dp_arith_const_sub { float c; };  /* ConstSubSampler (c, right)     nin 1: right  out = c - right */
@@ -71,7 +75,8 @@ struct dp_arith_intervalselect { uint32_t nthr, nsamp, thr_off, reserved; };
     int dp_arith_##op##_check(const void *params, uint64_t len)
 DP_ARITH_DECL(add); DP_ARITH_DECL(sub); DP_ARITH_DECL(mul); DP_ARITH_DECL(div); DP_ARITH_DECL(min);
 DP_ARITH_DECL(max); DP_ARITH_DECL(abs); DP_ARITH_DECL(square); DP_ARITH_DECL(cube); DP_ARITH_DECL(negate);
-DP_ARITH_DECL(reciprocal); DP_ARITH_DECL(sign); DP_ARITH_DECL(sqrt); DP_ARITH_DECL(squeeze); DP_ARITH_DECL(lerp);
+DP_ARITH_DECL(reciprocal); DP_ARITH_DECL(sign); DP_ARITH_DECL(sqrt); DP_ARITH_DECL(squeeze); DP_ARITH_DECL(log);
+DP_ARITH_DECL(pow); DP_ARITH_DECL(pow_const_base); DP_ARITH_DECL(pow_const_exp); DP_ARITH_DECL(lerp);
 DP_ARITH_DECL(const_add); DP_ARITH_DECL(const_sub); DP_ARITH_DECL(const_mul); DP_ARITH_DECL(const_div);
 DP_ARITH_DECL(const_min); DP_ARITH_DECL(const_max); DP_ARITH_DECL(leakyrelu); DP_ARITH_DECL(clamp);
 DP_ARITH_DECL(lerp_cfirst); DP_ARITH_DECL(lerp_csecond); DP_ARITH_DECL(rangechoice);

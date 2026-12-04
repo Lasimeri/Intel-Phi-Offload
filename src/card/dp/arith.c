@@ -11,6 +11,7 @@ uint32_t arith_est_seed;
 
 KF(KF_MONE, -1.0f);
 KF(KF_24C, 24.0f);
+KF(KF_LN2, 0.6931471805599453f);
 KF(KF_P31, 2147483648.0f);
 KF(KF_N31, -2147483648.0f);
 
@@ -85,10 +86,50 @@ KERNEL(clamp)
     LOOP { ST(out, i, clamp_f(LD(in[0], i), bc_f(&p->lo), bc_f(&p->hi))); }
 }
 
+/* Hardware MVEX 1-cycle transcendentals: ln(x) = log2(x) * ln(2), pow(a, b) = exp2(b * log2(a)) */
+KV_INLINE v16f pow_mvex(v16f a, v16f b)
+{
+    const v16f zero = ZEROF, one = ONEF;
+    const kmask b_zero = k_eq_f(b, zero);
+    const kmask a_one = k_eq_f(a, one);
+    const kmask a_zero = k_eq_f(a, zero);
+    const kmask a_neg = k_lt_f(a, zero);
+    const v16f lg = log2_f(sel_f(k_or(a_zero, a_neg), one, a));
+    v16f res = exp2_f(b * lg);
+    res = sel_f(a_zero, sel_f(k_lt_f(zero, b), zero, (v16f)bc_i(&KI_INF)), res);
+    res = sel_f(a_neg, (v16f)bc_i(&KI_DEFNAN), res);
+    return sel_f(k_or(b_zero, a_one), one, res);
+}
+
+KERNEL(log)
+{
+    (void)params;
+    const v16f ln2 = bc_f(&KF_LN2);
+    LOOP { ST(out, i, log2_f(LD(in[0], i)) * ln2); }
+}
+
+KERNEL(pow)
+{
+    (void)params;
+    LOOP { ST(out, i, pow_mvex(LD(in[0], i), LD(in[1], i))); }
+}
+
+KERNEL(pow_const_base)
+{
+    const v16f base = kv32_bc_d64_f32(&((const struct dp_arith_pow_const_base *)params)->base);
+    LOOP { ST(out, i, pow_mvex(base, LD(in[0], i))); }
+}
+
+KERNEL(pow_const_exp)
+{
+    const v16f ex = kv32_bc_d64_f32(&((const struct dp_arith_pow_const_exp *)params)->exp);
+    LOOP { ST(out, i, pow_mvex(LD(in[0], i), ex)); }
+}
+
 /* ------------------------------------------------------------------ LerpFunction: Mth.lerp(t, a, b) = a + t * (b - a) */
 KV_INLINE v16f lerp3(v16f t, v16f a, v16f b)
 {
-    v16f l = a + t * (b - a);
+    v16f l = fmadd_f(t, b - a, a);
     return sel_f(k_eq_f(t, ZEROF), a, sel_f(k_eq_f(t, ONEF), b, l));
 }
 KERNEL(lerp) { (void)params; LOOP { ST(out, i, lerp3(LD(in[0], i), LD(in[1], i), LD(in[2], i))); } }
@@ -197,7 +238,8 @@ KERNEL(intmult)
 #define NOCONST_CHECK(op) CHECK(op, struct dp_arith_##op)
 NOCONST_CHECK(add) NOCONST_CHECK(sub) NOCONST_CHECK(mul) NOCONST_CHECK(div) NOCONST_CHECK(min) NOCONST_CHECK(max)
 NOCONST_CHECK(abs) NOCONST_CHECK(square) NOCONST_CHECK(cube) NOCONST_CHECK(negate) NOCONST_CHECK(reciprocal)
-NOCONST_CHECK(sign) NOCONST_CHECK(sqrt) NOCONST_CHECK(squeeze) NOCONST_CHECK(lerp)
+NOCONST_CHECK(sign) NOCONST_CHECK(sqrt) NOCONST_CHECK(squeeze) NOCONST_CHECK(log)
+NOCONST_CHECK(pow) NOCONST_CHECK(pow_const_base) NOCONST_CHECK(pow_const_exp) NOCONST_CHECK(lerp)
 NOCONST_CHECK(const_add) NOCONST_CHECK(const_sub) NOCONST_CHECK(const_mul) NOCONST_CHECK(const_div)
 NOCONST_CHECK(const_min) NOCONST_CHECK(const_max) NOCONST_CHECK(leakyrelu) NOCONST_CHECK(clamp)
 NOCONST_CHECK(lerp_cfirst) NOCONST_CHECK(lerp_csecond) NOCONST_CHECK(rangechoice)

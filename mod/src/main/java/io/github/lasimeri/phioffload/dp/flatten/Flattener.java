@@ -376,10 +376,23 @@ public final class Flattener {
                 sp.params = f1(fl(s, "second"));
                 return sp;
             case "PowFunction$Sampler":
+                sp.op = OP_POW;
+                sp.ins = new DensitySampler[] {sm(s, "base"), sm(s, "exponent")};
+                return sp;
             case "PowFunction$ConstBaseSampler":
+                sp.op = OP_POW_CONST_BASE;
+                sp.ins = new DensitySampler[] {sm(s, "exponent")};
+                sp.params = buf(16).putDouble(db(s, "base"));
+                return sp;
             case "PowFunction$ConstExponentSampler":
+                sp.op = OP_POW_CONST_EXP;
+                sp.ins = new DensitySampler[] {sm(s, "base")};
+                sp.params = buf(16).putDouble(db(s, "exponent"));
+                return sp;
             case "UnaryFunction$LogSampler":
-                return host(HOST_NOKERNEL); // Math.pow and Math.log: no card kernel (docs/fronts/arith.md, section 5)
+                sp.op = OP_LOG;
+                sp.ins = new DensitySampler[] {sm(s, "input")};
+                return sp;
             case "RangeChoiceFunction$Sampler":
                 sp.op = OP_RANGE_CHOICE;
                 sp.ins = new DensitySampler[] {sm(s, "input"), sm(s, "whenInRange"), sm(s, "whenOutOfRange")};

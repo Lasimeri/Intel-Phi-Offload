@@ -1,0 +1,12 @@
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.joml.MemUtil$MemUtilUnsafe (file:$HOME/.minecraft/libraries/org/joml/joml/1.10.9/joml-1.10.9.jar)
+WARNING: Please consider reporting this to the maintainers of class org.joml.MemUtil$MemUtilUnsafe
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+gate: seed 1234567, program 469 nodes (34 2D noise, 9 3D noise, 2 veins), params 56960 bytes, 67 biomes
+biome ids: 0=savanna_plateau 1=dark_forest 2=lush_caves 3=desert 4=sulfur_caves 5=snowy_plains 6=windswept_hills 7=flower_forest 8=savanna 9=old_growth_pine_taiga 10=small_end_islands 11=beach 12=wooded_badlands 13=jungle 14=basalt_deltas 15=forest 16=badlands 17=mushroom_fields 18=deep_lukewarm_ocean 19=sparse_jungle 20=deep_frozen_ocean 21=lukewarm_ocean 22=birch_forest 23=swamp 24=taiga 25=river 26=end_midlands 27=pale_garden 28=old_growth_spruce_taiga 29=deep_ocean 30=the_end 31=snowy_beach 32=soul_sand_valley 33=stony_peaks 34=eroded_badlands 35=warped_forest 36=sunflower_plains 37=frozen_peaks 38=old_growth_birch_forest 39=crimson_forest 40=end_highlands 41=end_barrens 42=snowy_taiga 43=windswept_savanna 44=mangrove_swamp 45=snowy_slopes 46=warm_ocean 47=deep_cold_ocean 48=deep_dark 49=jagged_peaks 50=frozen_ocean 51=dripstone_caves 52=windswept_gravelly_hills 53=windswept_forest 54=bamboo_jungle 55=nether_wastes 56=cherry_grove 57=meadow 58=grove 59=ice_spikes 60=cold_ocean 61=frozen_river 62=ocean 63=the_void 64=stony_shore 65=dappled_forest 66=plains
+chosen after 3123 samples: plains=4/4 desert=4/4 badlands=4/4 frozen_ocean=4/4 mountains=4/4 swamp=4/4 deep_ocean=4/4 other=4/4 sulfur=6/6 (eroded badlands centres 2)
+  25 chunks written, 2.8 s since start
+host cost per chunk, ms: game doFill 11.7, tables (CHUNK block) 15.5, game buildSurface 10.8
+CHUNK block cost per chunk, ms: biome grid 4.53, column tables 1.16, 3D noise 4.89, veins 2.79, assemble 1.06
+columns whose first biome is eroded badlands 512, frozen ocean or deep frozen ocean 1024; columns whose heightmap the game changed in buildSurface 262
+wrote 38 chunks, 727711 blocks changed by the game's buildSurface over all chunks, 8 chunks with 3D noise tables, 3792 vein point samples, file /media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/harness/phase3/surface-cases.bin (45623840 bytes), 3.2 s

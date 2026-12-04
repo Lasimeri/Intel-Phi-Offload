@@ -1,0 +1,39 @@
+=== ROUND 0 ===
+PARITY BASE_R0  | chunks=38 H=384 | check_fail=0 err=0 host_only=6 | blk_diff=8797/3735552 hm_diff=262/9728 | 1T=85.175 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=18130403 zoom=1139272
+BENCH BASE_R0    1T | jobs=  38 wall=3.3028 s |     11.5 ch/s | 86.917 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH BASE_R0   60T | jobs= 152 wall=0.3052 s |    498.0 ch/s | 2.008 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH BASE_R0  240T | jobs= 304 wall=0.4435 s |    685.5 ch/s | 1.459 ms/ch_eff | eval=9289736 zoom=9114176
+PARITY OPTA_R0  | chunks=38 H=384 | check_fail=0 err=0 host_only=0 | blk_diff=0/3735552 hm_diff=0/9728 | 1T=37.980 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=12484944 zoom=1139272
+BENCH OPTA_R0    1T | jobs=  38 wall=1.4476 s |     26.2 ch/s | 38.096 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH OPTA_R0   60T | jobs= 152 wall=0.1557 s |    976.5 ch/s | 1.024 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH OPTA_R0  240T | jobs= 304 wall=0.2854 s |   1065.1 ch/s | 0.939 ms/ch_eff | eval=9289736 zoom=9114176
+PARITY OPTC_R0  | chunks=38 H=384 | check_fail=0 err=0 host_only=0 | blk_diff=0/3735552 hm_diff=0/9728 | 1T=47.189 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=12484944 zoom=1139272
+BENCH OPTC_R0    1T | jobs=  38 wall=1.8213 s |     20.9 ch/s | 47.930 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH OPTC_R0   60T | jobs= 152 wall=0.2159 s |    703.9 ch/s | 1.421 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH OPTC_R0  240T | jobs= 304 wall=0.2969 s |   1024.0 ch/s | 0.977 ms/ch_eff | eval=9289736 zoom=9114176
+=== ROUND 1 ===
+PARITY BASE_R1  | chunks=38 H=384 | check_fail=0 err=0 host_only=6 | blk_diff=8797/3735552 hm_diff=262/9728 | 1T=85.221 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=18130403 zoom=1139272
+BENCH BASE_R1    1T | jobs=  38 wall=3.3139 s |     11.5 ch/s | 87.208 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH BASE_R1   60T | jobs= 152 wall=0.3132 s |    485.4 ch/s | 2.060 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH BASE_R1  240T | jobs= 304 wall=0.4392 s |    692.2 ch/s | 1.445 ms/ch_eff | eval=9289736 zoom=9114176
+PARITY OPTA_R1  | chunks=38 H=384 | check_fail=0 err=0 host_only=0 | blk_diff=0/3735552 hm_diff=0/9728 | 1T=37.970 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=12484944 zoom=1139272
+BENCH OPTA_R1    1T | jobs=  38 wall=1.4533 s |     26.1 ch/s | 38.244 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH OPTA_R1   60T | jobs= 152 wall=0.1524 s |    997.5 ch/s | 1.002 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH OPTA_R1  240T | jobs= 304 wall=0.3022 s |   1006.1 ch/s | 0.994 ms/ch_eff | eval=9289736 zoom=9114176
+PARITY OPTC_R1  | chunks=38 H=384 | check_fail=0 err=0 host_only=0 | blk_diff=0/3735552 hm_diff=0/9728 | 1T=47.140 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=12484944 zoom=1139272
+BENCH OPTC_R1    1T | jobs=  38 wall=1.8068 s |     21.0 ch/s | 47.546 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH OPTC_R1   60T | jobs= 152 wall=0.2167 s |    701.5 ch/s | 1.425 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH OPTC_R1  240T | jobs= 304 wall=0.3032 s |   1002.6 ch/s | 0.997 ms/ch_eff | eval=9289736 zoom=9114176
+=== ROUND 2 ===
+PARITY BASE_R2  | chunks=38 H=384 | check_fail=0 err=0 host_only=6 | blk_diff=8797/3735552 hm_diff=262/9728 | 1T=85.219 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=18130403 zoom=1139272
+BENCH BASE_R2    1T | jobs=  38 wall=3.1867 s |     11.9 ch/s | 83.860 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH BASE_R2   60T | jobs= 152 wall=0.3074 s |    494.4 ch/s | 2.022 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH BASE_R2  240T | jobs= 304 wall=0.4457 s |    682.1 ch/s | 1.466 ms/ch_eff | eval=9289736 zoom=9114176
+PARITY OPTA_R2  | chunks=38 H=384 | check_fail=0 err=0 host_only=0 | blk_diff=0/3735552 hm_diff=0/9728 | 1T=37.949 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=12484944 zoom=1139272
+BENCH OPTA_R2    1T | jobs=  38 wall=1.4463 s |     26.3 ch/s | 38.062 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH OPTA_R2   60T | jobs= 152 wall=0.1531 s |    992.6 ch/s | 1.007 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH OPTA_R2  240T | jobs= 304 wall=0.2756 s |   1103.2 ch/s | 0.906 ms/ch_eff | eval=9289736 zoom=9114176
+PARITY OPTC_R2  | chunks=38 H=384 | check_fail=0 err=0 host_only=0 | blk_diff=0/3735552 hm_diff=0/9728 | 1T=47.125 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=12484944 zoom=1139272
+BENCH OPTC_R2    1T | jobs=  38 wall=1.8205 s |     20.9 ch/s | 47.908 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH OPTC_R2   60T | jobs= 152 wall=0.2164 s |    702.3 ch/s | 1.424 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH OPTC_R2  240T | jobs= 304 wall=0.2934 s |   1036.2 ch/s | 0.965 ms/ch_eff | eval=9289736 zoom=9114176

@@ -1,0 +1,1 @@
+HOST_F16C_ISA_AUDIT: vex_total=742 vcvtps2ph=34 vcvtph2ps=57 vfma=60 vmovnt=19 vex_sse3(vlddqu=45 vhaddps=6 vmovdup=0) legacy_sse=0 -> CHECK

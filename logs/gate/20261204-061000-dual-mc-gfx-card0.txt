@@ -1,0 +1,9 @@
+DUAL_CONNECT: MC(-W 0, 118+1 cores 0..29) & GFX(-W 16384, 118+1 cores 30..59) BOTH READY -> PASS
+G_GFX_1_XFORM_F16: verts=65536 st=0 slices=119 comp=12.870 ms tot=32.934 ms max_px_err=0.000 -> PASS
+G_GFX_2_HD_RASTER (1280x720, 2048 tris, 118+1 MVEX, 0 GPU): frames=16 bad=0 | comp=5.13 ms/frame (194.9 FPS) | e2e_pcie=8.14 ms/frame (122.8 FPS) | pmu_inst=133183215 avg_lanes=14.03/16 -> PASS
+G_GFX_3_VOXEL_DDA (1280x720 HD, 32^3 MC world, 118+1 MVEX, 0 GPU): frames=8 bad=0 | comp=7.12 ms/frame (140.5 FPS) | e2e_pcie=9.13 ms/frame (109.6 FPS) -> PASS
+G_DUAL_4_CONCURRENT_CARD0 (wall=0.472 s, ZERO overlap, ZERO collisions):
+  MC_PARTITION  (cores 0..29,  118+1, -W 0):     rounds=16 elems=15728640 bad=0 wall=0.118 s comp=0.012 s (132.90 Melem/s)
+  GFX_PARTITION (cores 30..59, 118+1, -W 16384): frames=16 (1280x720) bad=0 wall=0.472 s comp=0.380 s (42.1 comp FPS / 33.9 e2e FPS) shaded=14499840
+  -> PASS
+DUAL_MC_GFX_CARD0_GATE: errs=0 -> PASS

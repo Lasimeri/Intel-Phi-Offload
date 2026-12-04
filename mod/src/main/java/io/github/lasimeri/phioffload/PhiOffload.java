@@ -5,6 +5,7 @@ import io.github.lasimeri.phioffload.card.NativeLib;
 import io.github.lasimeri.phioffload.card.PolyGate;
 import io.github.lasimeri.phioffload.card.Pvc;
 import io.github.lasimeri.phioffload.dp.card.DensityCard;
+import io.github.lasimeri.phioffload.gfx.MvexRenderer;
 import io.github.lasimeri.phioffload.limits.Limits;
 import io.github.lasimeri.phioffload.offload.Offload;
 import io.github.lasimeri.phioffload.trace.Recorder;
@@ -66,7 +67,22 @@ public final class PhiOffload implements ModInitializer {
                         context.getSource().sendSuccess(() -> Component.literal(line), false);
                     }
                     return 1;
-                }))));
+                }))
+                .then(Commands.literal("gfx")
+                    .then(Commands.literal("on").executes(context -> {
+                        MvexRenderer.setEnabled(true);
+                        context.getSource().sendSuccess(() -> Component.literal("phi gfx: ON (Partition 1 118+1 pure 512-bit MVEX renderer)"), false);
+                        return 1;
+                    }))
+                    .then(Commands.literal("off").executes(context -> {
+                        MvexRenderer.setEnabled(false);
+                        context.getSource().sendSuccess(() -> Component.literal("phi gfx: OFF"), false);
+                        return 1;
+                    }))
+                    .then(Commands.literal("stats").executes(context -> {
+                        context.getSource().sendSuccess(() -> Component.literal(MvexRenderer.statsLine()), false);
+                        return 1;
+                    })))));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> CardLink.stopping(false));
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             running = server;
@@ -83,7 +99,7 @@ public final class PhiOffload implements ModInitializer {
         Thread writer = new Thread(PhiOffload::writeForever, "phioffload-profile-writer");
         writer.setDaemon(true);
         writer.start();
-        LOG.info("phioffload 0.6.1: offload mode {}, {}; view distance limit {}; {}; density volumes from the card: {}; the profile goes to {} in the game folder",
+        LOG.info("phioffload 0.12.0 (Dual 118+1 KNC: MC cores 0..29 + Pure 512-bit MVEX F16-via-F32 GFX Renderer cores 30..59 [/phi gfx on|off|stats], Host 8-Core F16C Streamer, 256 MiB Thin Ring): offload mode {}, {}; view distance limit {}; {}; density volumes from the card: {}; the profile goes to {} in the game folder",
             Offload.mode().name().toLowerCase(Locale.ROOT),
             Offload.hostFallback() ? "fallback to the host's code allowed" : "the host waits for the card, no fallback to its own code",
             Limits.maxViewDistance(), Recorder.state(), DensityCard.selfTest() == null ? "no (" + DensityCard.why() + ")" : "yes", PROFILE_FILE);
@@ -121,6 +137,7 @@ public final class PhiOffload implements ModInitializer {
                 throw new IllegalArgumentException("fallback=" + fallback);
             }
             Offload.configure(Offload.Mode.valueOf(p.getProperty("offload", "check").trim().toUpperCase(Locale.ROOT)), fallback.equals("host"));
+            MvexRenderer.setEnabled("on".equalsIgnoreCase(p.getProperty("gfx", "off").trim()));
         } catch (IOException | IllegalArgumentException e) {
             LOG.warn("phioffload: {} is unreadable or holds a value it does not know; the offload stays off, the view distance limit 32", file, e);
             Offload.configure(Offload.Mode.OFF, true);

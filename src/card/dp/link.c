@@ -3,6 +3,7 @@
  * build here instead of the results. */
 #include <stddef.h>
 #include "link.h"
+#include "kncv.h"
 #include "arith.h"
 #include "interp.h"
 #include "noise.h"
@@ -92,12 +93,16 @@ dp_kernel *const dp_link_kernels[DP_OP_COUNT] = {
     [DP_OP_NEGATE] = dp_arith_negate,
     [DP_OP_RECIPROCAL] = dp_arith_reciprocal,
     [DP_OP_SQUEEZE] = dp_arith_squeeze,
+    [DP_OP_LOG] = dp_arith_log,
     [DP_OP_SIGN] = dp_arith_sign,
     [DP_OP_LEAKY_RELU] = dp_arith_leakyrelu,
     [DP_OP_CLAMP] = dp_arith_clamp,
     [DP_OP_LERP] = dp_arith_lerp,
     [DP_OP_LERP_CONST_FIRST] = dp_arith_lerp_cfirst,
     [DP_OP_LERP_CONST_SECOND] = dp_arith_lerp_csecond,
+    [DP_OP_POW] = dp_arith_pow,
+    [DP_OP_POW_CONST_BASE] = dp_arith_pow_const_base,
+    [DP_OP_POW_CONST_EXP] = dp_arith_pow_const_exp,
     [DP_OP_RANGE_CHOICE] = dp_arith_rangechoice,
     [DP_OP_RANGE_CHOICE_CONST] = dp_arith_rangechoice_const,
     [DP_OP_ROUND] = dp_arith_round,
@@ -134,6 +139,10 @@ dp_check *const dp_link_checks[DP_OP_COUNT] = {
     [DP_OP_CLAMP] = dp_arith_clamp_check,
     [DP_OP_LERP_CONST_FIRST] = dp_arith_lerp_cfirst_check,
     [DP_OP_LERP_CONST_SECOND] = dp_arith_lerp_csecond_check,
+    [DP_OP_LOG] = dp_arith_log_check,
+    [DP_OP_POW] = dp_arith_pow_check,
+    [DP_OP_POW_CONST_BASE] = dp_arith_pow_const_base_check,
+    [DP_OP_POW_CONST_EXP] = dp_arith_pow_const_exp_check,
     [DP_OP_RANGE_CHOICE] = dp_arith_rangechoice_check,
     [DP_OP_RANGE_CHOICE_CONST] = dp_arith_rangechoice_const_check,
     [DP_OP_ROUND] = dp_arith_round_check,
@@ -170,10 +179,9 @@ int64_t dp_density_arena_bytes(const void *program, uint64_t program_len, const 
     return (int64_t)((st.arena_floats_hw * 4u + 63u) & ~(uint64_t)63u);
 }
 
-int dp_density(const void *program, uint64_t program_len, const struct dp_vol *vol, const float *const *host_regs, void *arena, uint64_t arena_len, float *out)
+int dp_density_checked(const void *program, uint64_t program_len, const struct dp_vol *vol, const float *const *host_regs, void *arena, uint64_t arena_len, float *out)
 {
     if (!program || !vol || !arena || !out || ((uintptr_t)arena & 63u)) return DP_E_ARG;
-    if (dp_program_check_kernels(program, program_len, dp_link_checks)) return DP_E_CHECK;
     struct dp_vol v;
     vol_copy(&v, vol);
     if (dp_vol_fill(&v)) return DP_E_VOL;
@@ -182,8 +190,38 @@ int dp_density(const void *program, uint64_t program_len, const struct dp_vol *v
     struct dp_run_stats st;
     const int rc = dp_run(program, program_len, &v, dp_link_kernels, (float *)arena, arena_len / 4u, (float *const *)host_regs, h->nhost, 0, &root, &st);
     if (rc) return rc;
+    uint32_t i = 0;
+    if ((((uintptr_t)root | (uintptr_t)out) & 63u) == 0) {
+        for (; i + 16u <= v.n; i += 16u) *(v16f *)(out + i) = *(const v16f *)(root + i);
+    }
     const u32a *s = (const u32a *)root;
     u32a *d = (u32a *)out;
-    for (uint32_t i = 0; i < v.n; i++) d[i] = s[i];
+    for (; i < v.n; i++) d[i] = s[i];
+    return DP_OK;
+}
+
+int dp_density(const void *program, uint64_t program_len, const struct dp_vol *vol, const float *const *host_regs, void *arena, uint64_t arena_len, float *out)
+{
+    if (!program || !vol || !arena || !out || ((uintptr_t)arena & 63u)) return DP_E_ARG;
+    if (dp_program_check_kernels(program, program_len, dp_link_checks)) return DP_E_CHECK;
+    return dp_density_checked(program, program_len, vol, host_regs, arena, arena_len, out);
+}
+
+int dp_density_f16(const void *program, uint64_t program_len, const struct dp_vol *vol, const float *const *host_regs, void *arena, uint64_t arena_len, uint16_t *out_f16)
+{
+    if (!program || !vol || !arena || !out_f16 || (((uintptr_t)arena | (uintptr_t)out_f16) & 63u)) return DP_E_ARG;
+    struct dp_vol v;
+    vol_copy(&v, vol);
+    if (dp_vol_fill(&v)) return DP_E_VOL;
+    const struct dp_head *h = (const struct dp_head *)program;
+    float *root = 0;
+    struct dp_run_stats st;
+    const int rc = dp_run(program, program_len, &v, dp_link_kernels, (float *)arena, arena_len / 4u, (float *const *)host_regs, h->nhost, 0, &root, &st);
+    if (rc) return rc;
+    const uint32_t npad32 = KV32_PAD_F16(v.n);
+    for (uint32_t i = 0; i < npad32; i += 16u) {
+        st_f16_nrngo(out_f16 + i, *(const v16f *)(root + i));
+    }
+    kv32_fence();
     return DP_OK;
 }

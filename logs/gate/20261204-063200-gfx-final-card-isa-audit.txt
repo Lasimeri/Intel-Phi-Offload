@@ -1,0 +1,56 @@
+mcperlin: 0 x87 instructions, 0 vector float arithmetic
+mcworker: 0 x87 instructions, 0 vector float arithmetic
+flatten: 0 x87 instructions, 50 vector instructions
+link: 0 x87 instructions, 30 vector instructions
+arith: 0 x87 instructions, 1148 vector instructions
+interp: 0 x87 instructions, 410 vector instructions
+noise: 0 x87 instructions, 2162 vector instructions
+spline: 0 x87 instructions, 252 vector instructions
+aquifer: 0 x87 instructions, 422 vector instructions
+blocks: 0 x87 instructions, 377 vector instructions
+terrain: 0 x87 instructions, 0 vector instructions
+surface: 0 x87 instructions, 231 vector instructions
+carve: 0 x87 instructions, 133 vector instructions
+dp_features: 0 x87 instructions, 291 vector instructions
+worldstore: 0 x87 instructions, 18 vector instructions
+dpworker: 0 x87 instructions, 10 vector instructions
+pipeline: 0 x87 instructions, 39 vector instructions
+sim_entity: 0 x87 instructions, 756 vector instructions
+sim_mob: 0 x87 instructions, 427 vector instructions
+sim_path: 0 x87 instructions, 223 vector instructions
+sim_fluid: 0 x87 instructions, 197 vector instructions
+sim_econ: 0 x87 instructions, 248 vector instructions
+sim_f16stream: 0 x87 instructions, 52 vector instructions
+gameplay: 0 x87 instructions, 0 vector instructions
+gfx_mvex: 0 x87 instructions, 1146 vector instructions
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/aquifer.s tot= 1418 mvex=  422 (fp16=   0) k=  55 ctrl=  941 vpu= 33.6% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/arith.s tot= 2303 mvex= 1148 (fp16=   0) k= 111 ctrl= 1044 vpu= 54.7% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/blocks.s tot= 2221 mvex=  377 (fp16=   0) k=  10 ctrl= 1834 vpu= 17.4% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/carve.s tot=  544 mvex=  133 (fp16=   0) k=  20 ctrl=  391 vpu= 28.1% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/dp_features.s tot=  836 mvex=  291 (fp16=   0) k=  28 ctrl=  517 vpu= 38.2% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/dpworker.s tot=  997 mvex=   10 (fp16=   2) k=   0 ctrl=  987 vpu=  1.0% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/flatten.s tot= 2027 mvex=   50 (fp16=   0) k=   0 ctrl= 1977 vpu=  2.5% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/gameplay.s tot=  516 mvex=    0 (fp16=   0) k=   0 ctrl=  516 vpu=  0.0% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/gfx_mvex.s tot= 2240 mvex= 1146 (fp16=  32) k=  76 ctrl= 1018 vpu= 54.6% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/interp.s tot= 3140 mvex=  410 (fp16=   0) k=  16 ctrl= 2714 vpu= 13.6% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/link.s tot=  438 mvex=   30 (fp16=   2) k=   0 ctrl=  408 vpu=  6.8% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/mcperlin.s tot=  130 mvex=   32 (fp16=   0) k=   0 ctrl=   98 vpu= 24.6% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/mcworker.s tot=  131 mvex=    0 (fp16=   0) k=   0 ctrl=  131 vpu=  0.0% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/noise.s tot= 5002 mvex= 2162 (fp16=   0) k=  48 ctrl= 2792 vpu= 44.2% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/pipeline.s tot=  802 mvex=   39 (fp16=   0) k=   1 ctrl=  762 vpu=  5.0% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/sim_econ.s tot=  759 mvex=  248 (fp16=   0) k=  32 ctrl=  479 vpu= 36.9% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/sim_entity.s tot= 1700 mvex=  756 (fp16=  33) k= 169 ctrl=  775 vpu= 54.4% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/sim_f16stream.s tot=  140 mvex=   52 (fp16=  16) k=   0 ctrl=   88 vpu= 37.1% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/sim_fluid.s tot=  568 mvex=  197 (fp16=   0) k=  37 ctrl=  334 vpu= 41.2% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/sim_mob.s tot=  972 mvex=  427 (fp16=  11) k=  43 ctrl=  502 vpu= 48.4% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/sim_path.s tot=  886 mvex=  223 (fp16=   0) k=  41 ctrl=  622 vpu= 29.8% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/spline.s tot=  636 mvex=  252 (fp16=   0) k=  14 ctrl=  370 vpu= 41.8% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/surface.s tot= 2853 mvex=  231 (fp16=   0) k=   7 ctrl= 2615 vpu=  8.3% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/terrain.s tot=  168 mvex=    0 (fp16=   0) k=   0 ctrl=  168 vpu=  0.0% x87=0 fp64=0 host=0
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/obj-worker/worldstore.s tot= 1017 mvex=   18 (fp16=   0) k=   0 ctrl=  999 vpu=  1.8% x87=0 fp64=0 host=0
+SUMMARY: tot=32444 mvex=8654 fp16=96 k=708 ctrl=23082 vpu=28.9% x87=0 fp64=0 host=0 [MVEX_AUDIT PASS]
+/media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/phi-vpu-worker-mc: 1 executable section(s) [.text], 55481 instructions
+severity    count  reason                   example
+result: 0 illegal, 0 suspect, 17287 KNC vector
+476784 /media/1TB-NVMe/Phi-Projects/Intel
+0a69e3c43770ea1e729c0a79b75a3047

@@ -1,0 +1,856 @@
+diff --git a/card/vpu/proto.inc b/card/vpu/proto.inc
+index 9a189b5..1257ed0 100644
+--- a/card/vpu/proto.inc
++++ b/card/vpu/proto.inc
+@@ -12,6 +12,11 @@
+ 	.set OFF_NONCE, 128		# the card alone writes it: the nonce of its DMA channel's open (cdma.md)
+ 	.set OFF_REPLY, 256
+ 	.set OFF_STATS, 320		# struct vpu_stats: the worker's running counters, rewritten after every reply (phitop reads them)
++	.set OFF_MC_PMU, 512		# struct mc_pmu_stats (64 B): live KNC VPU PMU & GDDR5 resident store counters
++	.set OFF_MC_RING_REQ, 1024	# 4-slot async Minecraft ring requests (4 x 128 B = 1024..1535)
++	.set OFF_MC_RING_REP, 1536	# 4-slot async Minecraft ring replies  (4 x 128 B = 1536..2047)
++	.set MC_RING_SLOTS, 4
++	.set MC_RING_STRIDE, 128
+ 	.set OFF_CDMA_STATS, 192	# the card DMA channel's traffic (cdma_stats: bytes in, bytes out, copies in, copies out), rewritten after every reply (phitop reads it)
+ 	.set OFF_LOCK, 15360		# the doorbell lock: host-side clients only (vpu_proto.h)
+ 	.set OFF_DATA, 1048576
+@@ -30,6 +35,12 @@
+ 	.set K_FFN, 7
+ 	.set K_MATMUL_MORE, 8
+ 	.set K_DOWNLOAD, 32		# past the slot kinds K_PING..K_LAST (9..16)
++	.set K_MC_PERLIN, 48		# the Minecraft mod's Perlin volume fills (Offload project, src/card/mcperlin.h)
++	.set K_MC_DP, 49			# the Minecraft mod's density programs (Offload project, src/card/dpworker.h)
++	.set K_MC_WORLD, 50		# the Minecraft mod's 12 GiB GDDR5 resident program store & chunk slab cache (worldstore.h)
++	.set K_MC_PIPELINE, 51		# the Minecraft mod's fused worldgen pipeline: density+aquifer+surface+carve+GDDR pin (pipeline.h)
++	.set K_MC_GAMEPLAY, 52		# the Minecraft mod's Phase 4 MVEX gameplay/sim engine: features+entity+mob+path+fluid+inv+villager (gameplay.h)
++	.set K_MC_GFX, 55		# the Minecraft mod's pure 512-bit MVEX graphics renderer (gfx_mvex.h): MVP+cull+16px raster+Z+tex+DDA
+ 
+ # Status values.
+ 	.set E_OK, 0
+diff --git a/card/vpu/vpu_proto.h b/card/vpu/vpu_proto.h
+index b60cacd..1b7dc4d 100644
+--- a/card/vpu/vpu_proto.h
++++ b/card/vpu/vpu_proto.h
+@@ -34,9 +34,17 @@
+ #define VPU_OFF_NONCE 128     /* a line the card alone writes: the nonce of its DMA channel's open (card/vpu/cdma.md); the host never touches it */
+ #define VPU_OFF_REPLY 256     /* struct vpu_reply */
+ #define VPU_OFF_STATS 320     /* struct vpu_stats: the worker's running counters, one line it rewrites after every reply (phitop reads it) */
++#define VPU_OFF_MC_PMU 512    /* struct mc_pmu_stats (64 B): live KNC VPU PMU & GDDR5 resident store counters */
++#define VPU_OFF_MC_RING_REQ 1024 /* 4-slot async Minecraft ring requests (4 x 128 B = 1024..1535) */
++#define VPU_OFF_MC_RING_REP 1536 /* 4-slot async Minecraft ring replies  (4 x 128 B = 1536..2047) */
++#define VPU_MC_RING_SLOTS 4u
++#define VPU_MC_RING_STRIDE 128u
+ #define VPU_OFF_CDMA_STATS 192   /* the card DMA channel's traffic: u64 bytes into the card, bytes out, copies in, copies out; one line rewritten after every reply (phitop reads it) */
+ #define VPU_OFF_LOCK 15360   /* the doorbell lock (2026-11-06): one line host-side clients take (xchg 1) before a request and free (store 0) after its reply, so two of them never ring the card at once; the card never touches it */
+ #define VPU_OFF_DATA  (1u << 20)   /* bulk data starts here, page aligned */
++#define VPU_GFX_CTRL_OFF  16384u          /* Disjoint 16 KiB control page for separate MVEX GFX worker */
++#define VPU_GFX_DATA_BASE (512ULL << 20)  /* Disjoint [512..1024) MiB GFX bulk & framebuffer window */
++#define VPU_GFX_RING_BASE (640ULL << 20)  /* 4 x 60 MiB async GFX framebuffer ring [640..880) MiB */
+ 
+ #define VPU_MAGIC 0x5650555F52454144ULL   /* "VPU_READ" */
+ 
+@@ -44,6 +52,12 @@
+  * own instruction set by host/crates/avx512-xlate. */
+ #define VPU_K_POLY30 1   /* degree-30 Horner, float32: out[i] = poly(in[i]) */
+ #define VPU_K_EXEC   2   /* run a region of the host program on the card: vpu_exec.h */
++#define VPU_K_MC_PERLIN 48 /* Minecraft 26.3 Perlin volume fills: aux = the request block (mcperlin.h), in_off = output bytes, n = fills */
++#define VPU_K_MC_DP 49 /* Minecraft 26.3 density programs: aux = the request block (dpworker.h), in_off = output bytes, n = scratch bytes of all slices */
++#define VPU_K_MC_WORLD 50 /* Minecraft 26.3 12 GiB GDDR5 resident worldstore & chunk cache: aux = ws_req+payload, in_off = reply bytes, out_off = ws_reply */
++#define VPU_K_MC_PIPELINE 51 /* Minecraft 26.3 fused worldgen pipeline (pipeline.h): aux = pip_head+jobs, in_off = output bytes, n = total scratch */
++#define VPU_K_MC_GAMEPLAY 52 /* Minecraft 26.3 Phase 4 MVEX gameplay engine (gameplay.h): features, entity, mob, path, fluid, inv, villager */
++#define VPU_K_MC_GFX 55      /* Minecraft 26.3 pure 512-bit MVEX graphics renderer (gfx_mvex.h) */
+ 
+ /* Alignment rules, all consequences of the card reading and writing the
+  * window with O_DIRECT (the page cache would otherwise serve stale data):
+diff --git a/card/vpu/worker.S b/card/vpu/worker.S
+index 2681b92..24a6df1 100644
+--- a/card/vpu/worker.S
++++ b/card/vpu/worker.S
+@@ -76,6 +76,10 @@ slot_cores:	.skip 4
+ slot_tpc:	.skip 4
+ core_base:	.skip 4
+ core_count:	.skip 4
++core_base_arg:	.skip 4		# -B: explicit base core for dual-partition worker pinning
++core_count_arg:	.skip 4		# -M: explicit core count for dual-partition worker pinning (0 = all)
++disp_cpu_arg:	.skip 4		# -D: explicit CPU ID for this orchestrator thread (default 0)
++ctrl_off:	.skip 8		# -W: byte offset of this worker's 16 KiB control page inside /dev/phihost
+ slot_index:	.skip 4			# -1 in the dispatcher, the slot's index in a slot process
+ 	.globl overlap, mate_base
+ overlap:	.skip 4			# -O: the slots share the wide pool's cores, on hardware threads 1 and 2 (sched.md)
+@@ -115,7 +119,17 @@ vpu_marks:	.skip 8 * 8
+ in_buf:	.skip BUF_BYTES
+ out_buf:	.skip BUF_BYTES
+ coef_buf:	.skip BUF_BYTES
++mc_job:	.skip 16			# K_MC_PERLIN: the request block and the output buffer, for mc_slice
++dp_job:	.skip 32			# K_MC_DP: the request block, the output buffer, the scratch and its bytes, for dpw_slice
++dp_nslices:	.skip 8			# K_MC_DP: the slices the request runs on
+ last_seq:	.skip 8
++	.balign 64
++ring_last_seq:	.skip MC_RING_SLOTS * 8	# 4-slot async Minecraft ring last seen seq per slot
++ring_cursor:	.skip 4			# round-robin scan cursor (0..3)
++cur_is_ring:	.skip 4			# 0 = legacy OFF_REQ/OFF_REPLY, 1 = ring slot
++cur_reply_off:	.skip 8			# byte offset from ctrl for .Lreply
++	.balign 64
++pmu_snap:	.skip 64		# scratch cache line for ws_pmu_snapshot
+ idle_since:	.skip 8
+ polls:	.skip 8
+ cur_t0:	.skip 8
+@@ -275,10 +289,42 @@ _start:
+ 	leaq s_N(%rip), %rdi
+ 	call str_eq
+ 	testl %eax, %eax
+-	jz 76f
++	jz 741f
+ 	call opt_value
+ 	movl %eax, ncores_arg(%rip)
+ 	jmp 8f
++741:	movq (%rbx), %rsi
++	leaq s_B(%rip), %rdi
++	call str_eq
++	testl %eax, %eax
++	jz 742f
++	call opt_value
++	movl %eax, core_base_arg(%rip)
++	jmp 8f
++742:	movq (%rbx), %rsi
++	leaq s_M(%rip), %rdi
++	call str_eq
++	testl %eax, %eax
++	jz 743f
++	call opt_value
++	movl %eax, core_count_arg(%rip)
++	jmp 8f
++743:	movq (%rbx), %rsi
++	leaq s_D(%rip), %rdi
++	call str_eq
++	testl %eax, %eax
++	jz 744f
++	call opt_value
++	movl %eax, disp_cpu_arg(%rip)
++	jmp 8f
++744:	movq (%rbx), %rsi
++	leaq s_W(%rip), %rdi
++	call str_eq
++	testl %eax, %eax
++	jz 76f
++	call opt_value
++	movq %rax, ctrl_off(%rip)
++	jmp 8f
+ 76:	movq (%rbx), %rsi
+ 	call parse_u64
+ 	testq %rdx, %rdx
+@@ -288,8 +334,13 @@ _start:
+ 	decq %r12
+ 	jmp 1b
+ 9:	call count_cores
++	movl core_base_arg(%rip), %edx
++	movl %edx, core_base(%rip)
++	movl core_count_arg(%rip), %eax
++	testl %eax, %eax
++	jnz 90f
+ 	movl ncores(%rip), %eax
+-	movl %eax, core_count(%rip)
++90:	movl %eax, core_count(%rip)
+ 	testl %r13d, %r13d
+ 	jnz 91f
+ 	movl %eax, %r13d
+@@ -311,7 +362,8 @@ _start:
+ 	movq %rax, %r14
+ 	call reserve_high			# the program's address range, before any mapping of ours
+ 	xorl %edi, %edi
+-	movl $CTRL_BYTES, %esi
++	movq $CTRL_BYTES, %rsi
++	addq ctrl_off(%rip), %rsi
+ 	movl $PROT_READ | PROT_WRITE, %edx
+ 	movl $MAP_SHARED, %r10d
+ 	movq %r14, %r8
+@@ -319,6 +371,7 @@ _start:
+ 	SYS SYS_mmap
+ 	cmpq $MAP_FAILED_MAX, %rax
+ 	ja .Lmmap_fail
++	addq ctrl_off(%rip), %rax
+ 	movq %rax, ctrl(%rip)
+ 	xorl %edi, %edi
+ 	movq $WIN_BYTES, %rsi
+@@ -358,7 +411,7 @@ _start:
+ 	movq %rdi, %rsi
+ 	movl $ARCH_SET_FS, %edi
+ 	SYS SYS_arch_prctl
+-	xorl %edi, %edi
++	movl disp_cpu_arg(%rip), %edi
+ 	call pin_cpu
+ 	# The time-stamp counter's rate against the kernel's clock over 20 ms:
+ 	# from here on now_ns is rdtsc scaled by it. A clock_gettime is a
+@@ -499,12 +552,31 @@ _start:
+ 	movq $0, OFF_REPLY + RP_SEQ(%rbx)
+ 	movl $0, OFF_REPLY + RP_STATUS(%rbx)
+ 	movq $0, last_seq(%rip)
++	# reset 4-slot async Minecraft ring doorbells & replies
++	xorl %ecx, %ecx
++	leaq ring_last_seq(%rip), %r8
++501:	movl %ecx, %edi
++	shll $7, %edi
++	movq $0, OFF_MC_RING_REQ + RQ_SEQ(%rbx,%rdi)
++	movq $0, OFF_MC_RING_REP + RP_SEQ(%rbx,%rdi)
++	movl $0, OFF_MC_RING_REP + RP_STATUS(%rbx,%rdi)
++	movq $0, (%r8,%rcx,8)
++	incl %ecx
++	cmpl $MC_RING_SLOTS, %ecx
++	jl 501b
++	movl $0, ring_cursor(%rip)
+ 	movq $SCRATCH_DISP, OFF_SCRATCH(%rbx)
+ 	# the counters at zero (a reader must not see an earlier worker's)
+ 	leaq OFF_STATS(%rbx), %rdi
+ 	leaq stats(%rip), %rsi
+ 	movl $1, %edx
+ 	call phi_copy64
++	leaq pmu_snap(%rip), %rdi
++	call ws_pmu_snapshot
++	leaq OFF_MC_PMU(%rbx), %rdi
++	leaq pmu_snap(%rip), %rsi
++	movl $1, %edx
++	call phi_copy64
+ 	movq ctrl(%rip), %rbx
+ 	movabsq $(MAGIC_HI << 32) | MAGIC_LO, %rax
+ 	movq %rax, OFF_READY(%rbx)
+@@ -547,6 +619,21 @@ main_loop:
+ 1:	movq OFF_REQ + RQ_SEQ(%rbx), %rax
+ 	cmpq last_seq(%rip), %rax
+ 	jne 3f
++	# 4-slot async Minecraft ring: fair round-robin scan of OFF_MC_RING_REQ + s*128
++	movl ring_cursor(%rip), %ecx
++	xorl %edx, %edx
++	leaq ring_last_seq(%rip), %r8
++101:	movl %ecx, %esi
++	andl $3, %esi
++	movl %esi, %edi
++	shll $7, %edi
++	movq OFF_MC_RING_REQ + RQ_SEQ(%rbx,%rdi), %rax
++	cmpq (%r8,%rsi,8), %rax
++	jne 30f
++	incl %ecx
++	incl %edx
++	cmpl $MC_RING_SLOTS, %edx
++	jl 101b
+ 	# the slots' doorbells: one line, one load (sched.S); a slot that posted
+ 	# gets its job line written and its process woken
+ 	cmpl $0, nslots(%rip)
+@@ -580,8 +667,22 @@ main_loop:
+ 	SYS SYS_nanosleep
+ 	jmp 1b
+ 
++30:	movq %rax, (%r8,%rsi,8)
++	leal 1(%esi), %ecx
++	andl $3, %ecx
++	movl %ecx, ring_cursor(%rip)
++	movq %rax, %r12			# the sequence number
++	leaq OFF_MC_RING_REP(%rdi), %rax
++	movq %rax, cur_reply_off(%rip)
++	movl $1, cur_is_ring(%rip)
++	leaq OFF_MC_RING_REQ(%rbx,%rdi), %rsi
++	jmp 31f
+ 3:	movq %rax, last_seq(%rip)
+ 	movq %rax, %r12			# the sequence number
++	movq $OFF_REPLY, cur_reply_off(%rip)
++	movl $0, cur_is_ring(%rip)
++	leaq OFF_REQ(%rbx), %rsi
++31:	pushq %rsi
+ 	call now_ns
+ 	movq %rax, cur_t0(%rip)
+ 	rdtsc
+@@ -589,8 +690,8 @@ main_loop:
+ 	orq %rdx, %rax
+ 	movq %rax, vpu_marks(%rip)
+ 	# the request line in one 64-byte load (the mapping is uncached)
++	popq %rsi
+ 	leaq rq(%rip), %rdi
+-	leaq OFF_REQ(%rbx), %rsi
+ 	movl $1, %edx
+ 	call phi_copy64
+ 	rdtsc
+@@ -603,6 +704,18 @@ main_loop:
+ 	movq $0, cur_push(%rip)
+ 	movq $0, cur_compute(%rip)
+ 	movl rq+RQ_KERNEL(%rip), %eax
++	cmpl $K_MC_PERLIN, %eax
++	je .Lreq_mc
++	cmpl $K_MC_DP, %eax
++	je .Lreq_dp
++	cmpl $K_MC_WORLD, %eax
++	je .Lreq_mc_world
++	cmpl $K_MC_PIPELINE, %eax
++	je .Lreq_pip
++	cmpl $K_MC_GAMEPLAY, %eax
++	je .Lreq_gp
++	cmpl $K_MC_GFX, %eax
++	je .Lreq_gfx
+ 	cmpl $K_EXEC, %eax
+ 	je .Lreq_exec
+ 	cmpl $K_UPLOAD, %eax
+@@ -716,6 +829,504 @@ main_loop:
+ 	subq %r13, %rax
+ 	movq %rax, cur_push(%rip)
+ 	jmp .Lreply
++.Lreq_mc:
++	# the Minecraft mod's Perlin volume fills (K_MC_PERLIN, the Offload project's src/card/mcperlin.h):
++	# aux = the request block, in_off = the output's bytes, n = fills, out_off = where the output goes
++	movq rq+RQ_N(%rip), %rax
++	testq %rax, %rax
++	jle .Lbad_request
++	movq rq+RQ_OUT_OFF(%rip), %rax
++	orq rq+RQ_AUX_OFF(%rip), %rax
++	testq $VPU_BLOCK - 1, %rax
++	jnz .Lbad_request
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	testq %rsi, %rsi
++	jle .Lbad_request
++	leaq coef_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	movq rq+RQ_IN_OFF(%rip), %rsi
++	testq %rsi, %rsi
++	jle .Lbad_request
++	leaq out_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	# pull the request block
++	call now_ns
++	movq %rax, %r13
++	movq coef_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	movq rq+RQ_AUX_OFF(%rip), %rdx
++	call vpu_pull
++	testl %eax, %eax
++	jnz .Lpull_fail
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_pull(%rip)
++	# check it before any thread follows its offsets
++	movq coef_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	movq rq+RQ_IN_OFF(%rip), %rdx
++	call mc_check
++	testl %eax, %eax
++	jnz .Lbad_request
++	# compute: fill i on slice i mod nslices
++	call now_ns
++	movq %rax, %r13
++	movq coef_buf+BUF_P(%rip), %rax
++	movq %rax, mc_job(%rip)
++	movq out_buf+BUF_P(%rip), %rax
++	movq %rax, mc_job+8(%rip)
++	leaq mc_slice(%rip), %rdi
++	leaq mc_job(%rip), %rsi
++	movl rq+RQ_THREADS(%rip), %edx
++	call vpu_pool_map
++	movslq %eax, %rax
++	movq %rax, cur_live(%rip)
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_compute(%rip)
++	# push the output
++	call now_ns
++	movq %rax, %r13
++	movq out_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_IN_OFF(%rip), %rsi
++	movq rq+RQ_OUT_OFF(%rip), %rdx
++	call vpu_push
++	testl %eax, %eax
++	jnz .Lpush_fail
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_push(%rip)
++	jmp .Lreply
++.Lreq_dp:
++	# the Minecraft mod's density programs (K_MC_DP, the Offload project's src/card/dpworker.h):
++	# aux = the request block, in_off = the output's bytes, n = the scratch bytes of all slices,
++	# out_off = where the output goes
++	movq rq+RQ_N(%rip), %rax
++	testq %rax, %rax
++	jle .Lbad_request
++	movq rq+RQ_OUT_OFF(%rip), %rax
++	orq rq+RQ_AUX_OFF(%rip), %rax
++	testq $VPU_BLOCK - 1, %rax
++	jnz .Lbad_request
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	testq %rsi, %rsi
++	jle .Lbad_request
++	leaq coef_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	movq rq+RQ_IN_OFF(%rip), %rsi
++	testq %rsi, %rsi
++	jle .Lbad_request
++	leaq out_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	movq rq+RQ_N(%rip), %rsi
++	leaq in_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	# pull the request block
++	call now_ns
++	movq %rax, %r13
++	movq coef_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	movq rq+RQ_AUX_OFF(%rip), %rdx
++	call vpu_pull
++	testl %eax, %eax
++	jnz .Lpull_fail
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_pull(%rip)
++	# the slices this request runs on: what vpu_pool_map will make of the threads asked for
++	call vpu_pool_threads
++	incl %eax
++	movl rq+RQ_THREADS(%rip), %edx
++	cmpl %eax, %edx
++	jle .Ldp_clamped
++	movl %eax, %edx
++.Ldp_clamped:
++	cmpl $1, %edx
++	jge .Ldp_slices
++	movl $1, %edx
++.Ldp_slices:
++	movl %edx, dp_nslices(%rip)
++	# check the block before any thread follows its offsets
++	movq coef_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	movq rq+RQ_IN_OFF(%rip), %rdx
++	movq rq+RQ_N(%rip), %rcx
++	movl dp_nslices(%rip), %r8d
++	call dpw_check
++	testl %eax, %eax
++	jnz .Lbad_request
++	# compute: job i on slice i mod nslices
++	call now_ns
++	movq %rax, %r13
++	movq coef_buf+BUF_P(%rip), %rax
++	movq %rax, dp_job(%rip)
++	movq out_buf+BUF_P(%rip), %rax
++	movq %rax, dp_job+8(%rip)
++	movq in_buf+BUF_P(%rip), %rax
++	movq %rax, dp_job+16(%rip)
++	movq rq+RQ_N(%rip), %rax
++	movq %rax, dp_job+24(%rip)
++	leaq dpw_slice(%rip), %rdi
++	leaq dp_job(%rip), %rsi
++	movl dp_nslices(%rip), %edx
++	call vpu_pool_map
++	movslq %eax, %rax
++	movq %rax, cur_live(%rip)
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_compute(%rip)
++	# push the output
++	call now_ns
++	movq %rax, %r13
++	movq out_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_IN_OFF(%rip), %rsi
++	movq rq+RQ_OUT_OFF(%rip), %rdx
++	call vpu_push
++	testl %eax, %eax
++	jnz .Lpush_fail
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_push(%rip)
++	jmp .Lreply
++.Lreq_pip:
++	# K_MC_PIPELINE (kind 51, src/card/pipeline.h): fused density+aquifer+surface+carve+GDDR slab pin.
++	# Same buffer contract as K_MC_DP: aux = request block, in_off = output bytes, n = total scratch.
++	movq rq+RQ_N(%rip), %rax
++	testq %rax, %rax
++	jle .Lbad_request
++	movq rq+RQ_OUT_OFF(%rip), %rax
++	orq rq+RQ_AUX_OFF(%rip), %rax
++	testq $VPU_BLOCK - 1, %rax
++	jnz .Lbad_request
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	testq %rsi, %rsi
++	jle .Lbad_request
++	leaq coef_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	movq rq+RQ_IN_OFF(%rip), %rsi
++	testq %rsi, %rsi
++	jle .Lbad_request
++	leaq out_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	movq rq+RQ_N(%rip), %rsi
++	leaq in_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	call now_ns
++	movq %rax, %r13
++	movq coef_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	movq rq+RQ_AUX_OFF(%rip), %rdx
++	call vpu_pull
++	testl %eax, %eax
++	jnz .Lpull_fail
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_pull(%rip)
++	call vpu_pool_threads
++	incl %eax
++	movl rq+RQ_THREADS(%rip), %edx
++	cmpl %eax, %edx
++	jle .Lpip_clamped
++	movl %eax, %edx
++.Lpip_clamped:
++	cmpl $1, %edx
++	jge .Lpip_slices
++	movl $1, %edx
++.Lpip_slices:
++	movl %edx, dp_nslices(%rip)
++	movq coef_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	movq rq+RQ_IN_OFF(%rip), %rdx
++	movq rq+RQ_N(%rip), %rcx
++	movl dp_nslices(%rip), %r8d
++	call pip_check
++	testl %eax, %eax
++	jnz .Lbad_request
++	call now_ns
++	movq %rax, %r13
++	movq coef_buf+BUF_P(%rip), %rax
++	movq %rax, dp_job(%rip)
++	movq out_buf+BUF_P(%rip), %rax
++	movq %rax, dp_job+8(%rip)
++	movq in_buf+BUF_P(%rip), %rax
++	movq %rax, dp_job+16(%rip)
++	movq rq+RQ_N(%rip), %rax
++	movq %rax, dp_job+24(%rip)
++	leaq pip_slice(%rip), %rdi
++	leaq dp_job(%rip), %rsi
++	movl dp_nslices(%rip), %edx
++	call vpu_pool_map
++	movslq %eax, %rax
++	movq %rax, cur_live(%rip)
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_compute(%rip)
++	call now_ns
++	movq %rax, %r13
++	movq out_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_IN_OFF(%rip), %rsi
++	movq rq+RQ_OUT_OFF(%rip), %rdx
++	call vpu_push
++	testl %eax, %eax
++	jnz .Lpush_fail
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_push(%rip)
++	jmp .Lreply
++.Lreq_gp:
++	# K_MC_GAMEPLAY (kind 52, src/card/gameplay.h): Phase 4 MVEX features+entity+mob+path+fluid+inv+villager.
++	movq rq+RQ_N(%rip), %rax
++	testq %rax, %rax
++	jle .Lbad_request
++	movq rq+RQ_OUT_OFF(%rip), %rax
++	orq rq+RQ_AUX_OFF(%rip), %rax
++	testq $VPU_BLOCK - 1, %rax
++	jnz .Lbad_request
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	testq %rsi, %rsi
++	jle .Lbad_request
++	leaq coef_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	movq rq+RQ_IN_OFF(%rip), %rsi
++	testq %rsi, %rsi
++	jle .Lbad_request
++	leaq out_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	movq rq+RQ_N(%rip), %rsi
++	leaq in_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	call now_ns
++	movq %rax, %r13
++	movq coef_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	movq rq+RQ_AUX_OFF(%rip), %rdx
++	call vpu_pull
++	testl %eax, %eax
++	jnz .Lpull_fail
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_pull(%rip)
++	call vpu_pool_threads
++	incl %eax
++	movl rq+RQ_THREADS(%rip), %edx
++	cmpl %eax, %edx
++	jle .Lgp_clamped
++	movl %eax, %edx
++.Lgp_clamped:
++	cmpl $1, %edx
++	jge .Lgp_slices
++	movl $1, %edx
++.Lgp_slices:
++	movl %edx, dp_nslices(%rip)
++	movq coef_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	movq rq+RQ_IN_OFF(%rip), %rdx
++	movq rq+RQ_N(%rip), %rcx
++	movl dp_nslices(%rip), %r8d
++	call gp_check
++	testl %eax, %eax
++	jnz .Lbad_request
++	call now_ns
++	movq %rax, %r13
++	movq coef_buf+BUF_P(%rip), %rax
++	movq %rax, dp_job(%rip)
++	movq out_buf+BUF_P(%rip), %rax
++	movq %rax, dp_job+8(%rip)
++	movq in_buf+BUF_P(%rip), %rax
++	movq %rax, dp_job+16(%rip)
++	movq rq+RQ_N(%rip), %rax
++	movq %rax, dp_job+24(%rip)
++	leaq gp_slice(%rip), %rdi
++	leaq dp_job(%rip), %rsi
++	movl dp_nslices(%rip), %edx
++	call vpu_pool_map
++	movslq %eax, %rax
++	movq %rax, cur_live(%rip)
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_compute(%rip)
++	call now_ns
++	movq %rax, %r13
++	movq out_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_IN_OFF(%rip), %rsi
++	movq rq+RQ_OUT_OFF(%rip), %rdx
++	call vpu_push
++	testl %eax, %eax
++	jnz .Lpush_fail
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_push(%rip)
++	jmp .Lreply
++.Lreq_gfx:
++	# K_MC_GFX (kind 55, src/card/gfx_mvex.h): Pure 512-bit MVEX Minecraft graphics renderer.
++	movq rq+RQ_N(%rip), %rax
++	testq %rax, %rax
++	jle .Lbad_request
++	movq rq+RQ_OUT_OFF(%rip), %rax
++	orq rq+RQ_AUX_OFF(%rip), %rax
++	testq $VPU_BLOCK - 1, %rax
++	jnz .Lbad_request
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	testq %rsi, %rsi
++	jle .Lbad_request
++	leaq coef_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	movq rq+RQ_IN_OFF(%rip), %rsi
++	testq %rsi, %rsi
++	jle .Lbad_request
++	leaq out_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	movq rq+RQ_N(%rip), %rsi
++	leaq in_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	call now_ns
++	movq %rax, %r13
++	movq coef_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	movq rq+RQ_AUX_OFF(%rip), %rdx
++	call vpu_pull
++	testl %eax, %eax
++	jnz .Lpull_fail
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_pull(%rip)
++	call vpu_pool_threads
++	incl %eax
++	movl rq+RQ_THREADS(%rip), %edx
++	cmpl %eax, %edx
++	jle .Lgfx_clamped
++	movl %eax, %edx
++.Lgfx_clamped:
++	cmpl $1, %edx
++	jge .Lgfx_slices
++	movl $1, %edx
++.Lgfx_slices:
++	movl %edx, dp_nslices(%rip)
++	movq coef_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	movq rq+RQ_IN_OFF(%rip), %rdx
++	movq rq+RQ_N(%rip), %rcx
++	movl dp_nslices(%rip), %r8d
++	call gfx_check
++	testl %eax, %eax
++	jnz .Lbad_request
++	call now_ns
++	movq %rax, %r13
++	movq coef_buf+BUF_P(%rip), %rax
++	movq %rax, dp_job(%rip)
++	movq out_buf+BUF_P(%rip), %rax
++	movq %rax, dp_job+8(%rip)
++	movq in_buf+BUF_P(%rip), %rax
++	movq %rax, dp_job+16(%rip)
++	movq rq+RQ_N(%rip), %rax
++	movq %rax, dp_job+24(%rip)
++	leaq gfx_slice(%rip), %rdi
++	leaq dp_job(%rip), %rsi
++	movl dp_nslices(%rip), %edx
++	call vpu_pool_map
++	movslq %eax, %rax
++	movq %rax, cur_live(%rip)
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_compute(%rip)
++	call now_ns
++	movq %rax, %r13
++	movq out_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_IN_OFF(%rip), %rsi
++	movq rq+RQ_OUT_OFF(%rip), %rdx
++	call vpu_push
++	testl %eax, %eax
++	jnz .Lpush_fail
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_push(%rip)
++	jmp .Lreply
++.Lreq_mc_world:
++	# K_MC_WORLD (kind 50, worldstore.h): 12 GiB GDDR5 resident program store & chunk slab cache.
++	# aux_off/aux_len = struct ws_req + payload, in_off = reply bytes (>= 128), out_off = reply offset
++	movq rq+RQ_OUT_OFF(%rip), %rax
++	orq rq+RQ_AUX_OFF(%rip), %rax
++	testq $VPU_BLOCK - 1, %rax
++	jnz .Lbad_request
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	cmpq $64, %rsi
++	jb .Lbad_request
++	leaq coef_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	movq rq+RQ_IN_OFF(%rip), %rsi
++	cmpq $128, %rsi
++	jb .Lbad_request
++	leaq out_buf(%rip), %rdi
++	call reserve
++	testl %eax, %eax
++	jnz .Lno_alloc
++	call now_ns
++	movq %rax, %r13
++	movq coef_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	movq rq+RQ_AUX_OFF(%rip), %rdx
++	call vpu_pull
++	testl %eax, %eax
++	jnz .Lpull_fail
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_pull(%rip)
++	call now_ns
++	movq %rax, %r13
++	movq coef_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_AUX_LEN(%rip), %rsi
++	movq out_buf+BUF_P(%rip), %rdx
++	movq rq+RQ_IN_OFF(%rip), %rcx
++	call ws_handle
++	movl %eax, %r14d
++	movq $1, cur_live(%rip)
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_compute(%rip)
++	call now_ns
++	movq %rax, %r13
++	movq out_buf+BUF_P(%rip), %rdi
++	movq rq+RQ_IN_OFF(%rip), %rsi
++	movq rq+RQ_OUT_OFF(%rip), %rdx
++	call vpu_push
++	testl %eax, %eax
++	jnz .Lpush_fail
++	call now_ns
++	subq %r13, %rax
++	movq %rax, cur_push(%rip)
++	testl %r14d, %r14d
++	jnz .Lbad_request
++	jmp .Lreply
+ .Lbad_request:
+ 	movq $E_REQUEST, cur_status(%rip)
+ 	jmp .Lreply
+@@ -730,23 +1341,28 @@ main_loop:
+ 
+ .Lreply:
+ 	# the reply's fields, then its sequence number last: that is what the
+-	# host polls
++	# host polls (either legacy OFF_REPLY or 4-slot ring OFF_MC_RING_REP + s*128)
++	movq cur_reply_off(%rip), %r14
++	addq %rbx, %r14
+ 	movq cur_compute(%rip), %rax
+-	movq %rax, OFF_REPLY + RP_COMPUTE_NS(%rbx)
++	movq %rax, RP_COMPUTE_NS(%r14)
+ 	movq cur_pull(%rip), %rax
+-	movq %rax, OFF_REPLY + RP_PULL_NS(%rbx)
++	movq %rax, RP_PULL_NS(%r14)
+ 	movq cur_push(%rip), %rax
+-	movq %rax, OFF_REPLY + RP_PUSH_NS(%rbx)
++	movq %rax, RP_PUSH_NS(%r14)
+ 	call now_ns
+ 	subq cur_t0(%rip), %rax
+ 	movq %rax, cur_total(%rip)
+-	movq %rax, OFF_REPLY + RP_TOTAL_NS(%rbx)
++	movq %rax, RP_TOTAL_NS(%r14)
+ 	movl cur_status(%rip), %eax
+-	movl %eax, OFF_REPLY + RP_STATUS(%rbx)
++	movl %eax, RP_STATUS(%r14)
+ 	movl cur_live(%rip), %eax
+-	movl %eax, OFF_REPLY + RP_THREADS(%rbx)
+-	movq %r12, OFF_REPLY + RP_SEQ(%rbx)
+-	# the running counters (OFF_STATS): summed here, stored as one line
++	movl %eax, RP_THREADS(%r14)
++	movq %r12, RP_SEQ(%r14)
++	cmpl $0, cur_is_ring(%rip)
++	je 70f
++	call ws_pmu_note_ring
++70:	# the running counters (OFF_STATS): summed here, stored as one line
+ 	# after the reply, so a reader that sees last_seq sees the sums
+ 	# through that reply
+ 	leaq stats(%rip), %rcx
+@@ -775,6 +1391,12 @@ main_loop:
+ 	leaq cdma_stats(%rip), %rsi
+ 	movl $1, %edx
+ 	call phi_copy64
++	leaq pmu_snap(%rip), %rdi		# live KNC VPU PMU & GDDR5 resident store counters
++	call ws_pmu_snapshot
++	leaq OFF_MC_PMU(%rbx), %rdi
++	leaq pmu_snap(%rip), %rsi
++	movl $1, %edx
++	call phi_copy64
+ 	cmpl $0, trace(%rip)
+ 	je 6f
+ 	cmpl $K_EXEC, rq+RQ_KERNEL(%rip)
+@@ -1880,6 +2502,10 @@ s_C:	.asciz "-C"
+ s_T:	.asciz "-T"
+ s_R:	.asciz "-R"
+ s_N:	.asciz "-N"
++s_B:	.asciz "-B"
++s_M:	.asciz "-M"
++s_D:	.asciz "-D"
++s_W:	.asciz "-W"
+ s_cdma:	.asciz "cdma: "
+ s_cdma_up:	.asciz "channel 7 carries the pull: ring and landing area at "
+ s_cdma_win:	.asciz ", the window at "

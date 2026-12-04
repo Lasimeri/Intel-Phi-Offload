@@ -80,3 +80,18 @@ cputime.txt
 /restore/tools/shfilter
 /restore/tools/strrepl
 game-log*.txt
+
+# 0.7.0..0.12.0 pure 512-bit MVEX + F16C streaming + dual-partition GFX harness binaries & scratch
+/out/tools/mvex_audit
+/out/harness/*/gate_*
+!/out/harness/*/gate_*.c
+/out/harness/*/diag_*
+!/out/harness/*/diag_*.c
+/out/harness/*/bench_*
+!/out/harness/*/bench_*.c
+/out/harness/*/obj-strict/
+/out/harness/*/classes/
+/out/harness/*/*.ppm
+/out/harness/*/*.png
+hs_err_pid*.log
+core.*

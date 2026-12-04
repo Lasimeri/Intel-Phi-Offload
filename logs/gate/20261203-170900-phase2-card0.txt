@@ -1,0 +1,46 @@
+=== LIVE GAME WORKER CHECK (UNTOUCHED) ===
+147989 root      1d16 ./phi-vpu-worker-mc -v -e 0 -S 0 -R 0 -s 1000 240
+=== INTERLEAVED ROUND 0 ===
+[BASE_R0] PARITY 62_CHUNKS: floats=4030464 diff=0 exact0=4030464 (100.0000%) le4ulp=4030464 (100.0000%) max_ulp=0 | terrain_bytes=12442240 diff=0 exact_chunks=62/62
+[BASE_R0] 1T_OVERWORLD (20 ch): dens=42.33 ms/ch terr=13.14 ms/ch tot=55.47 ms/ch | 1T_vpu_inst=290875523
+[BASE_R0] MT_60T (120 ch): wall=8.999 s | 13.3 ch/s | avg_dens=2932.48 ms avg_terr=958.19 ms | PMU inst=656979792 elem=7891525482 avg_lanes=12.01/16
+[OPTA_R0] FP16_DENSITY_OUT rc=0 f32_bytes=393216 f16_bytes=196608 ratio=2.00x
+[OPTA_R0] PARITY 62_CHUNKS: floats=4030464 diff=2386675 exact0=1643789 (40.7841%) le4ulp=2678514 (66.4567%) max_ulp=1672740864 | terrain_bytes=12442240 diff=2 exact_chunks=61/62
+[OPTA_R0] 1T_OVERWORLD (20 ch): dens=44.54 ms/ch terr=12.42 ms/ch tot=56.95 ms/ch | 1T_vpu_inst=272067995
+[OPTA_R0] TRANSCENDENTAL_CHECK pow(x,0.5)_vs_sqrt: n=256 max_ulp=1 -> PASS
+[OPTA_R0] MT_60T (120 ch): wall=8.888 s | 13.5 ch/s | avg_dens=3067.38 ms avg_terr=837.03 ms | PMU inst=583763538 elem=7151081076 avg_lanes=12.25/16
+[OPTC_R0] FP16_DENSITY_OUT rc=0 f32_bytes=393216 f16_bytes=196608 ratio=2.00x
+[OPTC_R0] PARITY 62_CHUNKS: floats=4030464 diff=21899 exact0=4008565 (99.4567%) le4ulp=4027472 (99.9258%) max_ulp=6144 | terrain_bytes=12442240 diff=0 exact_chunks=62/62
+[OPTC_R0] 1T_OVERWORLD (20 ch): dens=47.07 ms/ch terr=12.51 ms/ch tot=59.59 ms/ch | 1T_vpu_inst=281636402
+[OPTC_R0] TRANSCENDENTAL_CHECK pow(x,0.5)_vs_sqrt: n=256 max_ulp=1 -> PASS
+[OPTC_R0] MT_60T (120 ch): wall=8.897 s | 13.5 ch/s | avg_dens=3094.01 ms avg_terr=844.82 ms | PMU inst=605319582 elem=7495615974 avg_lanes=12.38/16
+=== INTERLEAVED ROUND 1 ===
+[BASE_R1] PARITY 62_CHUNKS: floats=4030464 diff=0 exact0=4030464 (100.0000%) le4ulp=4030464 (100.0000%) max_ulp=0 | terrain_bytes=12442240 diff=0 exact_chunks=62/62
+[BASE_R1] 1T_OVERWORLD (20 ch): dens=41.67 ms/ch terr=13.08 ms/ch tot=54.75 ms/ch | 1T_vpu_inst=290875523
+[BASE_R1] MT_60T (120 ch): wall=8.946 s | 13.4 ch/s | avg_dens=2938.21 ms avg_terr=929.72 ms | PMU inst=656979792 elem=7891497021 avg_lanes=12.01/16
+[OPTA_R1] FP16_DENSITY_OUT rc=0 f32_bytes=393216 f16_bytes=196608 ratio=2.00x
+[OPTA_R1] PARITY 62_CHUNKS: floats=4030464 diff=2386675 exact0=1643789 (40.7841%) le4ulp=2678514 (66.4567%) max_ulp=1672740864 | terrain_bytes=12442240 diff=2 exact_chunks=61/62
+[OPTA_R1] 1T_OVERWORLD (20 ch): dens=45.75 ms/ch terr=12.52 ms/ch tot=58.27 ms/ch | 1T_vpu_inst=272067995
+[OPTA_R1] TRANSCENDENTAL_CHECK pow(x,0.5)_vs_sqrt: n=256 max_ulp=1 -> PASS
+[OPTA_R1] MT_60T (120 ch): wall=8.670 s | 13.8 ch/s | avg_dens=2972.38 ms avg_terr=838.43 ms | PMU inst=583763538 elem=7151013308 avg_lanes=12.25/16
+[OPTC_R1] FP16_DENSITY_OUT rc=0 f32_bytes=393216 f16_bytes=196608 ratio=2.00x
+[OPTC_R1] PARITY 62_CHUNKS: floats=4030464 diff=21899 exact0=4008565 (99.4567%) le4ulp=4027472 (99.9258%) max_ulp=6144 | terrain_bytes=12442240 diff=0 exact_chunks=62/62
+[OPTC_R1] 1T_OVERWORLD (20 ch): dens=44.65 ms/ch terr=12.24 ms/ch tot=56.89 ms/ch | 1T_vpu_inst=281636402
+[OPTC_R1] TRANSCENDENTAL_CHECK pow(x,0.5)_vs_sqrt: n=256 max_ulp=1 -> PASS
+[OPTC_R1] MT_60T (120 ch): wall=8.314 s | 14.4 ch/s | avg_dens=3094.37 ms avg_terr=832.12 ms | PMU inst=605319582 elem=7495625516 avg_lanes=12.38/16
+=== INTERLEAVED ROUND 2 ===
+[BASE_R2] PARITY 62_CHUNKS: floats=4030464 diff=0 exact0=4030464 (100.0000%) le4ulp=4030464 (100.0000%) max_ulp=0 | terrain_bytes=12442240 diff=0 exact_chunks=62/62
+[BASE_R2] 1T_OVERWORLD (20 ch): dens=58.04 ms/ch terr=12.51 ms/ch tot=70.55 ms/ch | 1T_vpu_inst=290875523
+[BASE_R2] MT_60T (120 ch): wall=0.187 s | 642.3 ch/s | avg_dens=38.76 ms avg_terr=11.29 ms | PMU inst=656979792 elem=7891442505 avg_lanes=12.01/16
+[OPTA_R2] FP16_DENSITY_OUT rc=0 f32_bytes=393216 f16_bytes=196608 ratio=2.00x
+[OPTA_R2] PARITY 62_CHUNKS: floats=4030464 diff=2386675 exact0=1643789 (40.7841%) le4ulp=2678514 (66.4567%) max_ulp=1672740864 | terrain_bytes=12442240 diff=2 exact_chunks=61/62
+[OPTA_R2] 1T_OVERWORLD (20 ch): dens=41.59 ms/ch terr=11.76 ms/ch tot=53.35 ms/ch | 1T_vpu_inst=272067995
+[OPTA_R2] TRANSCENDENTAL_CHECK pow(x,0.5)_vs_sqrt: n=256 max_ulp=1 -> PASS
+[OPTA_R2] MT_60T (120 ch): wall=0.184 s | 651.5 ch/s | avg_dens=39.82 ms avg_terr=10.29 ms | PMU inst=583763538 elem=7150947112 avg_lanes=12.25/16
+[OPTC_R2] FP16_DENSITY_OUT rc=0 f32_bytes=393216 f16_bytes=196608 ratio=2.00x
+[OPTC_R2] PARITY 62_CHUNKS: floats=4030464 diff=21899 exact0=4008565 (99.4567%) le4ulp=4027472 (99.9258%) max_ulp=6144 | terrain_bytes=12442240 diff=0 exact_chunks=62/62
+[OPTC_R2] 1T_OVERWORLD (20 ch): dens=44.73 ms/ch terr=12.28 ms/ch tot=57.01 ms/ch | 1T_vpu_inst=281636402
+[OPTC_R2] TRANSCENDENTAL_CHECK pow(x,0.5)_vs_sqrt: n=256 max_ulp=1 -> PASS
+[OPTC_R2] MT_60T (120 ch): wall=0.184 s | 650.5 ch/s | avg_dens=40.90 ms avg_terr=10.33 ms | PMU inst=605319582 elem=7495559188 avg_lanes=12.38/16
+=== LIVE GAME WORKER STILL RUNNING (UNTOUCHED) ===
+147989 root      1d22 ./phi-vpu-worker-mc -v -e 0 -S 0 -R 0 -s 1000 240

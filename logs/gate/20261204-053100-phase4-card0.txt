@@ -1,0 +1,11 @@
+G4_1_FEATURES: ores=648 (ref=648) veg=188 blk_diffs=0 1T=0.224 ms -> PASS
+G4_2_ENTITY_PHYS: n=2048 grounded=512/512 pairs=728 y0=0.000 y600=4.852 1T=10.892 ms (188029 ent/s) -> PASS
+G4_3_MOB_AI: n=2048 tgt=1024/1024 los=512/512 desp=1024/1024 dmg=1.632 (ref=1.632) 1T=0.149 ms (13754658 mob/s) -> PASS
+G4_4_PATHFIND: agents=32 reached=32/32 bad_steps=0 zomb_cost=29.94 strider_cost=29.94 1T=14.760 ms (2168 path/s) -> PASS
+G4_5_FLUID: deltas=34 wchg=19 lchg=17 react=3 (obs=1 cob=1 stn=1 inf=1 spr=1) 1T=0.121 ms -> PASS
+G4_6_INVENTORY: merge_ok=1 (ins=82 rem=18) comp=0 (want=14) craft=8 (want=8) -> PASS
+G4_7_VILLAGER: offers=1024 diffs=0 cost_sum=27356 1T=0.013 ms (76640970 offer/s) -> PASS
+G4_8_UNIFIED_60T_R0: jobs=240 wall=0.0367 s |   6531.6 job/s | bad=0 | vpu_inst=5664480 vpu_elem=70431250 avg_lanes=12.43/16
+G4_8_UNIFIED_60T_R1: jobs=240 wall=0.0350 s |   6854.7 job/s | bad=0 | vpu_inst=5664480 vpu_elem=70431296 avg_lanes=12.43/16
+G4_8_UNIFIED_60T_R2: jobs=240 wall=0.0341 s |   7039.8 job/s | bad=0 | vpu_inst=5664480 vpu_elem=70431330 avg_lanes=12.43/16
+PHASE4_CARD0_GATE: errs=0 -> PASS

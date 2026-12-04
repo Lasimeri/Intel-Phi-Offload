@@ -1,0 +1,4 @@
+MC_POLY_118_1: n 1048576, slices 119, status 0, wrong 0, control 1 (want 1); ms compute 1.011 pull 4.266 push 1.859 total 7.144 wall 9.994
+MC_DENSITY_F16_FFM: st=0 jst=0 d2h_B=196608 (2.00x cut) v0=0.458252 err=0.000081 comp=2.800 ms -> PASS
+GFX_PARTITION_K55_WARM_HD: st=0 slices=119 comp=135.19 ms (7.4 FPS) tot=152.47 ms (6.6 FPS) -> PASS
+JAR_0110_FINAL_CARD0_SMOKE: PASS

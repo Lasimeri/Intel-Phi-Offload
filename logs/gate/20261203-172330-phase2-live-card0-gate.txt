@@ -1,0 +1,32 @@
+LOADED /media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/harness/cardterrain/terrain-cases.bin: 4 presets
+  preset[0] overworld        plen=261632 B height=384 chunks=20 arena=2364224 B
+  preset[1] nether           plen=48128 B height=128 chunks=14 arena=263872 B
+  preset[2] caves            plen=48128 B height=192 chunks=14 arena=395776 B
+  preset[3] floating_islands plen=48128 B height=256 chunks=14 arena=526656 B
+PVC connected: window=2048 MiB, card_threads=240
+G1_UPLOAD slot=0 overworld        len=261632 B huge=1 fnv=96a72c10921a09fc pull=1.74 ms comp=5.28 ms
+G1_UPLOAD slot=1 nether           len=48128 B huge=1 fnv=29a831ae3a19ef21 pull=0.14 ms comp=2.01 ms
+G1_UPLOAD slot=2 caves            len=48128 B huge=1 fnv=293e8feaef73316e pull=0.09 ms comp=2.07 ms
+G1_UPLOAD slot=3 floating_islands len=48128 B huge=1 fnv=d3f84ecf2275d35b pull=0.09 ms comp=2.04 ms
+G1_NEG_CONTROL corrupt_magic: vrep=-4 wrep=-4 -> PASS
+G1_WORLD_UPLOAD: PASS
+G2_GDDR_CACHE: req=12288 MiB got=12288 MiB slabs=49152 huge=1 comp=2.34 ms -> PASS
+G3 overworld      TERRAIN nj=20 | inline aux=10647616 B tot=1987.58 ms (diff=2) | resident aux=10385984 B tot=62.80 ms (diff=2) | saved=261632 B
+G3 overworld      DENSITY nj=20 | inline aux=264256 B tot=64.82 ms (diff=838019) | resident aux=  2624 B tot=41.68 ms (diff=838019) | saved=261632 B
+G3 nether         TERRAIN nj=14 | inline aux= 65216 B tot=6.71 ms (diff=0) | resident aux= 17088 B tot=6.40 ms (diff=0) | saved=48128 B
+G3 nether         DENSITY nj=14 | inline aux= 49984 B tot=5.47 ms (diff=352600) | resident aux=  1856 B tot=4.86 ms (diff=352600) | saved=48128 B
+G3 caves          TERRAIN nj=14 | inline aux= 68800 B tot=8.26 ms (diff=0) | resident aux= 20672 B tot=8.28 ms (diff=0) | saved=48128 B
+G3 caves          DENSITY nj=14 | inline aux= 49984 B tot=6.31 ms (diff=563314) | resident aux=  1856 B tot=5.51 ms (diff=563314) | saved=48128 B
+G3 floating_islands TERRAIN nj=14 | inline aux= 72384 B tot=10.58 ms (diff=0) | resident aux= 24256 B tot=10.71 ms (diff=0) | saved=48128 B
+G3 floating_islands DENSITY nj=14 | inline aux= 49984 B tot=7.99 ms (diff=632742) | resident aux=  1856 B tot=7.26 ms (diff=632742) | saved=48128 B
+G3_RESIDENT_PARITY: FAIL
+G4_R0 1-SLOT: wall=2.824 s |  1019.8 chunks/s | busy= 92.8% | avg pull=19.17 comp=66.68 push=12.35 tot=109.19 ms | diffs=288
+G4_R0 4-RING: wall=2.415 s |  1192.4 chunks/s | busy= 99.0% | avg pull=19.47 comp=66.71 push=12.55 tot=99.59 ms | diffs=288 | speedup=1.17x
+G4_R1 1-SLOT: wall=2.579 s |  1116.7 chunks/s | busy= 92.4% | avg pull=19.36 comp=66.66 push=12.40 tot=99.29 ms | diffs=288
+G4_R1 4-RING: wall=2.416 s |  1192.2 chunks/s | busy= 98.7% | avg pull=19.27 comp=66.71 push=12.46 tot=99.31 ms | diffs=288 | speedup=1.07x
+G4_R2 1-SLOT: wall=2.580 s |  1116.3 chunks/s | busy= 92.4% | avg pull=19.39 comp=66.68 push=12.37 tot=99.31 ms | diffs=288
+G4_R2 4-RING: wall=2.416 s |  1191.9 chunks/s | busy= 98.7% | avg pull=19.22 comp=66.67 push=12.60 tot=99.35 ms | diffs=288 | speedup=1.07x
+G4_PMU_LIVE: vpu_inst=62437203648 vpu_elem=796114786232 avg_lanes=12.75/16 jobs_done=17528 res_hits=17404 ring_done=72 gddr_prog=8388608 B gddr_cache=12288 MiB
+G4_ASYNC_RING: FAIL
+G5_LEGACY_COMPAT: status=0 diffs=2 -> FAIL
+PHASE1_GATE: FAIL

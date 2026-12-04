@@ -30,14 +30,26 @@ import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
  * (index y + (x + z * sizeX) * sizeY of the chunk's volume).
  */
 final class DpRunner implements CardLink.Runner {
-    static final int K_MC_DP = 49;
+    static final int K_MC_DP = Pvc.K_MC_DP;
+    static final int K_MC_WORLD = Pvc.K_MC_WORLD;
+    static final int DPW_PROG_RESIDENT = 0xFFFFFFFF;
+    private static final int WS_MAGIC = 0x5357434D;
+    private static final int WS_VERSION = 1;
+    private static final int WS_OP_PUT_PROG = 1;
+    private static final int WS_OP_INIT_CACHE = 2;
+    private static final int WS_OP_QUERY = 3;
+    private static final int WS_F_DP_PROG = 1;
+    private static final int WS_MAX_SLOTS = 64;
     static final DpRunner INSTANCE = new DpRunner();
     /** Most jobs (pieces) in one request, and so the most chunks (whole). */
-    static final int MAX_JOBS = Integer.getInteger("phioffload.dpJobs", 120);
+    static final int MAX_JOBS = Integer.getInteger("phioffload.dpJobs", 240);
     /** The most chunks of a request that are cut into 16 pieces, and into 4. */
-    static final int FINE_CHUNKS = Integer.getInteger("phioffload.dpFine", 7);
-    static final int COLUMN_CHUNKS = Integer.getInteger("phioffload.dpColumns", 30);
-    private static final int SLICES = Integer.getInteger("phioffload.dpSlices", 120);
+    static final int FINE_CHUNKS = Integer.getInteger("phioffload.dpFine", 15);
+    static final int COLUMN_CHUNKS = Integer.getInteger("phioffload.dpColumns", 60);
+    private static final int SLICES = Integer.getInteger("phioffload.dpSlices", 119);
+    private static final int GDDR_CACHE_MB = Integer.getInteger("phioffload.gddrCacheMb", 256);
+    private static final boolean F16_DENSITY = Boolean.parseBoolean(System.getProperty("phioffload.f16Density", "true"));
+    private static final int DPW_J_DENSITY_F16 = 3;
     private static final double CALL_SECONDS = Double.parseDouble(System.getProperty("phioffload.callSeconds", "10"));
 
     /** The cuts of a mode: columns along x and z, slabs along y (the most wanted; fewer when the program's cells or the sizes forbid). */
@@ -67,7 +79,16 @@ final class DpRunner implements CardLink.Runner {
         }
 
         long pieceOutBytes() {
-            return up64(npad4((long) sx * sy * sz));
+            return pieceOutBytes(false);
+        }
+
+        long pieceOutBytes(boolean f16) {
+            long n = (long) sx * sy * sz;
+            return f16 ? up64(2L * ((n + 31L) & ~31L)) : up64(npad4(n));
+        }
+
+        long pieceScratch(boolean f16) {
+            return f16 ? (arena + npad4((long) sx * sy * sz)) : arena;
         }
     }
 
@@ -119,8 +140,121 @@ final class DpRunner implements CardLink.Runner {
     static final LongAdder[] MODE_CALL_NS = adders(3);
     /** Chunks cut less finely than their request's mode asked, because the program's cells or the volume's sizes forbid the cut. */
     static final LongAdder DEGRADED = new LongAdder();
+    static final LongAdder RESIDENT_UPLOADS = new LongAdder();
+    static final LongAdder RESIDENT_REQUESTS = new LongAdder();
+    static final LongAdder RESIDENT_BYTES_SAVED = new LongAdder();
+    private static volatile Pvc.PmuStats lastPmu;
+
+    /* Per-Pvc connection GDDR5 resident worldstore & 4-slot ring state (card thread only). */
+    private static Pvc worldOwner;
+    private static int worldSupport; /* 0 = unknown, 1 = Phase 1 card worker, -1 = legacy worker */
+    private static final IdentityHashMap<Program, Integer> RESIDENT_HANDLES = new IdentityHashMap<>();
+    private static int nextWorldSlot;
+    private static int worldGen = 1;
+    private static int ringSlot;
+    private static java.lang.foreign.Arena unpackArena;
+    private static MemorySegment unpackBuf;
+
+    private static MemorySegment ensureUnpackBuf(long floats) {
+        long need = Math.max(4096L, floats * 4L);
+        if (unpackBuf == null || unpackBuf.byteSize() < need) {
+            if (unpackArena != null) {
+                unpackArena.close();
+            }
+            unpackArena = java.lang.foreign.Arena.ofShared();
+            unpackBuf = unpackArena.allocate(need, 64);
+        }
+        return unpackBuf;
+    }
 
     private DpRunner() {}
+
+    private static int packResident(int slot, int gen) {
+        return (gen << 16) | (slot & 0xFFFF);
+    }
+
+    private static void ensureWorldstore(Pvc card, DpLib lib) {
+        if (worldOwner == card && worldSupport != 0) {
+            return;
+        }
+        worldOwner = card;
+        worldSupport = -1;
+        RESIDENT_HANDLES.clear();
+        nextWorldSlot = 0;
+        worldGen = (worldGen % 65000) + 1;
+        ringSlot = 0;
+        if (card.window().byteSize() < Pvc.RING_BASE + (long) Pvc.RING_SLOTS * Pvc.RING_STRIDE) {
+            return;
+        }
+        MemorySegment window = card.window();
+        long auxOff = Pvc.OFF_DATA;
+        long outOff = Pvc.roundUp(auxOff + 4096L);
+        window.asSlice(auxOff, 64).fill((byte) 0);
+        window.set(JAVA_INT, auxOff, WS_MAGIC);
+        window.set(JAVA_INT, auxOff + 4, WS_VERSION);
+        window.set(JAVA_INT, auxOff + 8, WS_OP_QUERY);
+        Pvc.Reply rep = card.call(K_MC_WORLD, 1, 1, 4096L, outOff, auxOff, 64L, CALL_SECONDS);
+        if (rep.status() != 0 || window.get(JAVA_INT, outOff) != 0) {
+            return;
+        }
+        worldSupport = 1;
+        long existingCache = window.get(java.lang.foreign.ValueLayout.JAVA_LONG, outOff + 40);
+        if (existingCache == 0 && GDDR_CACHE_MB > 0) {
+            int reqMb = Math.min(GDDR_CACHE_MB, 12288);
+            window.asSlice(auxOff, 64).fill((byte) 0);
+            window.set(JAVA_INT, auxOff, WS_MAGIC);
+            window.set(JAVA_INT, auxOff + 4, WS_VERSION);
+            window.set(JAVA_INT, auxOff + 8, WS_OP_INIT_CACHE);
+            window.set(JAVA_INT, auxOff + 28, reqMb);
+            window.set(JAVA_INT, auxOff + 32, 262144);
+            card.call(K_MC_WORLD, 1, 1, 4096L, outOff, auxOff, 64L, CALL_SECONDS);
+        }
+        lastPmu = card.readPmu();
+    }
+
+    private static Integer uploadProgram(Pvc card, DpLib lib, Program p) {
+        Integer have = RESIDENT_HANDLES.get(p);
+        if (have != null) {
+            return have;
+        }
+        if (worldSupport != 1 || nextWorldSlot >= WS_MAX_SLOTS) {
+            return null;
+        }
+        long paddedLen = up64(p.length);
+        long reqBytes = 64L + paddedLen;
+        long auxOff = Pvc.OFF_DATA;
+        long outOff = Pvc.roundUp(auxOff + reqBytes);
+        if (outOff + 4096L > Pvc.DATA_END) {
+            return null;
+        }
+        int slot = nextWorldSlot;
+        int gen = worldGen;
+        MemorySegment window = card.window();
+        window.asSlice(auxOff, reqBytes).fill((byte) 0);
+        window.set(JAVA_INT, auxOff, WS_MAGIC);
+        window.set(JAVA_INT, auxOff + 4, WS_VERSION);
+        window.set(JAVA_INT, auxOff + 8, WS_OP_PUT_PROG);
+        window.set(JAVA_INT, auxOff + 12, slot);
+        window.set(JAVA_INT, auxOff + 16, gen);
+        window.set(JAVA_INT, auxOff + 20, WS_F_DP_PROG);
+        window.set(JAVA_INT, auxOff + 24, (int) paddedLen);
+        MemorySegment.copy(p.segment, 0, window, auxOff + 64L, p.length);
+        Pvc.Reply rep = card.call(K_MC_WORLD, 1, 1, 4096L, outOff, auxOff, reqBytes, CALL_SECONDS);
+        if (rep.status() != 0 || window.get(JAVA_INT, outOff) != 0) {
+            return null;
+        }
+        try (java.lang.foreign.Arena local = java.lang.foreign.Arena.ofConfined()) {
+            MemorySegment hostOut = local.allocate(128, 64);
+            if (lib.wsHandle(window.asSlice(auxOff, reqBytes), reqBytes, hostOut, 128L) != 0) {
+                return null;
+            }
+        }
+        nextWorldSlot++;
+        int packed = packResident(slot, gen);
+        RESIDENT_HANDLES.put(p, packed);
+        RESIDENT_UPLOADS.increment();
+        return packed;
+    }
 
     private static LongAdder[] adders(int n) {
         LongAdder[] a = new LongAdder[n];
@@ -190,7 +324,7 @@ final class DpRunner implements CardLink.Runner {
     }
 
     /** The sizes of a request over these tickets (the mode follows from their number): jobs, block bytes, output bytes, slice scratch (-1: refused), mode. */
-    private static long[] sizes(List<CardLink.Ticket> batch, CardLink.Ticket extra) {
+    private static long[] sizes(List<CardLink.Ticket> batch, CardLink.Ticket extra, boolean f16) {
         int n = batch.size() + (extra == null ? 0 : 1);
         int mode = modeFor(n);
         IdentityHashMap<Program, Boolean> seen = new IdentityHashMap<>();
@@ -207,11 +341,11 @@ final class DpRunner implements CardLink.Runner {
             }
             Cut c = j.cut(mode);
             jobs += c.pieces();
-            piecesOut += (long) c.pieces() * c.pieceOutBytes();
+            piecesOut += (long) c.pieces() * c.pieceOutBytes(f16);
             if (c.arena < 0) {
                 refused = true;
             }
-            scratch = Math.max(scratch, c.arena);
+            scratch = Math.max(scratch, c.pieceScratch(f16));
         }
         long out = up64(4L * jobs) + piecesOut;
         return new long[] {jobs, 64 + 64L * jobs + progs + 64L * jobs, out, refused ? -1 : scratch, mode};
@@ -224,8 +358,10 @@ final class DpRunner implements CardLink.Runner {
 
     @Override
     public boolean fits(List<CardLink.Ticket> batch, CardLink.Ticket next) {
-        long[] s = sizes(batch, next);
-        return s[0] <= MAX_JOBS && Pvc.roundUp(Pvc.OFF_DATA + s[1]) + Pvc.roundUp(s[2]) + Pvc.BLOCK <= Pvc.DATA_END;
+        boolean f16 = F16_DENSITY && worldSupport == 1;
+        long[] s = sizes(batch, next, f16);
+        long budget = worldSupport == 1 ? Pvc.RING_STRIDE : (Pvc.DATA_END - Pvc.OFF_DATA);
+        return s[0] <= MAX_JOBS && Pvc.roundUp(s[1]) + Pvc.roundUp(s[2]) + Pvc.BLOCK <= budget;
     }
 
     @Override
@@ -235,39 +371,64 @@ final class DpRunner implements CardLink.Runner {
         if (lib == null) {
             return DpLib.why();
         }
+        ensureWorldstore(card, lib);
+        boolean useF16 = F16_DENSITY && worldSupport == 1;
         int n = batch.size();
-        long[] s = sizes(batch, null);
+        long[] s = sizes(batch, null, useF16);
         if (s[3] < 0) {
             return "the kernels refuse a program over its chunk volume";
         }
         int jobs = (int) s[0];
         int mode = (int) s[4];
-        long total = s[1];
         long outBytes = s[2];
         long scratchSlice = s[3];
         if (jobs > MAX_JOBS) {
             return "a request of " + jobs + " jobs is more than the " + MAX_JOBS + " this mod sends";
         }
-        if (Pvc.roundUp(Pvc.OFF_DATA + total) + Pvc.roundUp(outBytes) + Pvc.BLOCK > Pvc.DATA_END) {
+        /* Attempt GDDR5 resident program handles for all programs in this batch */
+        IdentityHashMap<Program, Integer> resident = null;
+        long savedProgBytes = 0;
+        if (worldSupport == 1) {
+            resident = new IdentityHashMap<>();
+            for (int i = 0; i < n; i++) {
+                Program p = ((Job) batch.get(i).payload).program;
+                if (!resident.containsKey(p)) {
+                    Integer h = uploadProgram(card, lib, p);
+                    if (h == null) {
+                        resident = null;
+                        break;
+                    }
+                    resident.put(p, h);
+                    savedProgBytes += up64(p.length);
+                }
+            }
+        }
+        boolean useRing = resident != null;
+        long total = useRing ? (s[1] - savedProgBytes) : s[1];
+        long slotLimit = useRing ? Pvc.RING_STRIDE : (Pvc.DATA_END - Pvc.OFF_DATA);
+        if (Pvc.roundUp(total) + Pvc.roundUp(outBytes) + Pvc.BLOCK > slotLimit) {
             return "a request of " + total + " bytes and " + outBytes + " bytes of output is larger than the card's data area";
         }
         int slices = Math.max(1, Math.min(jobs, SLICES));
         long scratch = (long) slices * scratchSlice;
         MemorySegment window = card.window();
-        long reqOff = Pvc.OFF_DATA;
+        int slot = useRing ? (ringSlot++ & (Pvc.RING_SLOTS - 1)) : -1;
+        long reqOff = useRing ? Pvc.ringBase(slot) : Pvc.OFF_DATA;
         long outOff = Pvc.roundUp(reqOff + total);
         int[] l = lib.layout;
         long jobsOff = 64;
         window.asSlice(reqOff, jobsOff + 64L * jobs).fill((byte) 0);
         long progAt = jobsOff + 64L * jobs;
         long volAt = progAt;
-        IdentityHashMap<Program, Long> placed = new IdentityHashMap<>();
-        for (int i = 0; i < n; i++) {
-            Program p = ((Job) batch.get(i).payload).program;
-            if (!placed.containsKey(p)) {
-                placed.put(p, volAt);
-                MemorySegment.copy(p.segment, 0, window, reqOff + volAt, p.length);
-                volAt += up64(p.length);
+        IdentityHashMap<Program, Long> placed = useRing ? null : new IdentityHashMap<>();
+        if (!useRing) {
+            for (int i = 0; i < n; i++) {
+                Program p = ((Job) batch.get(i).payload).program;
+                if (!placed.containsKey(p)) {
+                    placed.put(p, volAt);
+                    MemorySegment.copy(p.segment, 0, window, reqOff + volAt, p.length);
+                    volAt += up64(p.length);
+                }
             }
         }
         long outAt = up64(4L * jobs);
@@ -291,14 +452,20 @@ final class DpRunner implements CardLink.Runner {
                         long vo = volAt + 64L * ji;
                         lib.volume(window.asSlice(reqOff + vo, 64), c.sx, c.sy, c.sz, v.minBlockX() + px * c.sx, v.minBlockY() + py * c.sy,
                             v.minBlockZ() + pz * c.sz);
-                        window.set(JAVA_INT, jo + l[DpLib.L_J_KIND], l[DpLib.L_J_DENSITY]);
-                        window.set(JAVA_INT, jo + l[DpLib.L_J_PROG_OFF], (int) (long) placed.get(j.program));
-                        window.set(JAVA_INT, jo + l[DpLib.L_J_PROG_LEN], (int) j.program.length);
+                        window.set(JAVA_INT, jo + l[DpLib.L_J_KIND], useF16 ? DPW_J_DENSITY_F16 : l[DpLib.L_J_DENSITY]);
+                        if (useRing) {
+                            window.set(JAVA_INT, jo + l[DpLib.L_J_PROG_OFF], DPW_PROG_RESIDENT);
+                            window.set(JAVA_INT, jo + l[DpLib.L_J_PROG_LEN], resident.get(j.program));
+                        } else {
+                            window.set(JAVA_INT, jo + l[DpLib.L_J_PROG_OFF], (int) (long) placed.get(j.program));
+                            window.set(JAVA_INT, jo + l[DpLib.L_J_PROG_LEN], (int) j.program.length);
+                        }
                         window.set(JAVA_INT, jo + l[DpLib.L_J_VOL_OFF], (int) vo);
                         window.set(JAVA_INT, jo + l[DpLib.L_J_NHOST], 0);
                         window.set(JAVA_INT, jo + l[DpLib.L_J_OUT_OFF], (int) outAt);
-                        window.set(JAVA_INT, jo + l[DpLib.L_J_OUT_LEN], (int) c.pieceOutBytes());
-                        outAt += c.pieceOutBytes();
+                        long pob = c.pieceOutBytes(useF16);
+                        window.set(JAVA_INT, jo + l[DpLib.L_J_OUT_LEN], (int) pob);
+                        outAt += pob;
                     }
                 }
             }
@@ -322,7 +489,16 @@ final class DpRunner implements CardLink.Runner {
             return "the worker's own check (dpw_check, host build) refuses the request block of " + jobs + " jobs (" + n + " chunks)";
         }
         long t1 = System.nanoTime();
-        Pvc.Reply rep = card.call(K_MC_DP, slices, scratch, outBytes, outOff, reqOff, total, CALL_SECONDS);
+        Pvc.Reply rep;
+        if (useRing) {
+            long seq = card.ringSubmit(slot, K_MC_DP, slices, scratch, outBytes, outOff, reqOff, total);
+            rep = card.ringWait(slot, seq, CALL_SECONDS);
+            RESIDENT_REQUESTS.increment();
+            RESIDENT_BYTES_SAVED.add(savedProgBytes);
+            lastPmu = card.readPmu();
+        } else {
+            rep = card.call(K_MC_DP, slices, scratch, outBytes, outOff, reqOff, total, CALL_SECONDS);
+        }
         long t2 = System.nanoTime();
         if (rep.status() != 0) {
             return "the card answered status " + rep.status() + " to a density request of " + jobs + " jobs (" + n + " chunks)";
@@ -341,24 +517,34 @@ final class DpRunner implements CardLink.Runner {
                 for (int px = 0; px < c.nx; px++) {
                     for (int py = 0; py < c.ny; py++, k++) {
                         int st = window.get(JAVA_INT, outOff + 4L * k);
+                        long pob = c.pieceOutBytes(useF16);
                         if (st != 0) {
                             chunkStatus = chunkStatus == 0 ? st : chunkStatus;
-                            at += c.pieceOutBytes();
+                            at += pob;
                             continue;
                         }
+                        long pfloats = (long) c.sx * c.sy * c.sz;
+                        MemorySegment srcSeg = window;
+                        long srcBase = outOff + at;
+                        if (useF16) {
+                            MemorySegment tmp = ensureUnpackBuf(pfloats);
+                            card.unpackF16(tmp, window.asSlice(outOff + at, pob), pfloats);
+                            srcSeg = tmp;
+                            srcBase = 0L;
+                        }
                         if (c.pieces() == 1) {
-                            MemorySegment.copy(window, JAVA_FLOAT, outOff + at, j.out, 0, v.size());
+                            MemorySegment.copy(srcSeg, JAVA_FLOAT, srcBase, j.out, 0, v.size());
                         } else {
                             for (int z = 0; z < c.sz; z++) {
                                 for (int x = 0; x < c.sx; x++) {
-                                    long src = outOff + at + 4L * (((long) z * c.sx + x) * c.sy);
+                                    long src = srcBase + 4L * (((long) z * c.sx + x) * c.sy);
                                     int dst = py * c.sy + ((px * c.sx + x) + (pz * c.sz + z) * bigX) * bigY;
-                                    MemorySegment.copy(window, JAVA_FLOAT, src, j.out, dst, c.sy);
+                                    MemorySegment.copy(srcSeg, JAVA_FLOAT, src, j.out, dst, c.sy);
                                 }
                             }
                         }
-                        floats += (long) c.sx * c.sy * c.sz;
-                        at += c.pieceOutBytes();
+                        floats += pfloats;
+                        at += pob;
                     }
                 }
             }
@@ -422,6 +608,15 @@ final class DpRunner implements CardLink.Runner {
         out.add(String.format("density request, the card's own clocks: total %.3f ms = pull %.3f + compute %.3f + push %.3f + rest %.3f (a request, in ms; %.3f ms of compute a chunk)",
             CARD_TOTAL_NS.sum() / 1e6 / r, CARD_PULL_NS.sum() / 1e6 / r, CARD_COMPUTE_NS.sum() / 1e6 / r, CARD_PUSH_NS.sum() / 1e6 / r,
             (CARD_TOTAL_NS.sum() - CARD_PULL_NS.sum() - CARD_COMPUTE_NS.sum() - CARD_PUSH_NS.sum()) / 1e6 / r, CARD_COMPUTE_NS.sum() / 1e6 / c));
+        Pvc.PmuStats pmu = lastPmu;
+        if (pmu != null) {
+            out.add(String.format("worldstore & KNC PMU: uploads %d, resident ring requests %d, program DMA saved %.1f MB; GDDR5 prog %.1f MB, cache %d MiB; "
+                + "ring done %d, jobs %d (resident %d); VPU inst %d, elem %d, avg active lanes %.2f/16",
+                RESIDENT_UPLOADS.sum(), RESIDENT_REQUESTS.sum(), RESIDENT_BYTES_SAVED.sum() / 1e6,
+                pmu.gddrProgBytes() / 1e6, pmu.gddrCacheBytes() / (1024L * 1024L),
+                pmu.ringCompleted(), pmu.jobsDone(), pmu.residentHits(),
+                pmu.vpuInst(), pmu.vpuElem(), pmu.avgActiveLanes()));
+        }
         return out;
     }
 }

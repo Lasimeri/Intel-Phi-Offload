@@ -1,0 +1,5 @@
+G3_2_CARVE_PARITY: chunks=38 ellip=456 water_skipped=110 carved=183677 (ref=183677) diffs=0 wall=138.070 ms (3.633 ms/ch) -> PASS
+G3_3_PIP_60T_R0: jobs=60 wall=0.1277 s |   469.8 full_ch/s | 2.13 ms/ch_eff | bad_st=0 slab_miss=0 slab_diff=0 | vpu_inst=212482648 vpu_elem=2519972882 avg_lanes=11.86/16
+G3_3_PIP_60T_R1: jobs=60 wall=0.1381 s |   434.4 full_ch/s | 2.30 ms/ch_eff | bad_st=0 slab_miss=0 slab_diff=0 | vpu_inst=212482648 vpu_elem=2519979494 avg_lanes=11.86/16
+G3_3_PIP_60T_R2: jobs=60 wall=0.1252 s |   479.2 full_ch/s | 2.09 ms/ch_eff | bad_st=0 slab_miss=0 slab_diff=0 | vpu_inst=212482648 vpu_elem=2519971750 avg_lanes=11.86/16
+PHASE3_GATE_SUMMARY: carve_diffs=0 pip_jobs=180 slab_bytes=197696 avg_lanes=11.86/16 -> PASS

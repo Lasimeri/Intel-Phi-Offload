@@ -5,6 +5,7 @@
  * those floats, the output block goes back). Integer code only; freestanding; no global is written.
  * See dpworker.h and docs/fronts/cardterrain.md. */
 #include "dpworker.h"
+#include "kncv32.h"
 #include "link.h"
 #include "terrain.h"
 
@@ -92,8 +93,7 @@ int dpw_check(const uint8_t *base, uint64_t len, uint64_t out_bytes, uint64_t sc
     struct arena_memo memo[DPW_ARENA_MEMO];
     uint32_t nmemo = 0;
     for (uint32_t i = 0; i < h->njobs; i++) {
-        if ((j[i].kind != DPW_J_DENSITY && j[i].kind != DPW_J_TERRAIN) || j[i].nhost != 0) return -1;
-        if (!aligned64(j[i].prog_off) || j[i].prog_len == 0 || (uint64_t)j[i].prog_off + j[i].prog_len > total) return -1;
+        if ((j[i].kind != DPW_J_DENSITY && j[i].kind != DPW_J_TERRAIN && j[i].kind != DPW_J_DENSITY_F16) || j[i].nhost != 0) return -1;
         if (!aligned64(j[i].vol_off) || (uint64_t)j[i].vol_off + sizeof(struct dp_vol) > total) return -1;
         struct dp_vol v = *(const struct dp_vol *)(base + j[i].vol_off);
         uint64_t n;
@@ -102,31 +102,148 @@ int dpw_check(const uint8_t *base, uint64_t len, uint64_t out_bytes, uint64_t sc
         if ((uint64_t)j[i].out_off + j[i].out_len > h->out_bytes) return -1;
         if (j[i].kind == DPW_J_DENSITY) {
             if (j[i].out_len < 4 * (uint64_t)v.npad) return -1;
+        } else if (j[i].kind == DPW_J_DENSITY_F16) {
+            if (j[i].out_len < dpw_density_f16_out_bytes(n)) return -1;
         } else if (terrain_job_ok(base, total, &j[i], &v, &terr_off, &terr_len) != 0) {
             return -1;
         }
-        const uint8_t *prog = base + j[i].prog_off;
-        if (j[i].prog_off != checked_off || j[i].prog_len != checked_len) {
-            if (dp_program_check_kernels(prog, j[i].prog_len, dp_link_checks) != 0) return -1;
-            checked_off = j[i].prog_off;
-            checked_len = j[i].prog_len;
+        int64_t arena;
+        if (j[i].prog_off == DPW_PROG_RESIDENT) {
+            const uint32_t slot_id = dpw_res_slot(j[i].prog_len);
+            const uint32_t gen_id = dpw_res_gen(j[i].prog_len);
+            uint32_t plen = 0;
+            const uint8_t *prog = ws_get_dp_prog(slot_id, gen_id, &plen);
+            if (!prog) return -1;
+            const uint32_t ax = (uint32_t)v.x0 & 63u, ay = (uint32_t)v.y0 & 63u, az = (uint32_t)v.z0 & 63u;
+            arena = ws_arena_get(slot_id, gen_id, v.sx, v.sy, v.sz, v.stepx, v.stepy, v.stepz, ax, ay, az);
+            if (arena < 0) {
+                arena = dp_density_arena_bytes(prog, plen, &v);
+                if (arena >= 0) {
+                    ws_arena_put(slot_id, gen_id, v.sx, v.sy, v.sz, v.stepx, v.stepy, v.stepz, ax, ay, az, arena);
+                }
+            }
+        } else {
+            if (!aligned64(j[i].prog_off) || j[i].prog_len == 0 || (uint64_t)j[i].prog_off + j[i].prog_len > total) return -1;
+            const uint8_t *prog = base + j[i].prog_off;
+            if (j[i].prog_off != checked_off || j[i].prog_len != checked_len) {
+                if (dp_program_check_kernels(prog, j[i].prog_len, dp_link_checks) != 0) return -1;
+                checked_off = j[i].prog_off;
+                checked_len = j[i].prog_len;
+            }
+            arena = arena_of(prog, j[i].prog_off, j[i].prog_len, &v, memo, &nmemo);
         }
-        const int64_t arena = arena_of(prog, j[i].prog_off, j[i].prog_len, &v, memo, &nmemo);
         if (arena < 0) return -1;
-        const uint64_t need = j[i].kind == DPW_J_DENSITY ? (uint64_t)arena : dpw_terrain_job_scratch((uint64_t)arena, j[i].height);
+        const uint64_t need = j[i].kind == DPW_J_DENSITY ? (uint64_t)arena
+            : (j[i].kind == DPW_J_DENSITY_F16 ? dpw_density_f16_scratch((uint64_t)arena, v.npad)
+                                              : dpw_terrain_job_scratch((uint64_t)arena, j[i].height));
         if (need > h->slice_scratch) return -1;
     }
     return 0;
 }
 
-/* dp_blocks_chunk writes only the bytes its counts name (unused palette entries, the unused tail of a post-processing list stay as they were):
- * measured on 62 chunks, a run on an output buffer filled with 0xa5 differs from one on a zeroed buffer in 10,976,094 of 12,442,240 bytes.
- * The job therefore zeroes its output block first, so that the block a terrain job returns is a function of its inputs alone. out is 64-byte
- * aligned and bytes is a multiple of 64 (both proven by dpw_check: out_off, out_len). A plain 8-byte store loop: no libc, no memset call. */
-static void zero_block(uint8_t *out, uint64_t bytes)
+#ifdef KNCV_CARD
+/* Live per-thread KNC hardware VPU PMU counter (327357-001):
+ * KNC supports 1 VPU PMU event per hardware thread, so even OS worker threads measure
+ * 0x2016 (VPU_INSTRUCTIONS_EXECUTED) and odd OS worker threads measure 0x2018 (VPU_ELEMENTS_ACTIVE).
+ * Thread identity comes from worker.S TLS_INDEX (%fs:8: -1 dispatcher, 0..254 pool threads). */
+struct knc_perf_attr {
+    uint32_t type;
+    uint32_t size;
+    uint64_t config;
+    uint64_t sample_period;
+    uint64_t sample_type;
+    uint64_t read_format;
+    uint64_t flags;
+    uint32_t wakeup_events;
+    uint32_t bp_type;
+    uint64_t config1;
+    uint64_t config2;
+    uint64_t branch_sample_type;
+    uint64_t sample_regs_user;
+    uint32_t sample_stack_user;
+    uint32_t clockid;
+    uint64_t sample_regs_intr;
+    uint32_t aux_watermark;
+    uint16_t sample_max_stack;
+    uint16_t reserved_2;
+};
+
+static int g_pmu_fd[256]; /* 0 = unopened, >0 = fd+1, -1 = unavailable */
+
+static inline int64_t dp_sys5(int64_t nr, int64_t a1, int64_t a2, int64_t a3, int64_t a4, int64_t a5)
 {
-    uint64_t *w = (uint64_t *)out;
-    for (uint64_t i = 0; i < bytes / 8; i++) w[i] = 0;
+    int64_t ret;
+    register int64_t r10 __asm__("r10") = a4;
+    register int64_t r8  __asm__("r8")  = a5;
+    __asm__ __volatile__("syscall"
+                         : "=a"(ret)
+                         : "a"(nr), "D"(a1), "S"(a2), "d"(a3), "r"(r10), "r"(r8)
+                         : "rcx", "r11", "memory");
+    return ret;
+}
+
+static inline uint32_t knc_thread_slot(void)
+{
+    int64_t idx;
+    __asm__("movq %%fs:8, %0" : "=r"(idx));
+    return (uint32_t)(idx + 1);
+}
+
+static inline int knc_pmu_get_fd(uint32_t slot)
+{
+    if (slot >= 256u) return -1;
+    int st = g_pmu_fd[slot];
+    if (st > 0) return st - 1;
+    if (st < 0) return -1;
+    struct knc_perf_attr attr;
+    uint64_t *aw = (uint64_t *)&attr;
+    for (uint32_t k = 0; k < sizeof(attr) / 8u; k++) aw[k] = 0;
+    attr.type = 4u; /* PERF_TYPE_RAW */
+    attr.size = 64u; /* PERF_ATTR_SIZE_VER0: accepted by every Linux kernel */
+    attr.config = (slot & 1u) ? 0x2018ULL : 0x2016ULL;
+    attr.flags = (1ULL << 5) | (1ULL << 6); /* exclude_kernel | exclude_hv */
+    int64_t fd = dp_sys5(298, (int64_t)(uintptr_t)&attr, 0, -1, -1, 0);
+    if (fd < 0) {
+        g_pmu_fd[slot] = -1;
+        return -1;
+    }
+    g_pmu_fd[slot] = (int)fd + 1;
+    return (int)fd;
+}
+
+static inline uint64_t knc_pmu_read(int fd)
+{
+    uint64_t val = 0;
+    if (fd >= 0) (void)dp_sys5(0, fd, (int64_t)(uintptr_t)&val, 8, 0, 0);
+    return val;
+}
+#endif
+
+void dpw_pmu_begin(uint32_t *out_slot, int *out_fd, uint64_t *out_p0)
+{
+#ifdef KNCV_CARD
+    const uint32_t tslot = knc_thread_slot();
+    const int pfd = knc_pmu_get_fd(tslot);
+    *out_slot = tslot;
+    *out_fd = pfd;
+    *out_p0 = knc_pmu_read(pfd);
+#else
+    *out_slot = 0u;
+    *out_fd = -1;
+    *out_p0 = 0ULL;
+#endif
+}
+
+void dpw_pmu_end(uint32_t slot, int fd, uint64_t p0, uint64_t jobs_done, uint64_t res_hits)
+{
+#ifdef KNCV_CARD
+    const uint64_t p1 = knc_pmu_read(fd);
+    const uint64_t pd = (fd >= 0 && p1 >= p0) ? (p1 - p0) : 0ULL;
+    ws_pmu_record((slot & 1u) ? 0ULL : pd, (slot & 1u) ? pd : 0ULL, jobs_done, res_hits);
+#else
+    (void)slot; (void)fd; (void)p0;
+    ws_pmu_record(0ULL, 0ULL, jobs_done, res_hits);
+#endif
 }
 
 void dpw_slice(void *arg, uint32_t slice, uint32_t nslices)
@@ -136,21 +253,82 @@ void dpw_slice(void *arg, uint32_t slice, uint32_t nslices)
     const struct dpw_job *j = (const struct dpw_job *)(c->base + h->jobs_off);
     int32_t *status = (int32_t *)c->out;
     uint8_t *arena = c->scratch + (uint64_t)slice * h->slice_scratch;
+    uint64_t jobs_done = 0, res_hits = 0;
+#ifdef KNCV_CARD
+    const uint32_t tslot = knc_thread_slot();
+    const int pfd = knc_pmu_get_fd(tslot);
+    const uint64_t p0 = knc_pmu_read(pfd);
+#endif
     for (uint32_t i = slice; i < h->njobs; i += nslices) {
         struct dp_vol v = *(const struct dp_vol *)(c->base + j[i].vol_off);
+        const uint8_t *prog;
+        uint32_t plen;
+        int is_res = 0;
+        uint32_t rslot = 0, rgen = 0;
+        if (j[i].prog_off == DPW_PROG_RESIDENT) {
+            rslot = dpw_res_slot(j[i].prog_len);
+            rgen = dpw_res_gen(j[i].prog_len);
+            prog = ws_get_dp_prog(rslot, rgen, &plen);
+            if (!prog) { status[i] = DP_E_CHECK; continue; }
+            is_res = 1;
+            res_hits++;
+        } else {
+            prog = c->base + j[i].prog_off;
+            plen = j[i].prog_len;
+        }
+        jobs_done++;
         if (j[i].kind == DPW_J_DENSITY) {
-            status[i] = dp_density(c->base + j[i].prog_off, j[i].prog_len, &v, 0, arena, h->slice_scratch, (float *)(c->out + j[i].out_off));
+            status[i] = dp_density_checked(prog, plen, &v, 0, arena, h->slice_scratch, (float *)(c->out + j[i].out_off));
+            continue;
+        }
+        if (j[i].kind == DPW_J_DENSITY_F16) {
+            int64_t ab = -1;
+            if (is_res) {
+                const uint32_t ax = (uint32_t)v.x0 & 63u, ay = (uint32_t)v.y0 & 63u, az = (uint32_t)v.z0 & 63u;
+                ab = ws_arena_get(rslot, rgen, v.sx, v.sy, v.sz, v.stepx, v.stepy, v.stepz, ax, ay, az);
+            }
+            if (ab < 0) ab = dp_density_arena_bytes(prog, plen, &v);
+            if (ab < 0) { status[i] = (int32_t)ab; continue; }
+            float *density = (float *)(arena + ab);
+            int rc = dp_density_checked(prog, plen, &v, 0, arena, (uint64_t)ab, density);
+            if (rc != 0) { status[i] = rc; continue; }
+            /* Hardware KNC CV_F16 streaming downcast: 16 FP32 ZMM -> 32B FP16 non-temporal store (2x lighter PCIe D2H!) */
+            uint16_t *dst16 = (uint16_t *)(c->out + j[i].out_off);
+            const uint32_t np16 = KV32_PAD_F16(v.n);
+            static const float KF_ZERO = 0.0f;
+            const v16f vz = bc_f(&KF_ZERO);
+            uint32_t k = 0;
+            for (; k + 16u <= v.npad; k += 16u) {
+                st_f16_nrngo(dst16 + k, *(const v16f *)(density + k));
+            }
+            for (; k < np16; k += 16u) {
+                st_f16_nrngo(dst16 + k, vz);
+            }
+            kv32_fence();
+            status[i] = 0;
             continue;
         }
         /* DPW_J_TERRAIN: [arena][density floats][terrain scratch] in this slice's scratch, all 64-byte aligned */
-        const int64_t ab = dp_density_arena_bytes(c->base + j[i].prog_off, j[i].prog_len, &v);
+        int64_t ab = -1;
+        if (is_res) {
+            const uint32_t ax = (uint32_t)v.x0 & 63u, ay = (uint32_t)v.y0 & 63u, az = (uint32_t)v.z0 & 63u;
+            ab = ws_arena_get(rslot, rgen, v.sx, v.sy, v.sz, v.stepx, v.stepy, v.stepz, ax, ay, az);
+        }
+        if (ab < 0) ab = dp_density_arena_bytes(prog, plen, &v);
         if (ab < 0) { status[i] = (int32_t)ab; continue; }
         float *density = (float *)(arena + ab);
         void *tscratch = arena + ab + 4ull * v.npad;
-        int rc = dp_density(c->base + j[i].prog_off, j[i].prog_len, &v, 0, arena, (uint64_t)ab, density);
+        int rc = dp_density_checked(prog, plen, &v, 0, arena, (uint64_t)ab, density);
         if (rc != 0) { status[i] = rc; continue; }
-        zero_block(c->out + j[i].out_off, j[i].out_len);
+        ws_zero_mvex(c->out + j[i].out_off, j[i].out_len);
         rc = dp_terrain_chunk(c->base + j[i].terr_off, density, tscratch, c->out + j[i].out_off);
         status[i] = rc ? DPW_E_TERRAIN_BASE + rc : 0;
     }
+#ifdef KNCV_CARD
+    const uint64_t p1 = knc_pmu_read(pfd);
+    const uint64_t pd = (pfd >= 0 && p1 >= p0) ? (p1 - p0) : 0ULL;
+    ws_pmu_record((tslot & 1u) ? 0ULL : pd, (tslot & 1u) ? pd : 0ULL, jobs_done, res_hits);
+#else
+    ws_pmu_record(0ULL, 0ULL, jobs_done, res_hits);
+#endif
 }

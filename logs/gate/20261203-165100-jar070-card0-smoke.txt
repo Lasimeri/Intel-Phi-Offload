@@ -1,0 +1,8 @@
+UNPACKED libpvc=/tmp/phioffload-libpvc-13065744238587126110.so libdp=/tmp/phioffload-libdp-8119262603569859216.so
+POLY_GATE: pass=true n 1048576, slices 235, status 0, wrong 0, control 1 (want 1); ms compute 1.817 pull 19.237 push 2.854 total 23.912 wall 26.544
+RING_SLOT_0: seq=19 status=0 ws_status=0 prog_slots=4 cache=12288 MiB tot=2.278 ms
+RING_SLOT_1: seq=19 status=0 ws_status=0 prog_slots=4 cache=12288 MiB tot=0.255 ms
+RING_SLOT_2: seq=19 status=0 ws_status=0 prog_slots=4 cache=12288 MiB tot=2.747 ms
+RING_SLOT_3: seq=19 status=0 ws_status=0 prog_slots=4 cache=12288 MiB tot=0.301 ms
+LIVE_PMU: vpu_inst=92422768302 vpu_elem=1177560626111 avg_lanes=12.74/16 jobs=17548 res_hits=17404 ring_done=76 gddr_prog=8388608 B gddr_cache=12288 MiB
+JAR_070_CARD0_SMOKE: PASS

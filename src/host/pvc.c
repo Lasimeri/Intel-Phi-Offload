@@ -18,26 +18,32 @@ double pvc_now(void)
     return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
 }
 
-int pvc_open(struct pvc *w, const char *path)
+int pvc_open_at(struct pvc *w, const char *path, uint64_t ctrl_off)
 {
     struct stat st;
     void *p;
     int fd = open(path, O_RDWR | O_CLOEXEC);
     if (fd < 0) return -1;
-    if (fstat(fd, &st) < 0 || (uint64_t)st.st_size <= VPU_OFF_DATA) { close(fd); return -1; }
+    if (fstat(fd, &st) < 0 || (uint64_t)st.st_size <= VPU_OFF_DATA || ctrl_off + 16384u > VPU_OFF_DATA) { close(fd); return -1; }
     p = mmap(NULL, (size_t)st.st_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     close(fd);
     if (p == MAP_FAILED) return -1;
     w->base = p;
+    w->ctrl = (volatile uint8_t *)p + ctrl_off;
     w->len = (size_t)st.st_size;
     return 0;
+}
+
+int pvc_open(struct pvc *w, const char *path)
+{
+    return pvc_open_at(w, path, 0u);
 }
 
 int pvc_ready(const struct pvc *w, double timeout_s)
 {
     double end = pvc_now() + timeout_s;
     do {
-        if (*(volatile uint64_t *)(w->base + VPU_OFF_READY) == VPU_MAGIC) return 0;
+        if (*(volatile uint64_t *)(w->ctrl + VPU_OFF_READY) == VPU_MAGIC) return 0;
         usleep(1000);
     } while (pvc_now() < end);
     return -1;
@@ -45,7 +51,7 @@ int pvc_ready(const struct pvc *w, double timeout_s)
 
 int pvc_lock(struct pvc *w, double timeout_s)
 {
-    uint32_t *lock = (uint32_t *)(w->base + VPU_OFF_LOCK);
+    uint32_t *lock = (uint32_t *)(w->ctrl + VPU_OFF_LOCK);
     const uint32_t me = (uint32_t)getpid();
     double end = pvc_now() + timeout_s;
     unsigned spins = 0;
@@ -63,13 +69,13 @@ int pvc_lock(struct pvc *w, double timeout_s)
 
 void pvc_unlock(struct pvc *w)
 {
-    __atomic_store_n((uint32_t *)(w->base + VPU_OFF_LOCK), 0, __ATOMIC_RELEASE);
+    __atomic_store_n((uint32_t *)(w->ctrl + VPU_OFF_LOCK), 0, __ATOMIC_RELEASE);
 }
 
 int pvc_exchange(struct pvc *w, struct vpu_request req, struct vpu_reply *rep, double timeout_s, double *wall_s)
 {
-    volatile struct vpu_request *rq = (volatile struct vpu_request *)(w->base + VPU_OFF_REQ);
-    volatile struct vpu_reply *rp = (volatile struct vpu_reply *)(w->base + VPU_OFF_REPLY);
+    volatile struct vpu_request *rq = (volatile struct vpu_request *)(w->ctrl + VPU_OFF_REQ);
+    volatile struct vpu_reply *rp = (volatile struct vpu_reply *)(w->ctrl + VPU_OFF_REPLY);
     double t0, end = pvc_now() + timeout_s;
     uint64_t seq = rq->seq + 1;
 
@@ -100,4 +106,54 @@ int pvc_submit(struct pvc *w, struct vpu_request req, struct vpu_reply *rep, dou
     rc = pvc_exchange(w, req, rep, timeout_s, wall_s);
     pvc_unlock(w);
     return rc;
+}
+
+uint64_t pvc_ring_submit(struct pvc *w, uint32_t slot, struct vpu_request req)
+{
+    if (slot >= VPU_MC_RING_SLOTS) return 0;
+    volatile struct vpu_request *rq =
+        (volatile struct vpu_request *)(w->ctrl + VPU_OFF_MC_RING_REQ + (size_t)slot * VPU_MC_RING_STRIDE);
+    uint64_t seq = rq->seq + 1;
+    rq->kernel = req.kernel;
+    rq->threads = req.threads;
+    rq->n = req.n;
+    rq->in_off = req.in_off;
+    rq->out_off = req.out_off;
+    rq->aux_off = req.aux_off;
+    rq->aux_len = req.aux_len;
+    __atomic_store_n((uint64_t *)&rq->seq, seq, __ATOMIC_RELEASE);
+    return seq;
+}
+
+int pvc_ring_poll(struct pvc *w, uint32_t slot, uint64_t seq, struct vpu_reply *rep)
+{
+    if (slot >= VPU_MC_RING_SLOTS) return -1;
+    volatile struct vpu_reply *rp =
+        (volatile struct vpu_reply *)(w->ctrl + VPU_OFF_MC_RING_REP + (size_t)slot * VPU_MC_RING_STRIDE);
+    if (__atomic_load_n((uint64_t *)&rp->seq, __ATOMIC_ACQUIRE) != seq) return 0;
+    if (rep) memcpy(rep, (const void *)rp, sizeof *rep);
+    return 1;
+}
+
+int pvc_ring_wait(struct pvc *w, uint32_t slot, uint64_t seq, struct vpu_reply *rep, double timeout_s, double *wall_s)
+{
+    if (slot >= VPU_MC_RING_SLOTS) return -1;
+    volatile struct vpu_reply *rp =
+        (volatile struct vpu_reply *)(w->ctrl + VPU_OFF_MC_RING_REP + (size_t)slot * VPU_MC_RING_STRIDE);
+    double t0 = pvc_now(), end = t0 + timeout_s;
+    for (;;) {
+        if (__atomic_load_n((uint64_t *)&rp->seq, __ATOMIC_ACQUIRE) == seq) {
+            if (wall_s) *wall_s = pvc_now() - t0;
+            if (rep) memcpy(rep, (const void *)rp, sizeof *rep);
+            return 0;
+        }
+        if (pvc_now() > end) return -1;
+        __builtin_ia32_pause();
+    }
+}
+
+void pvc_read_pmu(const struct pvc *w, void *out64)
+{
+    __atomic_thread_fence(__ATOMIC_ACQUIRE);
+    memcpy(out64, (const void *)(w->ctrl + VPU_OFF_MC_PMU), 64);
 }

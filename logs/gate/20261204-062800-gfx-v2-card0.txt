@@ -1,0 +1,3 @@
+G_V2_1_QUAD_F16_HDR (1280x720, 1024 F16 quads -> MVEX -> F16 HDR -> 8C ACES): bad=0 comp=6.98 ms (143.2 FPS) | 8C_tonemap=0.43 ms | e2e=13.57 ms (73.7 FPS) | avg_lanes=14.04/16 transitions=4618 -> PASS
+G_V2_2_WORLD_VOXEL_F16_HDR (1280x720, 128x64x128 MC World, F16 HDR -> 8C ACES): bad=0 | no_macro=15.62 ms (64.0 FPS) vs 4x4x4_macro=18.36 ms (54.5 FPS, 0.85x) | 8C_tonemap=0.36 ms | e2e=24.62 ms (40.6 FPS) | avg_lanes=10.61/16 -> PASS
+GFX_V2_CARD0_GATE: errs=0 -> PASS

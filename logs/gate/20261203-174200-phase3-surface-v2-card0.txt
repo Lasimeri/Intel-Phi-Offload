@@ -1,0 +1,39 @@
+=== V2 ROUND 0 ===
+PARITY BASE_R0  | chunks=38 H=384 | check_fail=0 err=0 host_only=6 | blk_diff=8797/3735552 hm_diff=262/9728 | 1T=85.172 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=18130403 zoom=1139272
+BENCH BASE_R0    1T | jobs=  38 wall=3.3248 s |     11.4 ch/s | 87.495 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH BASE_R0   60T | jobs= 152 wall=0.3031 s |    501.4 ch/s | 1.994 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH BASE_R0  240T | jobs= 304 wall=0.4636 s |    655.7 ch/s | 1.525 ms/ch_eff | eval=9289736 zoom=9114176
+PARITY V2A_R0   | chunks=38 H=384 | check_fail=0 err=0 host_only=0 | blk_diff=0/3735552 hm_diff=0/9728 | 1T=30.560 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=12484944 zoom=1139272
+BENCH V2A_R0     1T | jobs=  38 wall=1.1616 s |     32.7 ch/s | 30.568 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH V2A_R0    60T | jobs= 152 wall=0.1199 s |   1268.0 ch/s | 0.789 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH V2A_R0   240T | jobs= 304 wall=0.2851 s |   1066.4 ch/s | 0.938 ms/ch_eff | eval=9289736 zoom=9114176
+PARITY V2C_R0   | chunks=38 H=384 | check_fail=0 err=0 host_only=0 | blk_diff=0/3735552 hm_diff=0/9728 | 1T=31.188 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=12484944 zoom=1139272
+BENCH V2C_R0     1T | jobs=  38 wall=1.1876 s |     32.0 ch/s | 31.253 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH V2C_R0    60T | jobs= 152 wall=0.1227 s |   1239.2 ch/s | 0.807 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH V2C_R0   240T | jobs= 304 wall=0.2801 s |   1085.2 ch/s | 0.922 ms/ch_eff | eval=9289736 zoom=9114176
+=== V2 ROUND 1 ===
+PARITY BASE_R1  | chunks=38 H=384 | check_fail=0 err=0 host_only=6 | blk_diff=8797/3735552 hm_diff=262/9728 | 1T=85.203 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=18130403 zoom=1139272
+BENCH BASE_R1    1T | jobs=  38 wall=3.3122 s |     11.5 ch/s | 87.162 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH BASE_R1   60T | jobs= 152 wall=0.3221 s |    471.9 ch/s | 2.119 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH BASE_R1  240T | jobs= 304 wall=0.4609 s |    659.6 ch/s | 1.516 ms/ch_eff | eval=9289736 zoom=9114176
+PARITY V2A_R1   | chunks=38 H=384 | check_fail=0 err=0 host_only=0 | blk_diff=0/3735552 hm_diff=0/9728 | 1T=30.522 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=12484944 zoom=1139272
+BENCH V2A_R1     1T | jobs=  38 wall=1.2358 s |     30.7 ch/s | 32.521 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH V2A_R1    60T | jobs= 152 wall=0.2696 s |    563.9 ch/s | 1.773 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH V2A_R1   240T | jobs= 304 wall=0.4110 s |    739.6 ch/s | 1.352 ms/ch_eff | eval=9289736 zoom=9114176
+PARITY V2C_R1   | chunks=38 H=384 | check_fail=0 err=0 host_only=0 | blk_diff=0/3735552 hm_diff=0/9728 | 1T=32.584 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=12484944 zoom=1139272
+BENCH V2C_R1     1T | jobs=  38 wall=1.2445 s |     30.5 ch/s | 32.749 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH V2C_R1    60T | jobs= 152 wall=0.2784 s |    546.0 ch/s | 1.832 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH V2C_R1   240T | jobs= 304 wall=0.4374 s |    695.1 ch/s | 1.439 ms/ch_eff | eval=9289736 zoom=9114176
+=== V2 ROUND 2 ===
+PARITY BASE_R2  | chunks=38 H=384 | check_fail=0 err=0 host_only=6 | blk_diff=8797/3735552 hm_diff=262/9728 | 1T=91.384 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=18130403 zoom=1139272
+BENCH BASE_R2    1T | jobs=  38 wall=4.0121 s |      9.5 ch/s | 105.583 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH BASE_R2   60T | jobs= 152 wall=0.7354 s |    206.7 ch/s | 4.838 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH BASE_R2  240T | jobs= 304 wall=0.6696 s |    454.0 ch/s | 2.202 ms/ch_eff | eval=9289736 zoom=9114176
+PARITY V2A_R2   | chunks=38 H=384 | check_fail=0 err=0 host_only=0 | blk_diff=0/3735552 hm_diff=0/9728 | 1T=30.471 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=12484944 zoom=1139272
+BENCH V2A_R2     1T | jobs=  38 wall=1.1530 s |     33.0 ch/s | 30.343 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH V2A_R2    60T | jobs= 152 wall=0.1354 s |   1122.4 ch/s | 0.891 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH V2A_R2   240T | jobs= 304 wall=0.2665 s |   1140.5 ch/s | 0.877 ms/ch_eff | eval=9289736 zoom=9114176
+PARITY V2C_R2   | chunks=38 H=384 | check_fail=0 err=0 host_only=0 | blk_diff=0/3735552 hm_diff=0/9728 | 1T=31.265 ms/ch | scan=1331047 eval=1161217 writ=718974 nodes=12484944 zoom=1139272
+BENCH V2C_R2     1T | jobs=  38 wall=1.1815 s |     32.2 ch/s | 31.093 ms/ch_eff | eval=1161217 zoom=1139272
+BENCH V2C_R2    60T | jobs= 152 wall=0.1245 s |   1221.3 ch/s | 0.819 ms/ch_eff | eval=4644868 zoom=4557088
+BENCH V2C_R2   240T | jobs= 304 wall=0.2710 s |   1121.9 ch/s | 0.891 ms/ch_eff | eval=9289736 zoom=9114176

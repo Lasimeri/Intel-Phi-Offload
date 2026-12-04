@@ -1,0 +1,771 @@
+/* f16_stream.c: 8-Physical-Core-Pinned Lock-Free Multi-Image Host Streaming Engine
+ * Compiled with: -O3 -mavx2 -mfma -mf16c -msse3 -mvzeroupper -pthread
+ *
+ * Guarantees:
+ *   1. All vector ops are VEX-encoded (AVX2 + FMA3 + VEX-SSE3 + F16C): zero legacy
+ *      non-VEX SSE transitions in the hot path.
+ *   2. Worker threads pin 1:1 to distinct physical CPU cores (cpu0..cpu7 on Ryzen 7 5800X),
+ *      leaving all SMT siblings (cpu8..cpu15) untouched for OS, JVM, and GPU.
+ *   3. Zero mutexes on the hot path: cache-line-isolated atomic epochs + CAS image state
+ *      machine enable full out-of-order multi-image pipelining over the 4 KNC async ring slots. */
+#define _GNU_SOURCE
+#include "f16_stream.h"
+#include <immintrin.h>
+#include <pthread.h>
+#include <sched.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+/* ================================================================ VEX-SSE3 + AVX2 + FMA3 + F16C KERNELS */
+
+static inline float vex_sse3_hsum256(__m256 v)
+{
+    /* Fold 256 -> 128 via VEX vextractf128 + vaddps, then VEX-encoded SSE3 vhaddps x2! */
+    __m128 lo = _mm256_castps256_ps128(v);
+    __m128 hi = _mm256_extractf128_ps(v, 1);
+    __m128 s  = _mm_add_ps(lo, hi);
+    s = _mm_hadd_ps(s, s); /* VEX-encoded SSE3 vhaddps */
+    s = _mm_hadd_ps(s, s); /* VEX-encoded SSE3 vhaddps */
+    return _mm_cvtss_f32(s);
+}
+
+void f16s_pack_f32_to_f16_avx2(uint16_t *dst_f16, const float *src_f32, size_t n,
+                               float scale, float bias, int non_temporal, float *out_sum)
+{
+    const int do_affine = (scale != 1.0f) || (bias != 0.0f);
+    const int use_nt = non_temporal && (((uintptr_t)dst_f16 & 31u) == 0u);
+    const __m256 vscale = _mm256_set1_ps(scale);
+    const __m256 vbias  = _mm256_set1_ps(bias);
+    __m256 vsum0 = _mm256_setzero_ps();
+    __m256 vsum1 = _mm256_setzero_ps();
+
+    size_t i = 0;
+    /* Main unrolled loop: 32 FP32 -> 32 FP16 (64 bytes = 1 full KNC cache line) per iter */
+    for (; i + 32u <= n; i += 32u) {
+        _mm_prefetch((const char *)(src_f32 + i + 64u), _MM_HINT_T0);
+        __m256 f0 = _mm256_loadu_ps(src_f32 + i +  0u);
+        __m256 f1 = _mm256_loadu_ps(src_f32 + i +  8u);
+        __m256 f2 = _mm256_loadu_ps(src_f32 + i + 16u);
+        __m256 f3 = _mm256_loadu_ps(src_f32 + i + 24u);
+        if (do_affine) {
+            f0 = _mm256_fmadd_ps(f0, vscale, vbias); /* FMA3 vfmadd213ps/231ps */
+            f1 = _mm256_fmadd_ps(f1, vscale, vbias);
+            f2 = _mm256_fmadd_ps(f2, vscale, vbias);
+            f3 = _mm256_fmadd_ps(f3, vscale, vbias);
+        }
+        if (out_sum) {
+            vsum0 = _mm256_add_ps(vsum0, _mm256_add_ps(f0, f1));
+            vsum1 = _mm256_add_ps(vsum1, _mm256_add_ps(f2, f3));
+        }
+        /* Hardware F16C vcvtps2ph (round-to-nearest-even) */
+        __m128i h0 = _mm256_cvtps_ph(f0, _MM_FROUND_TO_NEAREST_INT);
+        __m128i h1 = _mm256_cvtps_ph(f1, _MM_FROUND_TO_NEAREST_INT);
+        __m128i h2 = _mm256_cvtps_ph(f2, _MM_FROUND_TO_NEAREST_INT);
+        __m128i h3 = _mm256_cvtps_ph(f3, _MM_FROUND_TO_NEAREST_INT);
+        __m256i p01 = _mm256_inserti128_si256(_mm256_castsi128_si256(h0), h1, 1);
+        __m256i p23 = _mm256_inserti128_si256(_mm256_castsi128_si256(h2), h3, 1);
+        if (use_nt) {
+            _mm256_stream_si256((__m256i *)(dst_f16 + i +  0u), p01); /* AVX2 vmovntdq */
+            _mm256_stream_si256((__m256i *)(dst_f16 + i + 16u), p23); /* AVX2 vmovntdq */
+        } else {
+            _mm256_storeu_si256((__m256i *)(dst_f16 + i +  0u), p01);
+            _mm256_storeu_si256((__m256i *)(dst_f16 + i + 16u), p23);
+        }
+    }
+    /* 16-lane vector cleanup */
+    for (; i + 16u <= n; i += 16u) {
+        __m256 f0 = _mm256_loadu_ps(src_f32 + i + 0u);
+        __m256 f1 = _mm256_loadu_ps(src_f32 + i + 8u);
+        if (do_affine) {
+            f0 = _mm256_fmadd_ps(f0, vscale, vbias);
+            f1 = _mm256_fmadd_ps(f1, vscale, vbias);
+        }
+        if (out_sum) vsum0 = _mm256_add_ps(vsum0, _mm256_add_ps(f0, f1));
+        __m128i h0 = _mm256_cvtps_ph(f0, _MM_FROUND_TO_NEAREST_INT);
+        __m128i h1 = _mm256_cvtps_ph(f1, _MM_FROUND_TO_NEAREST_INT);
+        __m256i p01 = _mm256_inserti128_si256(_mm256_castsi128_si256(h0), h1, 1);
+        if (use_nt) _mm256_stream_si256((__m256i *)(dst_f16 + i), p01);
+        else        _mm256_storeu_si256((__m256i *)(dst_f16 + i), p01);
+    }
+    /* 4-lane VEX-encoded SSE3 (vlddqu) + F16C cleanup */
+    const __m128 vscale4 = _mm_set1_ps(scale);
+    const __m128 vbias4  = _mm_set1_ps(bias);
+    float tail_sum = 0.0f;
+    for (; i + 4u <= n; i += 4u) {
+        __m128 f4 = _mm_castsi128_ps(_mm_lddqu_si128((const __m128i *)(src_f32 + i))); /* VEX-SSE3 vlddqu */
+        if (do_affine) f4 = _mm_fmadd_ps(f4, vscale4, vbias4);
+        if (out_sum) {
+            __m128 hs = _mm_hadd_ps(f4, f4);
+            hs = _mm_hadd_ps(hs, hs);
+            tail_sum += _mm_cvtss_f32(hs);
+        }
+        __m128i h4 = _mm_cvtps_ph(f4, _MM_FROUND_TO_NEAREST_INT); /* F16C vcvtps2ph xmm */
+        _mm_storel_epi64((__m128i *)(dst_f16 + i), h4);
+    }
+    /* Scalar 1..3 tail via F16C */
+    for (; i < n; i++) {
+        float x = do_affine ? (src_f32[i] * scale + bias) : src_f32[i];
+        if (out_sum) tail_sum += x;
+        __m128 f1 = _mm_set_ss(x);
+        __m128i h1 = _mm_cvtps_ph(f1, _MM_FROUND_TO_NEAREST_INT);
+        dst_f16[i] = (uint16_t)_mm_extract_epi16(h1, 0);
+    }
+    if (use_nt) _mm_sfence();
+    if (out_sum) *out_sum = vex_sse3_hsum256(_mm256_add_ps(vsum0, vsum1)) + tail_sum;
+}
+
+void f16s_unpack_f16_to_f32_avx2(float *dst_f32, const uint16_t *src_f16, size_t n,
+                                 float scale, float bias, int non_temporal, float *out_sum)
+{
+    const int do_affine = (scale != 1.0f) || (bias != 0.0f);
+    const int use_nt = non_temporal && (((uintptr_t)dst_f32 & 31u) == 0u);
+    const __m256 vscale = _mm256_set1_ps(scale);
+    const __m256 vbias  = _mm256_set1_ps(bias);
+    __m256 vsum0 = _mm256_setzero_ps();
+    __m256 vsum1 = _mm256_setzero_ps();
+
+    size_t i = 0;
+    /* Main unrolled loop: 32 FP16 (64 bytes) -> 32 FP32 (128 bytes) per iter */
+    for (; i + 32u <= n; i += 32u) {
+        _mm_prefetch((const char *)(src_f16 + i + 64u), _MM_HINT_T0);
+        /* VEX-encoded SSE3 vlddqu unaligned 128-bit loads -> hardware F16C vcvtph2ps ymm */
+        __m128i h0 = _mm_lddqu_si128((const __m128i *)(src_f16 + i +  0u));
+        __m128i h1 = _mm_lddqu_si128((const __m128i *)(src_f16 + i +  8u));
+        __m128i h2 = _mm_lddqu_si128((const __m128i *)(src_f16 + i + 16u));
+        __m128i h3 = _mm_lddqu_si128((const __m128i *)(src_f16 + i + 24u));
+        __m256 f0 = _mm256_cvtph_ps(h0); /* F16C vcvtph2ps */
+        __m256 f1 = _mm256_cvtph_ps(h1);
+        __m256 f2 = _mm256_cvtph_ps(h2);
+        __m256 f3 = _mm256_cvtph_ps(h3);
+        if (do_affine) {
+            f0 = _mm256_fmadd_ps(f0, vscale, vbias); /* FMA3 */
+            f1 = _mm256_fmadd_ps(f1, vscale, vbias);
+            f2 = _mm256_fmadd_ps(f2, vscale, vbias);
+            f3 = _mm256_fmadd_ps(f3, vscale, vbias);
+        }
+        if (out_sum) {
+            vsum0 = _mm256_add_ps(vsum0, _mm256_add_ps(f0, f1));
+            vsum1 = _mm256_add_ps(vsum1, _mm256_add_ps(f2, f3));
+        }
+        if (use_nt) {
+            _mm256_stream_ps(dst_f32 + i +  0u, f0);
+            _mm256_stream_ps(dst_f32 + i +  8u, f1);
+            _mm256_stream_ps(dst_f32 + i + 16u, f2);
+            _mm256_stream_ps(dst_f32 + i + 24u, f3);
+        } else {
+            _mm256_storeu_ps(dst_f32 + i +  0u, f0);
+            _mm256_storeu_ps(dst_f32 + i +  8u, f1);
+            _mm256_storeu_ps(dst_f32 + i + 16u, f2);
+            _mm256_storeu_ps(dst_f32 + i + 24u, f3);
+        }
+    }
+    for (; i + 8u <= n; i += 8u) {
+        __m128i h0 = _mm_lddqu_si128((const __m128i *)(src_f16 + i));
+        __m256 f0 = _mm256_cvtph_ps(h0);
+        if (do_affine) f0 = _mm256_fmadd_ps(f0, vscale, vbias);
+        if (out_sum) vsum0 = _mm256_add_ps(vsum0, f0);
+        if (use_nt) _mm256_stream_ps(dst_f32 + i, f0);
+        else        _mm256_storeu_ps(dst_f32 + i, f0);
+    }
+    float tail_sum = 0.0f;
+    for (; i < n; i++) {
+        __m128i h1 = _mm_cvtsi32_si128((int)src_f16[i]);
+        float x = _mm_cvtss_f32(_mm_cvtph_ps(h1));
+        if (do_affine) x = x * scale + bias;
+        dst_f32[i] = x;
+        if (out_sum) tail_sum += x;
+    }
+    if (use_nt) _mm_sfence();
+    if (out_sum) *out_sum = vex_sse3_hsum256(_mm256_add_ps(vsum0, vsum1)) + tail_sum;
+}
+
+void f16s_pack_aos4_to_soa4_f16_avx2(uint16_t *dst_x, uint16_t *dst_y,
+                                     uint16_t *dst_z, uint16_t *dst_w,
+                                     const float *src_xyzw, size_t n_vecs,
+                                     float scale, float bias, int non_temporal)
+{
+    const int do_affine = (scale != 1.0f) || (bias != 0.0f);
+    const int use_nt = non_temporal
+        && (((uintptr_t)dst_x & 15u) == 0u) && (((uintptr_t)dst_y & 15u) == 0u)
+        && (((uintptr_t)dst_z & 15u) == 0u) && (((uintptr_t)dst_w & 15u) == 0u);
+    const __m256 vscale = _mm256_set1_ps(scale);
+    const __m256 vbias  = _mm256_set1_ps(bias);
+
+    size_t i = 0;
+    /* Transpose 8 AoS4 vectors (32 floats) -> 4 SoA F16 vectors (8 FP16 each = 16 B each)
+     * using VEX-SSE3 vmovsldup / vmovshdup + AVX2 shuffles + FMA3 + F16C vcvtps2ph! */
+    for (; i + 8u <= n_vecs; i += 8u) {
+        const float *p = src_xyzw + i * 4u;
+        __m256 a0 = _mm256_loadu_ps(p +  0u); /* [x0 y0 z0 w0 | x1 y1 z1 w1] */
+        __m256 a1 = _mm256_loadu_ps(p +  8u); /* [x2 y2 z2 w2 | x3 y3 z3 w3] */
+        __m256 a2 = _mm256_loadu_ps(p + 16u); /* [x4 y4 z4 w4 | x5 y5 z5 w5] */
+        __m256 a3 = _mm256_loadu_ps(p + 24u); /* [x6 y6 z6 w6 | x7 y7 z7 w7] */
+        if (do_affine) {
+            a0 = _mm256_fmadd_ps(a0, vscale, vbias);
+            a1 = _mm256_fmadd_ps(a1, vscale, vbias);
+            a2 = _mm256_fmadd_ps(a2, vscale, vbias);
+            a3 = _mm256_fmadd_ps(a3, vscale, vbias);
+        }
+        /* Re-pack into 2x4 lane groups so lower 128 has vec 0..3 and upper 128 has vec 4..7 */
+        __m256 g0 = _mm256_permute2f128_ps(a0, a2, 0x20); /* [v0 | v4] */
+        __m256 g1 = _mm256_permute2f128_ps(a0, a2, 0x31); /* [v1 | v5] */
+        __m256 g2 = _mm256_permute2f128_ps(a1, a3, 0x20); /* [v2 | v6] */
+        __m256 g3 = _mm256_permute2f128_ps(a1, a3, 0x31); /* [v3 | v7] */
+
+        /* VEX-SSE3 vmovsldup / vmovshdup even/odd lane extraction + shuffle transpose */
+        __m256 e0 = _mm256_moveldup_ps(g0); /* [x0 x0 z0 z0 | x4 x4 z4 z4] */
+        __m256 o0 = _mm256_movehdup_ps(g0); /* [y0 y0 w0 w0 | y4 y4 w4 w4] */
+        __m256 e1 = _mm256_moveldup_ps(g1); /* [x1 x1 z1 z1 | x5 x5 z5 z5] */
+        __m256 o1 = _mm256_movehdup_ps(g1); /* [y1 y1 w1 w1 | y5 y5 w5 w5] */
+        __m256 e2 = _mm256_moveldup_ps(g2);
+        __m256 o2 = _mm256_movehdup_ps(g2);
+        __m256 e3 = _mm256_moveldup_ps(g3);
+        __m256 o3 = _mm256_movehdup_ps(g3);
+
+        __m256 xz01 = _mm256_shuffle_ps(e0, e1, 0x88); /* [x0 z0 x1 z1 | x4 z4 x5 z5] */
+        __m256 xz23 = _mm256_shuffle_ps(e2, e3, 0x88); /* [x2 z2 x3 z3 | x6 z6 x7 z7] */
+        __m256 yw01 = _mm256_shuffle_ps(o0, o1, 0x88); /* [y0 w0 y1 w1 | y4 w4 y5 w5] */
+        __m256 yw23 = _mm256_shuffle_ps(o2, o3, 0x88); /* [y2 w2 y3 w3 | y6 w6 y7 w7] */
+
+        __m256 vx = _mm256_shuffle_ps(xz01, xz23, 0x88); /* [x0 x1 x2 x3 | x4 x5 x6 x7] */
+        __m256 vz = _mm256_shuffle_ps(xz01, xz23, 0xDD); /* [z0 z1 z2 z3 | z4 z5 z6 z7] */
+        __m256 vy = _mm256_shuffle_ps(yw01, yw23, 0x88); /* [y0 y1 y2 y3 | y4 y5 y6 y7] */
+        __m256 vw = _mm256_shuffle_ps(yw01, yw23, 0xDD); /* [w0 w1 w2 w3 | w4 w5 w6 w7] */
+
+        __m128i hx = _mm256_cvtps_ph(vx, _MM_FROUND_TO_NEAREST_INT);
+        __m128i hy = _mm256_cvtps_ph(vy, _MM_FROUND_TO_NEAREST_INT);
+        __m128i hz = _mm256_cvtps_ph(vz, _MM_FROUND_TO_NEAREST_INT);
+        __m128i hw = _mm256_cvtps_ph(vw, _MM_FROUND_TO_NEAREST_INT);
+
+        if (use_nt) {
+            _mm_stream_si128((__m128i *)(dst_x + i), hx);
+            _mm_stream_si128((__m128i *)(dst_y + i), hy);
+            _mm_stream_si128((__m128i *)(dst_z + i), hz);
+            _mm_stream_si128((__m128i *)(dst_w + i), hw);
+        } else {
+            _mm_storeu_si128((__m128i *)(dst_x + i), hx);
+            _mm_storeu_si128((__m128i *)(dst_y + i), hy);
+            _mm_storeu_si128((__m128i *)(dst_z + i), hz);
+            _mm_storeu_si128((__m128i *)(dst_w + i), hw);
+        }
+    }
+    for (; i < n_vecs; i++) {
+        const float *p = src_xyzw + i * 4u;
+        float t[4] = { p[0], p[1], p[2], p[3] };
+        if (do_affine) for (int k = 0; k < 4; k++) t[k] = t[k] * scale + bias;
+        __m128i h = _mm_cvtps_ph(_mm_loadu_ps(t), _MM_FROUND_TO_NEAREST_INT);
+        dst_x[i] = (uint16_t)_mm_extract_epi16(h, 0);
+        dst_y[i] = (uint16_t)_mm_extract_epi16(h, 1);
+        dst_z[i] = (uint16_t)_mm_extract_epi16(h, 2);
+        dst_w[i] = (uint16_t)_mm_extract_epi16(h, 3);
+    }
+    if (use_nt) _mm_sfence();
+}
+
+void f16s_unpack_soa4_f16_to_aos4_avx2(float *dst_xyzw,
+                                       const uint16_t *src_x, const uint16_t *src_y,
+                                       const uint16_t *src_z, const uint16_t *src_w,
+                                       size_t n_vecs, float scale, float bias, int non_temporal)
+{
+    const int do_affine = (scale != 1.0f) || (bias != 0.0f);
+    const int use_nt = non_temporal && (((uintptr_t)dst_xyzw & 31u) == 0u);
+    const __m256 vscale = _mm256_set1_ps(scale);
+    const __m256 vbias  = _mm256_set1_ps(bias);
+
+    size_t i = 0;
+    for (; i + 8u <= n_vecs; i += 8u) {
+        __m256 vx = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_x + i)));
+        __m256 vy = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_y + i)));
+        __m256 vz = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_z + i)));
+        __m256 vw = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_w + i)));
+        if (do_affine) {
+            vx = _mm256_fmadd_ps(vx, vscale, vbias);
+            vy = _mm256_fmadd_ps(vy, vscale, vbias);
+            vz = _mm256_fmadd_ps(vz, vscale, vbias);
+            vw = _mm256_fmadd_ps(vw, vscale, vbias);
+        }
+        __m256 xy_lo = _mm256_unpacklo_ps(vx, vy); /* [x0 y0 x1 y1 | x4 y4 x5 y5] */
+        __m256 xy_hi = _mm256_unpackhi_ps(vx, vy); /* [x2 y2 x3 y3 | x6 y6 x7 y7] */
+        __m256 zw_lo = _mm256_unpacklo_ps(vz, vw); /* [z0 w0 z1 w1 | z4 w4 z5 w5] */
+        __m256 zw_hi = _mm256_unpackhi_ps(vz, vw); /* [z2 w2 z3 w3 | z6 w6 z7 w7] */
+
+        __m256 g0 = _mm256_shuffle_ps(xy_lo, zw_lo, 0x44); /* [v0 | v4] */
+        __m256 g1 = _mm256_shuffle_ps(xy_lo, zw_lo, 0xEE); /* [v1 | v5] */
+        __m256 g2 = _mm256_shuffle_ps(xy_hi, zw_hi, 0x44); /* [v2 | v6] */
+        __m256 g3 = _mm256_shuffle_ps(xy_hi, zw_hi, 0xEE); /* [v3 | v7] */
+
+        __m256 o0 = _mm256_permute2f128_ps(g0, g1, 0x20); /* [v0 | v1] */
+        __m256 o1 = _mm256_permute2f128_ps(g2, g3, 0x20); /* [v2 | v3] */
+        __m256 o2 = _mm256_permute2f128_ps(g0, g1, 0x31); /* [v4 | v5] */
+        __m256 o3 = _mm256_permute2f128_ps(g2, g3, 0x31); /* [v6 | v7] */
+
+        float *d = dst_xyzw + i * 4u;
+        if (use_nt) {
+            _mm256_stream_ps(d +  0u, o0);
+            _mm256_stream_ps(d +  8u, o1);
+            _mm256_stream_ps(d + 16u, o2);
+            _mm256_stream_ps(d + 24u, o3);
+        } else {
+            _mm256_storeu_ps(d +  0u, o0);
+            _mm256_storeu_ps(d +  8u, o1);
+            _mm256_storeu_ps(d + 16u, o2);
+            _mm256_storeu_ps(d + 24u, o3);
+        }
+    }
+    for (; i < n_vecs; i++) {
+        uint16_t q[4] = { src_x[i], src_y[i], src_z[i], src_w[i] };
+        __m128i h = _mm_loadl_epi64((const __m128i *)q);
+        __m128 f = _mm_cvtph_ps(h);
+        if (do_affine) f = _mm_fmadd_ps(f, _mm_set1_ps(scale), _mm_set1_ps(bias));
+        _mm_storeu_ps(dst_xyzw + i * 4u, f);
+    }
+    if (use_nt) _mm_sfence();
+}
+
+/* ================================================================ 8-PHYSICAL-CORE LOCK-FREE WORKER POOL */
+
+enum f16s_task_op {
+    F16S_TASK_NONE      = 0,
+    F16S_TASK_PACK      = 1,
+    F16S_TASK_UNPACK    = 2,
+    F16S_TASK_HDR_RGBA8 = 3,
+    F16S_TASK_STOP      = 4
+};
+
+struct f16s_worker_slot {
+    /* Cache-line isolated per-worker mailbox (64B aligned -> zero false sharing!) */
+    uint64_t epoch;
+    uint64_t done_epoch;
+    uint32_t op;
+    int      non_temporal;
+    int      tonemap;
+    float    scale, bias;
+    void    *dst;
+    const void *src;
+    const void *src2;
+    const void *src3;
+    size_t   count;
+    int      want_sum;
+    float    partial_sum;
+    uint32_t cpu_id;
+    pthread_t tid;
+    uint8_t  pad[32];
+} __attribute__((aligned(64)));
+
+struct f16s_image_slot {
+    uint32_t state; /* enum f16s_img_state (CAS-driven) */
+    uint32_t pad0;
+    uint64_t seq;
+    uint64_t tag;
+    uint64_t submit_order;
+    uint8_t  pad[32];
+} __attribute__((aligned(64)));
+
+struct f16s_pool {
+    uint32_t n_workers;
+    uint32_t n_free_smt;
+    uint32_t phys_cpus[F16S_MAX_WORKERS];
+    uint32_t free_smt_cpus[F16S_MAX_WORKERS];
+    uint64_t submit_counter;
+    uint64_t last_completed_order;
+    uint64_t stat_pack_elems;
+    uint64_t stat_unpack_elems;
+    uint64_t stat_images_submitted;
+    uint64_t stat_images_completed;
+    uint64_t stat_ooo_completions;
+    struct f16s_image_slot  images[F16S_RING_SLOTS] __attribute__((aligned(64)));
+    struct f16s_worker_slot workers[F16S_MAX_WORKERS] __attribute__((aligned(64)));
+};
+
+static uint32_t discover_physical_cores(uint32_t *phys_out, uint32_t max_phys,
+                                        uint32_t *smt_out, uint32_t max_smt, uint32_t *n_smt)
+{
+    long ncpu = sysconf(_SC_NPROCESSORS_ONLN);
+    if (ncpu < 1) ncpu = 1;
+    if (ncpu > 256) ncpu = 256;
+
+    uint8_t seen_primary[256];
+    memset(seen_primary, 0, sizeof(seen_primary));
+    uint32_t np = 0, ns = 0;
+
+    for (long c = 0; c < ncpu; c++) {
+        char path[128], buf[64];
+        snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%ld/topology/thread_siblings_list", c);
+        FILE *f = fopen(path, "r");
+        int primary = (int)c;
+        if (f) {
+            if (fgets(buf, sizeof(buf), f)) {
+                int p0 = -1;
+                if (sscanf(buf, "%d", &p0) == 1 && p0 >= 0 && p0 < 256) primary = p0;
+            }
+            fclose(f);
+        }
+        if ((int)c == primary) {
+            if (!seen_primary[primary]) {
+                seen_primary[primary] = 1;
+                if (np < max_phys) phys_out[np++] = (uint32_t)c;
+            }
+        } else {
+            if (ns < max_smt) smt_out[ns++] = (uint32_t)c;
+        }
+    }
+    if (np == 0) { phys_out[0] = 0; np = 1; }
+    *n_smt = ns;
+    return np;
+}
+
+static inline __m256 aces_tonemap8(__m256 x)
+{
+    /* Fast ACES filmic fit in AVX2 + FMA3: (x*(2.51*x+0.03)) / (x*(2.43*x+0.59)+0.14) */
+    const __m256 c251 = _mm256_set1_ps(2.51f);
+    const __m256 c003 = _mm256_set1_ps(0.03f);
+    const __m256 c243 = _mm256_set1_ps(2.43f);
+    const __m256 c059 = _mm256_set1_ps(0.59f);
+    const __m256 c014 = _mm256_set1_ps(0.14f);
+    const __m256 c2   = _mm256_set1_ps(2.0f);
+    __m256 num = _mm256_mul_ps(x, _mm256_fmadd_ps(x, c251, c003));
+    __m256 den = _mm256_fmadd_ps(x, _mm256_fmadd_ps(x, c243, c059), c014);
+    __m256 rcp = _mm256_rcp_ps(den);
+    /* 1 Newton-Raphson step: rcp = rcp * (2 - den * rcp) */
+    rcp = _mm256_mul_ps(rcp, _mm256_fnmadd_ps(den, rcp, c2));
+    return _mm256_mul_ps(num, rcp);
+}
+
+void f16s_hdr_f16_to_rgba8_avx2(uint32_t *dst_rgba, const uint16_t *src_r, const uint16_t *src_g,
+                                const uint16_t *src_b, size_t n_pixels, float exposure, int tonemap, int non_temporal)
+{
+    const int use_nt = non_temporal && (((uintptr_t)dst_rgba & 31u) == 0u);
+    const __m256 vexp  = _mm256_set1_ps(exposure);
+    const __m256 vz0   = _mm256_setzero_ps();
+    const __m256 v1    = _mm256_set1_ps(1.0f);
+    const __m256 v255  = _mm256_set1_ps(255.0f);
+    const __m256i valp = _mm256_set1_epi32((int)0xFF000000u);
+
+    size_t i = 0;
+    for (; i + 8u <= n_pixels; i += 8u) {
+        __m256 r = _mm256_mul_ps(_mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_r + i))), vexp);
+        __m256 g = _mm256_mul_ps(_mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_g + i))), vexp);
+        __m256 b = _mm256_mul_ps(_mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_b + i))), vexp);
+        if (tonemap) {
+            r = aces_tonemap8(_mm256_max_ps(r, vz0));
+            g = aces_tonemap8(_mm256_max_ps(g, vz0));
+            b = aces_tonemap8(_mm256_max_ps(b, vz0));
+        }
+        r = _mm256_mul_ps(_mm256_min_ps(_mm256_max_ps(r, vz0), v1), v255);
+        g = _mm256_mul_ps(_mm256_min_ps(_mm256_max_ps(g, vz0), v1), v255);
+        b = _mm256_mul_ps(_mm256_min_ps(_mm256_max_ps(b, vz0), v1), v255);
+
+        __m256i ir = _mm256_cvttps_epi32(r);
+        __m256i ig = _mm256_slli_epi32(_mm256_cvttps_epi32(g), 8);
+        __m256i ib = _mm256_slli_epi32(_mm256_cvttps_epi32(b), 16);
+        __m256i px = _mm256_or_si256(_mm256_or_si256(ir, ig), _mm256_or_si256(ib, valp));
+        if (use_nt) _mm256_stream_si256((__m256i *)(dst_rgba + i), px);
+        else        _mm256_storeu_si256((__m256i *)(dst_rgba + i), px);
+    }
+    for (; i < n_pixels; i++) {
+        float cr = _mm_cvtss_f32(_mm_cvtph_ps(_mm_cvtsi32_si128((int)src_r[i]))) * exposure;
+        float cg = _mm_cvtss_f32(_mm_cvtph_ps(_mm_cvtsi32_si128((int)src_g[i]))) * exposure;
+        float cb = _mm_cvtss_f32(_mm_cvtph_ps(_mm_cvtsi32_si128((int)src_b[i]))) * exposure;
+        if (cr < 0.0f) cr = 0.0f; if (cr > 1.0f) cr = 1.0f;
+        if (cg < 0.0f) cg = 0.0f; if (cg > 1.0f) cg = 1.0f;
+        if (cb < 0.0f) cb = 0.0f; if (cb > 1.0f) cb = 1.0f;
+        dst_rgba[i] = 0xFF000000u | ((uint32_t)(cb * 255.0f) << 16) | ((uint32_t)(cg * 255.0f) << 8) | (uint32_t)(cr * 255.0f);
+    }
+    if (use_nt) _mm_sfence();
+}
+
+static void *f16s_worker_main(void *arg)
+{
+    struct f16s_worker_slot *w = (struct f16s_worker_slot *)arg;
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    CPU_SET((int)w->cpu_id, &set);
+    (void)pthread_setaffinity_np(pthread_self(), sizeof(set), &set);
+
+    uint64_t seen = 0;
+    for (;;) {
+        uint64_t ep = __atomic_load_n(&w->epoch, __ATOMIC_ACQUIRE);
+        if (ep == seen) {
+            /* Hybrid low-latency spin -> yield (0 mutex contention, sub-us wakeup) */
+            for (int sp = 0; sp < 4096; sp++) {
+                _mm_pause();
+                ep = __atomic_load_n(&w->epoch, __ATOMIC_ACQUIRE);
+                if (ep != seen) break;
+            }
+            if (ep == seen) {
+                struct timespec ts = { 0, 50000 }; /* 50 us idle backoff */
+                nanosleep(&ts, NULL);
+                continue;
+            }
+        }
+        seen = ep;
+        const uint32_t op = w->op;
+        if (op == F16S_TASK_STOP) {
+            __atomic_store_n(&w->done_epoch, seen, __ATOMIC_RELEASE);
+            return NULL;
+        }
+        float psum = 0.0f;
+        if (op == F16S_TASK_PACK) {
+            f16s_pack_f32_to_f16_avx2((uint16_t *)w->dst, (const float *)w->src, w->count,
+                                      w->scale, w->bias, w->non_temporal,
+                                      w->want_sum ? &psum : NULL);
+        } else if (op == F16S_TASK_UNPACK) {
+            f16s_unpack_f16_to_f32_avx2((float *)w->dst, (const uint16_t *)w->src, w->count,
+                                        w->scale, w->bias, w->non_temporal,
+                                        w->want_sum ? &psum : NULL);
+        } else if (op == F16S_TASK_HDR_RGBA8) {
+            f16s_hdr_f16_to_rgba8_avx2((uint32_t *)w->dst, (const uint16_t *)w->src,
+                                       (const uint16_t *)w->src2, (const uint16_t *)w->src3,
+                                       w->count, w->scale, w->tonemap, w->non_temporal);
+        }
+        w->partial_sum = psum;
+        __atomic_store_n(&w->done_epoch, seen, __ATOMIC_RELEASE);
+    }
+}
+
+struct f16s_pool *f16s_pool_create(uint32_t max_workers)
+{
+    struct f16s_pool *p = NULL;
+    if (posix_memalign((void **)&p, 64, sizeof(*p)) != 0 || !p) return NULL;
+    memset(p, 0, sizeof(*p));
+
+    uint32_t want = (max_workers == 0 || max_workers > F16S_MAX_WORKERS) ? F16S_MAX_WORKERS : max_workers;
+    uint32_t n_smt = 0;
+    uint32_t n_phys = discover_physical_cores(p->phys_cpus, want, p->free_smt_cpus, F16S_MAX_WORKERS, &n_smt);
+    p->n_workers = n_phys;
+    p->n_free_smt = n_smt;
+
+    /* Worker 0..n_workers-1 each pin 1:1 to a distinct physical core (cpu0..cpu7 on Ryzen 7 5800X). */
+    for (uint32_t i = 0; i < p->n_workers; i++) {
+        p->workers[i].cpu_id = p->phys_cpus[i];
+        p->workers[i].epoch = 0;
+        p->workers[i].done_epoch = 0;
+        if (pthread_create(&p->workers[i].tid, NULL, f16s_worker_main, &p->workers[i]) != 0) {
+            p->n_workers = i;
+            break;
+        }
+    }
+    return p;
+}
+
+void f16s_pool_destroy(struct f16s_pool *pool)
+{
+    if (!pool) return;
+    for (uint32_t i = 0; i < pool->n_workers; i++) {
+        struct f16s_worker_slot *w = &pool->workers[i];
+        w->op = F16S_TASK_STOP;
+        __atomic_store_n(&w->epoch, w->epoch + 1u, __ATOMIC_RELEASE);
+    }
+    for (uint32_t i = 0; i < pool->n_workers; i++) {
+        pthread_join(pool->workers[i].tid, NULL);
+    }
+    free(pool);
+}
+
+void f16s_pool_get_stats(const struct f16s_pool *pool, struct f16s_pool_stats *out)
+{
+    if (!pool || !out) return;
+    memset(out, 0, sizeof(*out));
+    out->n_workers = pool->n_workers;
+    out->n_free_smt = pool->n_free_smt;
+    memcpy(out->phys_cpus, pool->phys_cpus, sizeof(out->phys_cpus));
+    memcpy(out->free_smt_cpus, pool->free_smt_cpus, sizeof(out->free_smt_cpus));
+    out->f32_to_f16_elems = __atomic_load_n(&pool->stat_pack_elems, __ATOMIC_RELAXED);
+    out->f16_to_f32_elems = __atomic_load_n(&pool->stat_unpack_elems, __ATOMIC_RELAXED);
+    out->pcie_bytes_saved = (out->f32_to_f16_elems + out->f16_to_f32_elems) * 2ULL;
+    out->images_submitted = __atomic_load_n(&pool->stat_images_submitted, __ATOMIC_RELAXED);
+    out->images_completed = __atomic_load_n(&pool->stat_images_completed, __ATOMIC_RELAXED);
+    out->ooo_completions  = __atomic_load_n(&pool->stat_ooo_completions, __ATOMIC_RELAXED);
+}
+
+static void f16s_dispatch_striped(struct f16s_pool *pool, uint32_t op, void *dst, const void *src,
+                                  size_t n, float scale, float bias, int non_temporal, float *out_sum)
+{
+    if (n == 0) { if (out_sum) *out_sum = 0.0f; return; }
+    /* Small bursts (< 4096 elems = 8 KiB F16) run inline to avoid cross-core wakeup overhead. */
+    if (!pool || pool->n_workers <= 1u || n < 4096u) {
+        if (op == F16S_TASK_PACK) {
+            f16s_pack_f32_to_f16_avx2((uint16_t *)dst, (const float *)src, n, scale, bias, non_temporal, out_sum);
+        } else {
+            f16s_unpack_f16_to_f32_avx2((float *)dst, (const uint16_t *)src, n, scale, bias, non_temporal, out_sum);
+        }
+        return;
+    }
+
+    const uint32_t nw = pool->n_workers;
+    /* Align every stripe boundary to 32 elements (64 B F16 / 128 B F32) -> 0 cache-line sharing! */
+    const size_t chunk = (((n + nw - 1u) / nw) + 31u) & ~(size_t)31u;
+    uint32_t launched = 0;
+    uint64_t targets[F16S_MAX_WORKERS];
+
+    for (uint32_t i = 0; i < nw; i++) {
+        size_t lo = (size_t)i * chunk;
+        if (lo >= n) break;
+        size_t hi = lo + chunk;
+        if (hi > n) hi = n;
+        size_t cnt = hi - lo;
+
+        struct f16s_worker_slot *w = &pool->workers[i];
+        w->op = op;
+        w->non_temporal = non_temporal;
+        w->scale = scale;
+        w->bias = bias;
+        w->dst = (op == F16S_TASK_PACK) ? (void *)((uint16_t *)dst + lo) : (void *)((float *)dst + lo);
+        w->src = (op == F16S_TASK_PACK) ? (const void *)((const float *)src + lo) : (const void *)((const uint16_t *)src + lo);
+        w->count = cnt;
+        w->want_sum = (out_sum != NULL);
+        uint64_t next_ep = w->epoch + 1u;
+        targets[i] = next_ep;
+        __atomic_store_n(&w->epoch, next_ep, __ATOMIC_RELEASE);
+        launched++;
+    }
+
+    float total_sum = 0.0f;
+    for (uint32_t i = 0; i < launched; i++) {
+        struct f16s_worker_slot *w = &pool->workers[i];
+        while (__atomic_load_n(&w->done_epoch, __ATOMIC_ACQUIRE) < targets[i]) {
+            _mm_pause();
+        }
+        if (out_sum) total_sum += w->partial_sum;
+    }
+    if (out_sum) *out_sum = total_sum;
+}
+
+void f16s_pack_parallel(struct f16s_pool *pool, uint16_t *dst_f16, const float *src_f32,
+                        size_t n, float scale, float bias, int non_temporal, float *out_sum)
+{
+    f16s_dispatch_striped(pool, F16S_TASK_PACK, dst_f16, src_f32, n, scale, bias, non_temporal, out_sum);
+    if (pool) __atomic_add_fetch(&pool->stat_pack_elems, (uint64_t)n, __ATOMIC_RELAXED);
+}
+
+void f16s_unpack_parallel(struct f16s_pool *pool, float *dst_f32, const uint16_t *src_f16,
+                          size_t n, float scale, float bias, int non_temporal, float *out_sum)
+{
+    f16s_dispatch_striped(pool, F16S_TASK_UNPACK, dst_f32, src_f16, n, scale, bias, non_temporal, out_sum);
+    if (pool) __atomic_add_fetch(&pool->stat_unpack_elems, (uint64_t)n, __ATOMIC_RELAXED);
+}
+
+void f16s_hdr_f16_to_rgba8_parallel(struct f16s_pool *pool, uint32_t *dst_rgba,
+                                    const uint16_t *src_r, const uint16_t *src_g, const uint16_t *src_b,
+                                    size_t n_pixels, float exposure, int tonemap, int non_temporal)
+{
+    if (n_pixels == 0) return;
+    if (!pool || pool->n_workers <= 1u || n_pixels < 4096u) {
+        f16s_hdr_f16_to_rgba8_avx2(dst_rgba, src_r, src_g, src_b, n_pixels, exposure, tonemap, non_temporal);
+        return;
+    }
+    const uint32_t nw = pool->n_workers;
+    const size_t chunk = (((n_pixels + nw - 1u) / nw) + 31u) & ~(size_t)31u;
+    uint32_t launched = 0;
+    uint64_t targets[F16S_MAX_WORKERS];
+    for (uint32_t i = 0; i < nw; i++) {
+        size_t lo = (size_t)i * chunk;
+        if (lo >= n_pixels) break;
+        size_t hi = lo + chunk;
+        if (hi > n_pixels) hi = n_pixels;
+        struct f16s_worker_slot *w = &pool->workers[i];
+        w->op = F16S_TASK_HDR_RGBA8;
+        w->non_temporal = non_temporal;
+        w->tonemap = tonemap;
+        w->scale = exposure;
+        w->dst = dst_rgba + lo;
+        w->src = src_r + lo;
+        w->src2 = src_g + lo;
+        w->src3 = src_b + lo;
+        w->count = hi - lo;
+        w->want_sum = 0;
+        uint64_t next_ep = w->epoch + 1u;
+        targets[i] = next_ep;
+        __atomic_store_n(&w->epoch, next_ep, __ATOMIC_RELEASE);
+        launched++;
+    }
+    for (uint32_t i = 0; i < launched; i++) {
+        struct f16s_worker_slot *w = &pool->workers[i];
+        while (__atomic_load_n(&w->done_epoch, __ATOMIC_ACQUIRE) < targets[i]) {
+            _mm_pause();
+        }
+    }
+    __atomic_add_fetch(&pool->stat_unpack_elems, (uint64_t)n_pixels * 3ULL, __ATOMIC_RELAXED);
+}
+
+/* ================================================================ LOCK-FREE 4-IMAGE OUT-OF-ORDER RING */
+
+uint64_t f16s_image_base(uint32_t slot)
+{
+    return F16S_RING_BASE + (uint64_t)(slot & 3u) * F16S_RING_STRIDE;
+}
+
+int f16s_image_acquire(struct f16s_pool *pool, uint64_t tag)
+{
+    if (!pool) return -1;
+    for (uint32_t s = 0; s < F16S_RING_SLOTS; s++) {
+        uint32_t expect = F16S_IMG_FREE;
+        if (__atomic_compare_exchange_n(&pool->images[s].state, &expect, F16S_IMG_PACKING,
+                                        0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED)) {
+            pool->images[s].tag = tag;
+            return (int)s;
+        }
+    }
+    return -1;
+}
+
+uint64_t f16s_image_submit_raw(struct f16s_pool *pool, struct pvc *card, uint32_t slot,
+                               struct vpu_request req)
+{
+    if (!pool || !card || slot >= F16S_RING_SLOTS) return 0;
+    struct f16s_image_slot *img = &pool->images[slot];
+    img->submit_order = __atomic_add_fetch(&pool->submit_counter, 1u, __ATOMIC_RELAXED);
+    uint64_t seq = pvc_ring_submit(card, slot, req);
+    img->seq = seq;
+    __atomic_store_n(&img->state, F16S_IMG_INFLIGHT, __ATOMIC_RELEASE);
+    __atomic_add_fetch(&pool->stat_images_submitted, 1u, __ATOMIC_RELAXED);
+    return seq;
+}
+
+int f16s_image_poll_any(struct f16s_pool *pool, struct pvc *card,
+                        struct vpu_reply *out_rep, uint64_t *out_tag)
+{
+    if (!pool || !card) return -1;
+    for (uint32_t s = 0; s < F16S_RING_SLOTS; s++) {
+        struct f16s_image_slot *img = &pool->images[s];
+        if (__atomic_load_n(&img->state, __ATOMIC_ACQUIRE) != F16S_IMG_INFLIGHT) continue;
+        struct vpu_reply rep;
+        if (pvc_ring_poll(card, s, img->seq, &rep) == 1) {
+            uint32_t expect = F16S_IMG_INFLIGHT;
+            if (__atomic_compare_exchange_n(&img->state, &expect, F16S_IMG_UNPACKING,
+                                            0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED)) {
+                if (out_rep) *out_rep = rep;
+                if (out_tag) *out_tag = img->tag;
+                uint64_t prev = __atomic_exchange_n(&pool->last_completed_order, img->submit_order, __ATOMIC_RELAXED);
+                if (prev > 0 && img->submit_order < prev) {
+                    __atomic_add_fetch(&pool->stat_ooo_completions, 1u, __ATOMIC_RELAXED);
+                }
+                __atomic_add_fetch(&pool->stat_images_completed, 1u, __ATOMIC_RELAXED);
+                return (int)s;
+            }
+        }
+    }
+    return -1;
+}
+
+int f16s_image_wait_slot(struct f16s_pool *pool, struct pvc *card, uint32_t slot,
+                         struct vpu_reply *out_rep, double timeout_s)
+{
+    if (!pool || !card || slot >= F16S_RING_SLOTS) return -1;
+    struct f16s_image_slot *img = &pool->images[slot];
+    if (__atomic_load_n(&img->state, __ATOMIC_ACQUIRE) != F16S_IMG_INFLIGHT) return -1;
+    int rc = pvc_ring_wait(card, slot, img->seq, out_rep, timeout_s, NULL);
+    if (rc == 0) {
+        __atomic_store_n(&img->state, F16S_IMG_UNPACKING, __ATOMIC_RELEASE);
+        __atomic_add_fetch(&pool->stat_images_completed, 1u, __ATOMIC_RELAXED);
+    }
+    return rc;
+}
+
+void f16s_image_release(struct f16s_pool *pool, uint32_t slot)
+{
+    if (!pool || slot >= F16S_RING_SLOTS) return;
+    __atomic_store_n(&pool->images[slot].state, F16S_IMG_FREE, __ATOMIC_RELEASE);
+}

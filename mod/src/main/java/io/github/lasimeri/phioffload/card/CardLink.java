@@ -118,7 +118,7 @@ public final class CardLink {
     }
 
     private static final String WINDOW = System.getProperty("phioffload.window", "/dev/shm/phi-hostmem");
-    private static final int SLICES = Integer.getInteger("phioffload.slices", 120);
+    private static final int SLICES = Integer.getInteger("phioffload.slices", 240);
     private static final int MAX_TICKETS = Integer.getInteger("phioffload.batchTickets", 64);
     private static final long MAX_FLOATS = Long.getLong("phioffload.batchFloats", 1L << 20);
     private static final int TRIES = 3;

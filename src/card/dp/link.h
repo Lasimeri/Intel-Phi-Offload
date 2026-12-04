@@ -38,4 +38,12 @@ int64_t dp_density_arena_bytes(const void *program, uint64_t program_len, const 
 int dp_density(const void *program, uint64_t program_len, const struct dp_vol *vol, const float *const *host_regs, void *arena, uint64_t arena_len,
     float *out);
 
+/* Fast path for pre-validated resident/checked programs (skips redundant per-chunk dp_program_check_kernels) */
+int dp_density_checked(const void *program, uint64_t program_len, const struct dp_vol *vol, const float *const *host_regs, void *arena, uint64_t arena_len,
+    float *out);
+
+/* Padded-FP16 output path: streams root register out as 64B-padded IEEE binary16 (CV_F16, vmovnrngoaps {float16}, 2x less BW) */
+int dp_density_f16(const void *program, uint64_t program_len, const struct dp_vol *vol, const float *const *host_regs, void *arena, uint64_t arena_len,
+    uint16_t *out_f16);
+
 #endif

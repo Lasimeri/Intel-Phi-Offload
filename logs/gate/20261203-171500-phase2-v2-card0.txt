@@ -1,0 +1,7 @@
+=== LIVE GAME WORKER CHECK (UNTOUCHED) ===
+147989 root      2d00 ./phi-vpu-worker-mc -v -e 0 -S 0 -R 0 -s 1000 240
+=== INTERLEAVED ROUND 0 ===
+[BASE_R0] PARITY 62_CHUNKS: floats=4030464 diff=0 exact0=4030464 (100.0000%) le4ulp=4030464 (100.0000%) max_ulp=0 | terrain_bytes=12442240 diff=0 exact_chunks=62/62
+[BASE_R0] 1T_OVERWORLD (20 ch): dens=36.28 ms/ch terr=11.18 ms/ch tot=47.46 ms/ch | 1T_vpu_inst=290875523
+[BASE_R0] MT_60T (120 ch): wall=0.195 s | 614.0 ch/s | avg_dens=38.55 ms avg_terr=11.27 ms | PMU inst=656979792 elem=7891438858 avg_lanes=12.01/16
+Segmentation fault

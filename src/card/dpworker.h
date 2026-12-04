@@ -34,12 +34,23 @@
 #ifndef DPWORKER_H
 #define DPWORKER_H
 #include <stdint.h>
+#include "worldstore.h"
 
 #define DPW_MAGIC 0x52444850u /* "PHDR" */
 #define DPW_VERSION 1u
 #define DPW_MAX_JOBS 4096u
 #define DPW_J_DENSITY 1u
 #define DPW_J_TERRAIN 2u
+#define DPW_J_DENSITY_F16 3u /* Compute FP32 in ZMM, downcast directly to 64B-padded FP16 (2x lighter PCIe D2H!) */
+
+/* Resident program handle encoding when dpw_job.prog_off == DPW_PROG_RESIDENT (0xFFFFFFFFu):
+ * prog_len = (gen_id << 16) | (slot_id & 0xFFFFu). Eliminates per-request PCIe DMA and verification. */
+static inline uint32_t dpw_pack_res(uint32_t slot_id, uint32_t gen_id)
+{
+    return (gen_id << 16) | (slot_id & 0xFFFFu);
+}
+static inline uint32_t dpw_res_slot(uint32_t prog_len) { return prog_len & 0xFFFFu; }
+static inline uint32_t dpw_res_gen(uint32_t prog_len)  { return prog_len >> 16; }
 /* The status word of a terrain job whose terrain kernel returned rc (-2 .. -5) is DPW_E_TERRAIN_BASE + rc, so that it never equals a
  * DP_E_* code of the density (-1 to -6, -2 being DP_E_VOL). rc -2 (unresolved) is DPW_ST_UNRESOLVED. */
 #define DPW_E_TERRAIN_BASE (-16)
@@ -90,6 +101,10 @@ int dpw_check(const uint8_t *base, uint64_t len, uint64_t out_bytes, uint64_t sc
 /* vpu_pool_map's function: (arg = struct dpw_ctx *, slice, nslices). */
 void dpw_slice(void *arg, uint32_t slice, uint32_t nslices);
 
+/* Shared per-thread KNC hardware PMU helpers (0x2016 even / 0x2018 odd) for dpworker + pipeline */
+void dpw_pmu_begin(uint32_t *out_slot, int *out_fd, uint64_t *out_p0);
+void dpw_pmu_end(uint32_t slot, int fd, uint64_t p0, uint64_t jobs_done, uint64_t res_hits);
+
 static inline uint32_t dpw_status_bytes(uint32_t njobs) { return (4u * njobs + 63u) & ~63u; }
 
 /* Scratch one slice needs for a terrain job: [density arena][the chunk's density floats, 4 * npad bytes][dp_terrain_scratch_bytes(height)].
@@ -97,4 +112,6 @@ static inline uint32_t dpw_status_bytes(uint32_t njobs) { return (4u * njobs + 6
  * (256 * height + DP_BLOCKS_SCRATCH, asserted in dpworker.c). Written here without terrain.h so that scalar code can use it. */
 static inline uint64_t dpw_terrain_scratch(uint32_t height) { return 256ull * height + 40960ull; }
 static inline uint64_t dpw_terrain_job_scratch(uint64_t arena, uint32_t height) { return arena + 4ull * 256ull * height + dpw_terrain_scratch(height); }
+static inline uint64_t dpw_density_f16_out_bytes(uint64_t n) { return 2ull * ((n + 31ull) & ~31ull); }
+static inline uint64_t dpw_density_f16_scratch(uint64_t arena, uint64_t npad) { return arena + 4ull * npad; }
 #endif
