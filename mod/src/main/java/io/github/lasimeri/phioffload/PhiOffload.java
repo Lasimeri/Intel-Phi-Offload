@@ -222,8 +222,8 @@ public final class PhiOffload implements ModInitializer {
                     "maxViewDistance=32",
                     "# gfx = off | on: optional Card 0 Partition 1 MVEX renderer (default off; toggle in-game with /phi gfx on|off)",
                     "gfx=off",
-                    "# fg = on | off: Adaptive 2x MVEX Optical-Flow Frame Generation on Card 0 Partition 1 (toggle via /phi fg on|off)",
-                    "fg=on"));
+                    "# fg = off | on: optional Adaptive 2x MVEX Optical-Flow Frame Generation on Card 0 Partition 1 (default off; toggle via /phi fg on|off)",
+                    "fg=off"));
             }
             Properties p = new Properties();
             try (Reader in = Files.newBufferedReader(file)) {
@@ -236,7 +236,7 @@ public final class PhiOffload implements ModInitializer {
             }
             Offload.configure(Offload.Mode.valueOf(p.getProperty("offload", "check").trim().toUpperCase(Locale.ROOT)), fallback.equals("host"));
             MvexRenderer.setEnabled("on".equalsIgnoreCase(p.getProperty("gfx", "off").trim()));
-            PhiFrameGen.setEnabled(!"off".equalsIgnoreCase(p.getProperty("fg", "on").trim()));
+            PhiFrameGen.setEnabled("on".equalsIgnoreCase(p.getProperty("fg", "off").trim()));
         } catch (IOException | IllegalArgumentException e) {
             LOG.warn("phioffload: {} is unreadable or holds a value it does not know; the offload stays off, the view distance limit 32", file, e);
             Offload.configure(Offload.Mode.OFF, true);

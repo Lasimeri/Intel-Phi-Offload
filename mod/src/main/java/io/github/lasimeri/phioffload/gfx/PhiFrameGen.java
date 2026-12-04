@@ -57,7 +57,7 @@ public final class PhiFrameGen {
     /* 6-slot full-res GPU texture ring (matching MVEX-OpticalFLow FR_N = 6) */
     private static final int REAL_SLOTS = 6;
 
-    private static volatile boolean enabled = true;
+    private static volatile boolean enabled = false;
     private static volatile boolean smoothEnabled = true;
     private static volatile boolean highQuality = false; /* false = 480x272 luma (~6 ms); true = 960x544 (~10 ms) */
     private static volatile boolean adaptiveMode = true;
