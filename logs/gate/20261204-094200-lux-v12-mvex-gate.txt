@@ -1,0 +1,20 @@
+=== LUX v1.2 + MC 26.3 PURE 512-BIT MVEX GROUND-TRUTH PORT GATE (2026-12-04 09:42) ===
+--- CARD 0 WORKER BINARY ---
+0d2ab5f3624e9df2bcde5a222023380d  /media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/phi-vpu-worker-mc
+-rwxr-xr-x 1 lasimeri lasimeri 574112 Dec  4 08:33 /media/1TB-NVMe/Phi-Projects/Intel Phi Worldgen/offload/out/card/mc/phi-vpu-worker-mc
+--- HOST LIBPVC.SO PURE-VEX AUDIT ---
+HOST_F16C_ISA_AUDIT: vex_total=3264 vcvtps2ph=56 vcvtph2ps=178 vfma=352 vmovnt=40 vex_sse3(vlddqu=120 vhaddps=14 vmovdup=24) legacy_sse=0 -> PASS
+--- INSTALLED MOD JAR ---
+db625b63b3f2da2cc98375316604b0463760d4cb6e4ca905e084c8d369f525a4  /home/lasimeri/.minecraft/mods/phioffload-0.12.0.jar
+-rw-r--r-- 1 lasimeri lasimeri 784843 Dec  4 08:31 /home/lasimeri/.minecraft/mods/phioffload-0.12.0.jar
+--- LIVE CARD 0 4-SCENARIO LUX BENCHMARK ---
+WS_UPLOAD slot=16 gen=1 bytes=131072 huge=1 fnv1a=f78c097c3b3694fe [OK]
+WS_UPLOAD slot=17 gen=1 bytes=131072 huge=1 fnv1a=7b4b4e8bfdf431f3 [OK]
+WS_UPLOAD slot=18 gen=1 bytes=262144 huge=1 fnv1a=8947e348b98c8e05 [OK]
+WS_UPLOAD slot=19 gen=1 bytes=4096 huge=1 fnv1a=0ad6804056de8525 [OK]
+WORLD_DELTA: 720 sections (192x80x192 blocks) ingested into 269 MiB GDDR5 ring in 73.42 ms [OK]
+SCEN_LUX_DAY          (960x544->1920x1080): knc_comp=23.87 ms (41.9 FPS) | 8c_lux_prism=2.55 ms | e2e=30.16 ms (33.2 FPS) | pmu_lanes=12.86/16 [PASS]
+SCEN_LUX_SUNSET       (960x544->1920x1080): knc_comp=22.52 ms (44.4 FPS) | 8c_lux_prism=2.61 ms | e2e=28.74 ms (34.8 FPS) | pmu_lanes=12.86/16 [PASS]
+SCEN_LUX_NIGHT_AURORA (960x544->1920x1080): knc_comp=24.76 ms (40.4 FPS) | 8c_lux_prism=2.48 ms | e2e=30.81 ms (32.5 FPS) | pmu_lanes=12.97/16 [PASS]
+SCEN_LUX_END_NEBULA   (960x544->1920x1080): knc_comp=17.76 ms (56.3 FPS) | 8c_lux_prism=2.51 ms | e2e=23.86 ms (41.9 FPS) | pmu_lanes=12.86/16 [PASS]
+LUX_V12_MVEX_CARD0_GATE: ALL 4 SCENARIOS PASS!

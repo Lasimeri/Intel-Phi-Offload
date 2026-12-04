@@ -135,7 +135,8 @@ public final class MvexOverlayExtractor {
                     int mat = atlas.matIdOf(st, mc);
                     if (!atlas.isNonCube(mat)) continue;
                     int tid = atlas.tileForFace(mat, 2);
-                    int texMeta = (tid & 0xFFF) | (1 << 12); /* textured cutout quad */
+                    int waveBit = atlas.isWaving(mat) ? (1 << 13) : 0;
+                    int texMeta = (tid & 0xFFF) | (1 << 12) | waveBit; /* textured cutout + Lux waving.glsl bit */
                     float lx = (cx + dx) - obx;
                     float ly = (cy + dy) - oby;
                     float lz = (cz + dz) - obz;

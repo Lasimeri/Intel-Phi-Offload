@@ -101,11 +101,17 @@ enum gfx_op {
 #define SH_FOG             (1u << 9)
 #define SH_WEATHER         (1u << 10)
 #define SH_FOLIAGE_SSS     (1u << 11)
+#define SH_AURORA          (1u << 12)
+#define SH_STARS           (1u << 13)
+#define SH_LUX_DESAT       (1u << 14)
+#define SH_BORDER_FOG      (1u << 15)
 
 #define SH_PRESET_FAST     (SH_TEXTURES | SH_LIGHTMAP | SH_AO | SH_FOG)
 #define SH_PRESET_BALANCED (SH_TEXTURES | SH_LIGHTMAP | SH_AO | SH_SHADOWS | SH_PBR | \
-                            SH_WATER_REFL | SH_CLOUDS | SH_FOG | SH_WEATHER | SH_FOLIAGE_SSS)
-#define SH_PRESET_ULTRA    (SH_PRESET_BALANCED | SH_SOFT_SHADOWS | SH_GODRAYS)
+                            SH_WATER_REFL | SH_CLOUDS | SH_FOG | SH_WEATHER | SH_FOLIAGE_SSS | \
+                            SH_STARS | SH_LUX_DESAT | SH_BORDER_FOG)
+#define SH_PRESET_ULTRA    (SH_PRESET_BALANCED | SH_SOFT_SHADOWS | SH_GODRAYS | SH_AURORA)
+#define SH_PRESET_LUX      SH_PRESET_ULTRA
 
 /* Toroidal GDDR5 3D Chunk-Section Ring geometry (32 x 16 x 32 sections = 512 x 256 x 512 blocks!) */
 #define GFX_RING_SX        32u
@@ -131,7 +137,7 @@ struct gfx_mat_entry {
     uint32_t fallback_abgr; /* average ABGR8 color for far LOD & fallback */
     uint8_t  emit_r, emit_g, emit_b, emit_lvl; /* HDR linear emission color + strength 0..15 */
     uint8_t  rough, metal, alpha_base, anim_frames;
-    uint32_t pad;
+    uint32_t lux_id;        /* Exact Lux v1.2 block.properties class ID (10100..10402) */
 };
 _Static_assert(sizeof(struct gfx_mat_entry) == 32, "gfx_mat_entry is 32 bytes");
 
@@ -228,10 +234,11 @@ struct gfx_scene_uniforms {
     int32_t  outline_bx, outline_by, outline_bz;
     uint32_t outline_flags;      /* bit 0: active; bits 1..4: break crack stage 0..9 */
     uint32_t cam_fwd_unit[4];    /* unit forward vector (fx, fy, fz, pixel_angle_rad) float32 bits */
-    /* CL 3 (bytes 192..255): Cloud/shadow tuning + reserved */
+    /* CL 3 (bytes 192..255): Cloud/water tuning + exact Lux v1.2 / Iris environment uniforms */
     uint32_t cloud_params[4];    /* (cloud_y_min, cloud_y_max, cloud_coverage, godray_strength) */
     uint32_t water_params[4];    /* (absorb_r, absorb_g, absorb_b, ripple_amp) */
-    uint32_t pad_cl3[8];
+    uint32_t lux_params[4];      /* (time_angle [0..1], eBS [0..1], blind_factor, night_vision) float32 bits */
+    uint32_t lux_env[4];         /* [0]=nether_abgr, [1]=lux_flags(b0:water,b1:lava,b2:aurora,b3:snow), [2]=far_f32, [3]=gamma_f32 */
 };
 _Static_assert(sizeof(struct gfx_scene_uniforms) == 256, "gfx_scene_uniforms is 4 cache lines");
 
@@ -315,19 +322,49 @@ static inline uint64_t gfx_fb_bytes(uint32_t w, uint32_t h, uint32_t flags)
     return npx * 4u; /* RGBA8888 */
 }
 
-/* World ring & atmosphere module entry points */
+/* Precomputed Lux v1.2 per-frame lighting & environment constants (128 B, 64B-aligned, zero x87). */
+struct gfx_lux_env {
+    uint32_t sun_x, sun_y, sun_z, sun_vis;
+    uint32_t moon_vis, sun_h, moon_h, time_br;
+    uint32_t light_r, light_g, light_b, rain;
+    uint32_t moon_r, moon_g, moon_b, ebs;
+    uint32_t amb_up_r, amb_up_g, amb_up_b, thunder;
+    uint32_t nether_r, nether_g, nether_b, blind;
+    uint32_t far_plane, night_vis, light_dx, light_dy;
+    uint32_t light_dz, shadow_fade, lux_flags, dim_id;
+} __attribute__((aligned(64)));
+
+/* World ring & Lux v1.2 atmosphere module entry points */
 int  gfx_world_check(const struct gfx_head *h, const uint8_t *base);
 void gfx_world_delta_slice(const struct gfx_head *h, const uint8_t *base, uint8_t *out, int slice, int nslices);
 const struct gfx_world_ring *gfx_world_get(void);
 
 void gfx_sin_v(const v16f *x, v16f *out);
 void gfx_cos_v(const v16f *x, v16f *out);
+void gfx_log2_v(const v16f *x, v16f *out);
+void gfx_lux_compute_env(const struct gfx_scene_uniforms *u, struct gfx_lux_env *env);
+void gfx_lux_sky_base(const v16f *dx, const v16f *dy, const v16f *dz, const struct gfx_lux_env *env,
+                      v16f *out_r, v16f *out_g, v16f *out_b);
+void gfx_lux_ambient(const v16f *nx, const v16f *ny, const v16f *nz, const struct gfx_lux_env *env,
+                     v16f *out_r, v16f *out_g, v16f *out_b);
 void gfx_eval_sky(const v16f *dx, const v16f *dy, const v16f *dz, const struct gfx_scene_uniforms *u,
                   v16f *out_r, v16f *out_g, v16f *out_b);
+void gfx_eval_sky_lux(const v16f *dx, const v16f *dy, const v16f *dz, const v16f *dither,
+                      const struct gfx_scene_uniforms *u, const struct gfx_lux_env *env,
+                      v16f *out_r, v16f *out_g, v16f *out_b);
 void gfx_eval_clouds(const v16f *ox, const v16f *oy, const v16f *oz,
                      const v16f *dx, const v16f *dy, const v16f *dz,
                      const v16f *hit_dist, kmask is_hit, const struct gfx_scene_uniforms *u,
                      v16f *io_r, v16f *io_g, v16f *io_b);
+void gfx_eval_clouds_lux(const v16f *ox, const v16f *oy, const v16f *oz,
+                         const v16f *dx, const v16f *dy, const v16f *dz,
+                         const v16f *hit_dist, const v16f *dither, kmask is_hit,
+                         const struct gfx_scene_uniforms *u, const struct gfx_lux_env *env,
+                         v16f *io_r, v16f *io_g, v16f *io_b);
+void gfx_eval_lux_fog(const v16f *dx, const v16f *dy, const v16f *dz, const v16f *dist,
+                      const v16f *sky_r, const v16f *sky_g, const v16f *sky_b,
+                      kmask any_geo, const struct gfx_scene_uniforms *u, const struct gfx_lux_env *env,
+                      v16f *io_r, v16f *io_g, v16f *io_b);
 
 int  gfx_check(const uint8_t *base, uint64_t len, uint64_t out_bytes, uint64_t scratch_bytes, uint32_t nslices);
 void gfx_slice(void *arg, int slice, int nslices);

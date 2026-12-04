@@ -18,9 +18,12 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -62,18 +65,25 @@ public final class MvexRenderer {
     public static final int SH_FOG         = 1 << 9;
     public static final int SH_WEATHER     = 1 << 10;
     public static final int SH_FOLIAGE_SSS = 1 << 11;
+    public static final int SH_AURORA      = 1 << 12;
+    public static final int SH_STARS       = 1 << 13;
+    public static final int SH_LUX_DESAT   = 1 << 14;
+    public static final int SH_BORDER_FOG  = 1 << 15;
 
     public static final int PRESET_FAST     = SH_TEXTURES | SH_LIGHTMAP | SH_AO | SH_FOG;
     public static final int PRESET_BALANCED = SH_TEXTURES | SH_LIGHTMAP | SH_AO | SH_SHADOWS | SH_PBR
-        | SH_WATER_REFL | SH_CLOUDS | SH_FOG | SH_WEATHER | SH_FOLIAGE_SSS;
-    public static final int PRESET_ULTRA    = PRESET_BALANCED | SH_SOFT_SHADOW | SH_GODRAYS;
+        | SH_WATER_REFL | SH_CLOUDS | SH_FOG | SH_WEATHER | SH_FOLIAGE_SSS
+        | SH_STARS | SH_LUX_DESAT | SH_BORDER_FOG;
+    public static final int PRESET_ULTRA    = PRESET_BALANCED | SH_SOFT_SHADOW | SH_GODRAYS | SH_AURORA;
+    public static final int PRESET_LUX      = PRESET_ULTRA;
 
     private static volatile boolean enabled;
     private static volatile boolean activeThisFrame;
     private static volatile int scaleDiv = 2; /* 2 = 960x544->1920x1080 CAS upscale; 1 = native 1920x1072 */
-    private static volatile int shaderFlags = PRESET_BALANCED;
-    private static volatile String presetName = "balanced";
+    private static volatile int shaderFlags = PRESET_LUX;
+    private static volatile String presetName = "lux";
     private static volatile boolean bloomEnabled = true;
+    private static float smoothEyeSky = 1.0f;
 
     private static Pvc gfxCard;
     private static NativeImage fbImage;
@@ -115,8 +125,9 @@ public final class MvexRenderer {
     public static synchronized void setPreset(String name) {
         switch (name.toLowerCase(java.util.Locale.ROOT)) {
             case "fast" -> { shaderFlags = PRESET_FAST; presetName = "fast"; }
+            case "balanced" -> { shaderFlags = PRESET_BALANCED; presetName = "balanced"; }
             case "ultra" -> { shaderFlags = PRESET_ULTRA; presetName = "ultra"; }
-            default -> { shaderFlags = PRESET_BALANCED; presetName = "balanced"; }
+            default -> { shaderFlags = PRESET_LUX; presetName = "lux"; }
         }
     }
 
@@ -252,12 +263,20 @@ public final class MvexRenderer {
         long outLen = 64L + 3L * planeBytes;
         long outOff = Pvc.roundUp(reqOff + reqLen);
 
-        /* Camera basis + column-major View-Projection matrix relative to origin_b */
+        /* Camera basis + dynamic MC 26.3 FOV (options.txt = 90 deg -> tan(45)=1.0, plus sprint/underwater!) */
         Vector3fc fwd = cam.forwardVector();
         Vector3fc left = cam.leftVector();
         Vector3fc up = cam.upVector();
         float aspect = (float) tw / (float) th;
-        float tanHalfV = 0.70f;
+        double fovDeg = 70.0;
+        try {
+            fovDeg = mc.options.fov().get().doubleValue();
+        } catch (RuntimeException ignored) {}
+        if (mc.player != null && mc.player.isSprinting()) {
+            fovDeg *= 1.07;
+        }
+        fovDeg = Math.max(30.0, Math.min(115.0, fovDeg));
+        float tanHalfV = (float) Math.tan(Math.toRadians(fovDeg * 0.5));
         float tanHalfH = tanHalfV * aspect;
 
         float rx = -left.x(), ry = -left.y(), rz = -left.z();
@@ -328,51 +347,66 @@ public final class MvexRenderer {
         win.set(JAVA_INT, uOff + 56, (int) ov.partsOff());
         win.set(JAVA_INT, uOff + 60, ov.nParts());
 
-        /* Real Minecraft day-night solar elevation & color */
+        /* Exact Iris + Lux_v1.2 sunPathRotation = -40.0 deg celestial vector! */
         long dayTicks = level.getOverworldClockTime() % 24000L;
-        double sunAngle = ((double) dayTicks / 24000.0) * Math.PI * 2.0;
-        float sx = (float) (Math.cos(sunAngle) * 0.92);
-        float sy = (float) Math.sin(sunAngle);
-        float sz = 0.39f;
+        if (dayTicks < 0L) dayTicks += 24000L;
+        double timeAngle = (double) dayTicks / 24000.0;
+        double ang = timeAngle - 0.25;
+        ang = ang - Math.floor(ang);
+        ang = (ang + (Math.cos(ang * Math.PI) * -0.5 + 0.5 - ang) / 3.0) * (Math.PI * 2.0);
+        double rotRad = Math.toRadians(-40.0);
+        double rotCos = Math.cos(rotRad);
+        double rotSinNeg = -Math.sin(rotRad);
+        float sx = (float) (-Math.sin(ang));
+        float sy = (float) (Math.cos(ang) * rotCos);
+        float sz = (float) (Math.cos(ang) * rotSinNeg);
         float sLen = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
-        sx /= sLen; sy /= sLen; sz /= sLen;
-        float dayF = Math.max(0.0f, Math.min(1.0f, (sy + 0.12f) * 2.2f));
-        float sunset = Math.max(0.0f, 1.0f - Math.abs(sy) * 4.5f);
-
-        float sr = 1.05f + sunset * 0.45f;
-        float sg = 0.98f - sunset * 0.35f;
-        float sb = 0.88f - sunset * 0.58f;
-        float zr = 0.09f * dayF + 0.008f;
-        float zg = 0.28f * dayF + 0.012f;
-        float zb = 0.82f * dayF + 0.035f;
-        float hr = (0.48f + sunset * 0.55f) * dayF + 0.015f;
-        float hg = (0.64f - sunset * 0.12f) * dayF + 0.020f;
-        float hb = (0.94f - sunset * 0.48f) * dayF + 0.045f;
+        if (sLen > 1e-5f) { sx /= sLen; sy /= sLen; sz /= sLen; }
+        float dayF = Math.max(0.0f, Math.min(1.0f, (sy + 0.05f) * 10.0f));
         float worldSec = (float) ((System.nanoTime() - START_NS) * 1e-9);
 
         win.set(JAVA_FLOAT, uOff + 64, sx);
         win.set(JAVA_FLOAT, uOff + 68, sy);
         win.set(JAVA_FLOAT, uOff + 72, sz);
         win.set(JAVA_FLOAT, uOff + 76, sy);
-        win.set(JAVA_FLOAT, uOff + 80, sr);
-        win.set(JAVA_FLOAT, uOff + 84, sg);
-        win.set(JAVA_FLOAT, uOff + 88, sb);
+        win.set(JAVA_FLOAT, uOff + 80, 1.0f);
+        win.set(JAVA_FLOAT, uOff + 84, 0.96f);
+        win.set(JAVA_FLOAT, uOff + 88, 0.90f);
         win.set(JAVA_FLOAT, uOff + 92, dayF);
-        win.set(JAVA_FLOAT, uOff + 96, zr);
-        win.set(JAVA_FLOAT, uOff + 100, zg);
-        win.set(JAVA_FLOAT, uOff + 104, zb);
+        win.set(JAVA_FLOAT, uOff + 96, 0.1417f);
+        win.set(JAVA_FLOAT, uOff + 100, 0.3937f);
+        win.set(JAVA_FLOAT, uOff + 104, 0.7443f);
         win.set(JAVA_FLOAT, uOff + 108, 1.0f / (float) Math.max(64, maxDist));
-        win.set(JAVA_FLOAT, uOff + 112, hr);
-        win.set(JAVA_FLOAT, uOff + 116, hg);
-        win.set(JAVA_FLOAT, uOff + 120, hb);
+        win.set(JAVA_FLOAT, uOff + 112, 0.2784f);
+        win.set(JAVA_FLOAT, uOff + 116, 0.5765f);
+        win.set(JAVA_FLOAT, uOff + 120, 0.8588f);
         win.set(JAVA_FLOAT, uOff + 124, worldSec);
 
-        /* Weather, underwater camera detection & dynamic held-torch light */
+        /* Weather, exact eyeBrightnessSmooth (eBS), isEyeInWater (0/1/2), MobEffects & Nether 5-biome color */
         float rain = level.getRainLevel(1.0f);
         float thunder = level.getThunderLevel(1.0f);
-        FluidState camFluid = level.getFluidState(BlockPos.containing(pos.x, pos.y, pos.z));
-        float underwater = camFluid.isEmpty() ? 0.0f : 1.0f;
+        BlockPos camBp = BlockPos.containing(pos.x, pos.y, pos.z);
+        FluidState camFluid = level.getFluidState(camBp);
+        boolean inLava = camFluid.is(Fluids.LAVA) || camFluid.is(Fluids.FLOWING_LAVA);
+        boolean inWater = !camFluid.isEmpty() && !inLava;
+        float underwater = inWater ? 1.0f : 0.0f;
         float heldLight = computeHeldLight(mc.player);
+
+        float targetSky = Math.max(0.0f, Math.min(1.0f, level.getBrightness(LightLayer.SKY, camBp) / 15.0f));
+        smoothEyeSky = smoothEyeSky * 0.92f + targetSky * 0.08f;
+
+        float blindFactor = 0.0f;
+        float nightVision = 0.0f;
+        if (mc.player != null) {
+            if (mc.player.hasEffect(MobEffects.BLINDNESS) || mc.player.hasEffect(MobEffects.DARKNESS)) blindFactor = 0.85f;
+            if (mc.player.hasEffect(MobEffects.NIGHT_VISION)) nightVision = 1.0f;
+        }
+        int netherAbgr = netherBiomeColorAbgr(level, camBp);
+        int luxFlags = (inWater ? 1 : 0) | (inLava ? 2 : 0) | 4; /* bit 2: AURORA_ALLOWED */
+        float gammaOpt = 1.0f;
+        try {
+            gammaOpt = mc.options.gamma().get().floatValue();
+        } catch (RuntimeException ignored) {}
 
         win.set(JAVA_FLOAT, uOff + 128, rain);
         win.set(JAVA_FLOAT, uOff + 132, thunder);
@@ -398,15 +432,23 @@ public final class MvexRenderer {
         win.set(JAVA_FLOAT, uOff + 184, fwd.z());
         win.set(JAVA_FLOAT, uOff + 188, (2.0f * tanHalfV) / (float) rh);
 
-        /* Cloud slab + Beer-Lambert water absorption + ripple amplitude */
+        /* CL 3: Lux Clouds + Water + Exact Lux/Iris Environment Uniforms (uOff + 192..255) */
         win.set(JAVA_FLOAT, uOff + 192, 192.0f);
-        win.set(JAVA_FLOAT, uOff + 196, 212.0f);
-        win.set(JAVA_FLOAT, uOff + 200, 0.56f);
-        win.set(JAVA_FLOAT, uOff + 204, 0.28f);
-        win.set(JAVA_FLOAT, uOff + 208, 0.26f); /* absorb R */
-        win.set(JAVA_FLOAT, uOff + 212, 0.11f); /* absorb G */
-        win.set(JAVA_FLOAT, uOff + 216, 0.055f); /* absorb B */
-        win.set(JAVA_FLOAT, uOff + 220, 0.045f); /* ripple amplitude */
+        win.set(JAVA_FLOAT, uOff + 196, 214.0f);
+        win.set(JAVA_FLOAT, uOff + 200, 0.54f);
+        win.set(JAVA_FLOAT, uOff + 204, 0.75f); /* Lux VOLUMETRIC_FOG_STRENGTH */
+        win.set(JAVA_FLOAT, uOff + 208, 0.26f);
+        win.set(JAVA_FLOAT, uOff + 212, 0.11f);
+        win.set(JAVA_FLOAT, uOff + 216, 0.055f);
+        win.set(JAVA_FLOAT, uOff + 220, 0.045f);
+        win.set(JAVA_FLOAT, uOff + 224, (float) timeAngle);
+        win.set(JAVA_FLOAT, uOff + 228, smoothEyeSky);
+        win.set(JAVA_FLOAT, uOff + 232, blindFactor);
+        win.set(JAVA_FLOAT, uOff + 236, nightVision);
+        win.set(JAVA_INT,   uOff + 240, netherAbgr);
+        win.set(JAVA_INT,   uOff + 244, luxFlags);
+        win.set(JAVA_FLOAT, uOff + 248, (float) maxDist);
+        win.set(JAVA_FLOAT, uOff + 252, gammaOpt);
 
         /* worker.S .Lreq_gfx: n=scratchBytes (>0), in_off=outLen, out_off=outOff, aux_off=reqOff, aux_len=reqLen */
         long scratchBytes = 4096L + (long) ov.nQuads() * 128L + (long) ov.nParts() * 32L;
@@ -417,15 +459,15 @@ public final class MvexRenderer {
                 + " knc=" + rw + "x" + rh + " quads=" + ov.nQuads() + " parts=" + ov.nParts());
         }
 
-        /* Stage 6: 8-Physical-Core Pure-VEX Post-Processor (Bloom + Auto-Exposure + CAS + ACES + sRGB + 2x Upscale) */
+        /* Stage 6: 8-Physical-Core Pure-VEX Lux_v1.2 Post-Processor (Bloom + Auto-Exposure + TonemapPrism2024 + Vignette + IEC sRGB + ColorGrade + Sharpen2 + 2x Upscale) */
         long tPost0 = System.nanoTime();
         MemorySegment srcR = win.asSlice(outOff + 64L, planeBytes);
         MemorySegment srcG = win.asSlice(outOff + 64L + planeBytes, planeBytes);
         MemorySegment srcB = win.asSlice(outOff + 64L + 2L * planeBytes, planeBytes);
-        float bloomStr = bloomEnabled ? 0.34f : 0.0f;
-        float sharpStr = (effScale >= 2) ? 0.42f : 0.22f;
+        float bloomStr = bloomEnabled ? 0.28f : 0.0f;
+        float sharpStr = (effScale >= 2) ? 0.50f : 0.35f;
         gfxCard.hdrF16Post(fbImage.getPointer(), srcR, srcG, srcB, rw, rh, tw, th,
-            0.0f, bloomStr, sharpStr, true);
+            0.0f, bloomStr, sharpStr, 2);
         long tPost1 = System.nanoTime();
 
         /* Single 2D blit onto MainRenderTarget (zero GPU 3D passes!) */
@@ -447,6 +489,21 @@ public final class MvexRenderer {
         }
         activeThisFrame = true;
         return true;
+    }
+
+    /** Exact Lux_v1.2 lib/color/netherColor.glsl 5-biome packed 0xFFBBGGRR color. */
+    private static int netherBiomeColorAbgr(ClientLevel level, BlockPos pos) {
+        try {
+            var keyOpt = level.getBiome(pos).unwrapKey();
+            if (keyOpt.isPresent()) {
+                String p = keyOpt.get().identifier().getPath();
+                if (p.contains("soul_sand")) return 0xFFBF9966; /* (102, 153, 191) */
+                if (p.contains("crimson"))   return 0xFF232DF5; /* (245,  45,  35) */
+                if (p.contains("warped"))    return 0xFFAFBE23; /* ( 35, 190, 175) */
+                if (p.contains("basalt"))    return 0xFFAA9696; /* (150, 150, 170) */
+            }
+        } catch (RuntimeException ignored) {}
+        return 0xFF0C3CFF; /* Nether Wastes (255, 60, 12) */
     }
 
     private static float computeHeldLight(LocalPlayer p) {

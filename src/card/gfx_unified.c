@@ -22,6 +22,35 @@
 static inline v16f gfx_sin_f(v16f x) { v16f o; gfx_sin_v(&x, &o); return o; }
 static inline v16f gfx_cos_f(v16f x) { v16f o; gfx_cos_v(&x, &o); return o; }
 
+static inline v16f u_exp_f(v16f x)
+{
+    static const float K_LOG2E = 1.44269504089f, K_MIN = -80.0f, K_MAX = 80.0f;
+    return exp2_f(maxnum_f(bc_f(&K_MIN), minnum_f(bc_f(&K_MAX), x * bc_f(&K_LOG2E))));
+}
+
+static inline v16f u_sqrt_f(v16f x)
+{
+    static const float K0 = 0.0f, KEPS = 1e-12f;
+    return sel_f(k_lt_f(bc_f(&K0), x), x * rsqrt23_f(maxnum_f(x, bc_f(&KEPS))), bc_f(&K0));
+}
+
+static inline v16f u_smooth3(v16f x)
+{
+    static const float K0 = 0.0f, K1 = 1.0f, K2 = 2.0f, K3 = 3.0f;
+    x = maxnum_f(bc_f(&K0), minnum_f(bc_f(&K1), x));
+    return x * x * fmadd_hw_f(x, -bc_f(&K2), bc_f(&K3));
+}
+
+/* Exact Lux InterleavedGradientNoise(px, py) (lib/util/dither.glsl) in pure 512-bit MVEX */
+static inline v16f u_ign_dither(v16f px, v16f py)
+{
+    static const float KM0 = 0.06711056f, KM1 = 0.00583715f, KM2 = 52.9829189f;
+    const v16f x = fmadd_hw_f(px, bc_f(&KM0), py * bc_f(&KM1));
+    const v16f fx = x - floor_f(x);
+    const v16f y = fx * bc_f(&KM2);
+    return y - floor_f(y);
+}
+
 static inline v16f u_bc_bits(const uint32_t *p) { return (v16f)bc_i((const int32_t *)p); }
 
 static inline v16f u_abs_f(v16f x)
@@ -276,13 +305,27 @@ static void project_overlays(const struct gfx_head *h, const struct gfx_scene_un
 
         const uint32_t nq = u->n_quads;
         const uint32_t nblk = (nq + 15u) >> 4;
+        static const int32_t K_WAVE_BIT = (1 << 13);
+        static const float K_WAMP = 0.065f, K_WFX = 0.70f, K_WFZ = 0.55f, K_WFT = 2.20f;
+        const v16f wtime_q = u_bc_bits(&u->sky_horizon[3]);
+        const v16f wobx = __builtin_convertvector(bc_i(&u->origin_bx), v16f);
+        const v16f wobz = __builtin_convertvector(bc_i(&u->origin_bz), v16f);
         for (uint32_t b = (uint32_t)slice; b < nblk; b += (uint32_t)nslices) {
             const uint32_t base_q = b << 4;
+            const v16i tmeta = *(const v16i *)(qtex + base_q);
+            const kmask is_wave = k_lt_i(bc_i(&K1) - bc_i(&K1), tmeta & bc_i(&K_WAVE_BIT));
             v16f sx[4], sy[4], cw[4];
             for (int c = 0; c < 4; c++) {
-                const v16f x = ld_f16(pxs[c] + base_q);
+                v16f x = ld_f16(pxs[c] + base_q);
                 const v16f y = ld_f16(pys[c] + base_q);
-                const v16f z = ld_f16(pzs[c] + base_q);
+                v16f z = ld_f16(pzs[c] + base_q);
+                /* Exact Lux waving.glsl displacement on top vertices (c >= 2) of foliage/crops/fire! */
+                if (c >= 2 && k_any(is_wave)) {
+                    const v16f ph = fmadd_hw_f(x + wobx, bc_f(&K_WFX),
+                                    fmadd_hw_f(z + wobz, bc_f(&K_WFZ), wtime_q * bc_f(&K_WFT)));
+                    x = sel_f(is_wave, fmadd_hw_f(gfx_sin_f(ph), bc_f(&K_WAMP), x), x);
+                    z = sel_f(is_wave, fmadd_hw_f(gfx_cos_f(ph), bc_f(&K_WAMP), z), z);
+                }
                 const v16f cx = fmadd_hw_f(x, m00, fmadd_hw_f(y, m01, fmadd_hw_f(z, m02, m03)));
                 const v16f cy = fmadd_hw_f(x, m10, fmadd_hw_f(y, m11, fmadd_hw_f(z, m12, m13)));
                 cw[c] = fmadd_hw_f(x, m30, fmadd_hw_f(y, m31, fmadd_hw_f(z, m32, m33)));
@@ -497,12 +540,17 @@ void gfx_unified_slice(const struct gfx_head *h, const uint8_t *base, uint8_t *o
     const v16f ux = u_bc_bits(&h->cam_up[0]), uy = u_bc_bits(&h->cam_up[1]), uz = u_bc_bits(&h->cam_up[2]);
     const v16f ufx = u_bc_bits(&u->cam_fwd_unit[0]), ufy = u_bc_bits(&u->cam_fwd_unit[1]), ufz = u_bc_bits(&u->cam_fwd_unit[2]);
 
-    const v16f sun_x = u_bc_bits(&u->sun_dir[0]), sun_y = u_bc_bits(&u->sun_dir[1]), sun_z = u_bc_bits(&u->sun_dir[2]);
-    const v16f sun_r = u_bc_bits(&u->sun_col[0]), sun_g = u_bc_bits(&u->sun_col[1]), sun_b = u_bc_bits(&u->sun_col[2]);
-    const v16f day_f = u_bc_bits(&u->sun_col[3]);
-    const v16f fog_inv = u_bc_bits(&u->sky_zenith[3]);
-    const v16f wtime = u_bc_bits(&u->sky_horizon[3]);
-    const v16f rain_f = u_bc_bits(&u->weather[0]);
+    /* Precompute exact Lux_v1.2 lighting & environment vectors ONCE per slice (L1d hot, zero x87!) */
+    struct gfx_lux_env lux_env;
+    gfx_lux_compute_env(u, &lux_env);
+
+    const v16f ldx_env = u_bc_bits(&lux_env.light_dx), ldy_env = u_bc_bits(&lux_env.light_dy), ldz_env = u_bc_bits(&lux_env.light_dz);
+    const v16f light_r = u_bc_bits(&lux_env.light_r), light_g = u_bc_bits(&lux_env.light_g), light_b = u_bc_bits(&lux_env.light_b);
+    const v16f sun_vis = u_bc_bits(&lux_env.sun_vis), time_br = u_bc_bits(&lux_env.time_br);
+    const v16f ebs_f   = u_bc_bits(&lux_env.ebs), sh_fade_f = u_bc_bits(&lux_env.shadow_fade);
+    const v16f nvis_f  = u_bc_bits(&lux_env.night_vis);
+    const v16f wtime   = u_bc_bits(&u->sky_horizon[3]);
+    const v16f rain_f  = u_bc_bits(&lux_env.rain);
     const v16f underwater_f = u_bc_bits(&u->weather[2]);
     const v16f held_light_f = u_bc_bits(&u->weather[3]);
 
@@ -545,9 +593,14 @@ void gfx_unified_slice(const struct gfx_head *h, const uint8_t *base, uint8_t *o
             static const float K_COS_MIN = 0.1f;
             const v16f cos_fwd = maxnum_f(bc_f(&K_COS_MIN), fmadd_hw_f(dx, ufx, fmadd_hw_f(dy, ufy, dz * ufz)));
 
-            /* Evaluate analytical Rayleigh/Mie sky + sun/moon/stars first (used for both miss & fog!) */
+            /* Exact Lux InterleavedGradientNoise dither per pixel for clouds, aurora, shadows & volumetric shafts */
+            const v16f px_f = __builtin_convertvector(vpx_i, v16f);
+            const v16f py_f = __builtin_convertvector(bc_i(&py_i), v16f);
+            const v16f dither = u_ign_dither(px_f, py_f);
+
+            /* Evaluate exact Lux_v1.2 sky + RoundSunMoon + Planck Stars + Shooting Stars + 8-Sample Aurora + End Nebula */
             v16f sky_r, sky_g, sky_b;
-            gfx_eval_sky(&dx, &dy, &dz, u, &sky_r, &sky_g, &sky_b);
+            gfx_eval_sky_lux(&dx, &dy, &dz, &dither, u, &lux_env, &sky_r, &sky_g, &sky_b);
 
             v16i mx = obx, my = oby, mz = obz;
             const kmask px_pos = k_le_f(vz0, dx), py_pos = k_le_f(vz0, dy), pz_pos = k_le_f(vz0, dz);
@@ -849,7 +902,6 @@ void gfx_unified_slice(const struct gfx_head *h, const uint8_t *base, uint8_t *o
                 /* Real MC 0..15 Sky Light + Block Light (single vpermd LUT lookup!) */
                 const v16i blk_l = (hit_vox >> 12) & vi15;
                 const v16i sky_l = (hit_vox >> 16) & vi15;
-                const v16f f_blk = (sh & SH_LIGHTMAP) ? perm_f(blk_l, vlight_lut) : vz0;
                 const v16f f_sky = (sh & SH_LIGHTMAP) ? perm_f(sky_l, vlight_lut) : vone;
 
                 /* Dynamic rain wetness: exposed surfaces become glossy in rain! */
@@ -884,20 +936,21 @@ void gfx_unified_slice(const struct gfx_head *h, const uint8_t *base, uint8_t *o
                     }
                 }
 
-                /* Direct Sun / Moon lighting + 16-ray lockstep Shadow DDA (k-mask compacted!) */
-                const kmask is_night = k_lt_f(sun_y, vz0);
-                const v16f ldx = sel_f(is_night, -sun_x, sun_x);
-                const v16f ldy = sel_f(is_night, -sun_y, sun_y);
-                const v16f ldz = sel_f(is_night, -sun_z, sun_z);
-                const v16f ndotl = maxnum_f(vz0, fmadd_hw_f(nx, ldx, fmadd_hw_f(ny, ldy, nz * ldz)));
+                /* Exact Lux_v1.2 Forward Lighting (lib/lighting/forwardLighting.glsl) + Shadow DDA */
+                const v16f ldx = ldx_env, ldy = ldy_env, ldz = ldz_env;
+                const v16f ndotl_raw = maxnum_f(vz0, fmadd_hw_f(nx, ldx, fmadd_hw_f(ny, ldy, nz * ldz)));
+
+                static const int32_t KSSS = MAT_F_FOLIAGE_SSS;
+                const kmask is_foliage_m = mat_u32 ? k_and(is_hit, k_lt_i(vi0, mflg & bc_i(&KSSS))) : k_zero();
+                const v16f foliage_f = sel_f(is_foliage_m, vone, vz0);
 
                 v16f shadow_vis = vone;
                 if ((sh & SH_SHADOWS) && ring && u->dimension_id == 0u) {
                     static const float K_NDL_MIN = 0.02f;
-                    const kmask want_sh = k_and(k_and(is_hit, k_lt_f(bc_f(&K_NDL_MIN), ndotl)),
+                    const kmask want_sh = k_and(k_and(is_hit, k_or(is_foliage_m, k_lt_f(bc_f(&K_NDL_MIN), ndotl_raw))),
                                                 k_lt_i(vi0, sky_l));
                     if (k_any(want_sh)) {
-                        /* Optional 4x4 Bayer cone jitter for soft penumbra (SH_SOFT_SHADOWS) */
+                        /* Optional dithered cone jitter for Lux soft penumbra (SH_SOFT_SHADOWS) */
                         v16f sdx = ldx, sdy = ldy, sdz = ldz;
                         if (sh & SH_SOFT_SHADOWS) {
                             static const float K_JIT = 0.032f;
@@ -958,79 +1011,121 @@ void gfx_unified_slice(const struct gfx_head *h, const uint8_t *base, uint8_t *o
                     }
                 }
 
-                /* Combine Direct Sun/Moon + Sky Ambient + Warm Torch Block Light + Dynamic Held-Torch Light */
-                static const float K_SUN_G = 1.65f, K_AMB_G = 0.34f, K_NITE_G = 0.22f;
-                static const float K_BR = 1.25f, K_BG = 0.86f, K_BB = 0.46f;
-                static const float K_HELD_ATT = 0.045f, K_OV_SH = 0.78f;
+                /* Exact Lux forwardLighting.glsl equations:
+                 *   fullShadow = max(0, shadow * (NdotL * (1 - foliage) + foliage))
+                 *   quarterNdotU = clamp(ny * 0.25 + 0.75, 0.5, 1.0)
+                 *   sceneLighting = (fullShadow*(1-0.95*rain)*shadowFade*lightCol + ambientCol) * (4 - 3*eBS) * lm.y^2 */
+                static const float K_025 = 0.25f, K_075 = 0.75f, K_095 = 0.95f, K_3 = 3.0f;
+                static const float K_14 = 14.0f, K_7 = 7.0f, K_15 = 1.5f, K_INV15 = 1.0f / 15.0f;
+                static const float K_BLR = 1.0000f, K_BLG = 0.6650f, K_BLB = 0.3940f; /* ((255,208,160)/255)^2 */
+                static const float K_EM65 = 6.5f, K_MINL = 0.06f, K_NV35 = 0.35f, K_HELD_ATT = 0.045f;
+                static const float K_NETH_S = 0.14f, K_END_A = 0.08f, K_END_D = 0.35f;
+                static const float K_ER = 0.221453f, K_EG = 0.166340f, K_EB = 1.000000f;
 
-                static const float K_NR = 0.45f, K_NG = 0.55f, K_NB = 0.85f;
-                static const float K_H25 = 0.25f, K_H75 = 0.75f, K_A08 = 0.08f, K_A10 = 0.10f, K_A16 = 0.16f;
-                const v16f clear_sun = vone - rain_f * bc_f(&K_OV_SH);
-                const v16f dir_w = ndotl * shadow_vis * clear_sun * sel_f(is_night, bc_f(&K_NITE_G), bc_f(&K_SUN_G) * day_f);
-                const v16f dir_r = dir_w * sel_f(is_night, bc_f(&K_NR), sun_r);
-                const v16f dir_g = dir_w * sel_f(is_night, bc_f(&K_NG), sun_g);
-                const v16f dir_b = dir_w * sel_f(is_night, bc_f(&K_NB), sun_b);
+                const v16f full_sh = maxnum_f(vz0, shadow_vis * fmadd_hw_f(ndotl_raw, vone - foliage_f, foliage_f));
+                const v16f q_ndotu = maxnum_f(vhalf, minnum_f(vone, fmadd_hw_f(ny, bc_f(&K_025), bc_f(&K_075))));
+                const v16f lm_y = (sh & SH_LIGHTMAP) ? (__builtin_convertvector(sky_l, v16f) * bc_f(&K_INV15)) : vone;
+                const v16f lm_x_base = (sh & SH_LIGHTMAP) ? (__builtin_convertvector(blk_l, v16f) * bc_f(&K_INV15)) : vz0;
 
-                /* Hemisphere sky ambient modulated by MC sky light & AO */
-                const v16f hemi = fmadd_hw_f(ny, bc_f(&K_H25), bc_f(&K_H75)) * f_sky * ao * bc_f(&K_AMB_G);
-                const v16f amb_r = hemi * fmadd_hw_f(day_f, u_bc_bits(&u->sky_horizon[0]), bc_f(&K_A08));
-                const v16f amb_g = hemi * fmadd_hw_f(day_f, u_bc_bits(&u->sky_horizon[1]), bc_f(&K_A10));
-                const v16f amb_b = hemi * fmadd_hw_f(day_f, u_bc_bits(&u->sky_horizon[2]), bc_f(&K_A16));
+                v16f sc_r, sc_g, sc_b;
+                const v16f dir_clear = full_sh * (vone - rain_f * bc_f(&K_095)) * sh_fade_f;
+                if (u->dimension_id == 0u) {
+                    v16f amb_r, amb_g, amb_b;
+                    gfx_lux_ambient(&nx, &ny, &nz, &lux_env, &amb_r, &amb_g, &amb_b);
+                    const v16f ebs_gain = fmadd_hw_f(ebs_f, -bc_f(&K_3), vfour) * (lm_y * lm_y);
+                    sc_r = fmadd_hw_f(dir_clear, light_r, amb_r) * ebs_gain;
+                    sc_g = fmadd_hw_f(dir_clear, light_g, amb_g) * ebs_gain;
+                    sc_b = fmadd_hw_f(dir_clear, light_b, amb_b) * ebs_gain;
 
-                /* Warm MC block light + dynamic player held-torch light */
+                    /* Exact Lux foliage subsurface: exp(14*(VdotL - 1)) * 7 * (1 - rain) */
+                    if ((sh & SH_FOLIAGE_SSS) && k_any(is_foliage_m)) {
+                        const v16f vdotl = maxnum_f(vz0, minnum_f(vone, fmadd_hw_f(dx, ldx, fmadd_hw_f(dy, ldy, dz * ldz))));
+                        const v16f sss = u_exp_f(bc_f(&K_14) * (vdotl - vone)) * bc_f(&K_7) * (vone - rain_f);
+                        const v16f sss_m = sel_f(is_foliage_m, fmadd_hw_f(u_smooth3(full_sh), sss, vone), vone);
+                        sc_r = sc_r * sss_m;
+                        sc_g = sc_g * sss_m;
+                        sc_b = sc_b * sss_m;
+                    }
+                } else if (u->dimension_id == 1u) {
+                    sc_r = u_bc_bits(&lux_env.nether_r) * bc_f(&K_NETH_S);
+                    sc_g = u_bc_bits(&lux_env.nether_g) * bc_f(&K_NETH_S);
+                    sc_b = u_bc_bits(&lux_env.nether_b) * bc_f(&K_NETH_S);
+                } else {
+                    const v16f ef = fmadd_hw_f(full_sh, bc_f(&K_END_D), bc_f(&K_END_A));
+                    sc_r = bc_f(&K_ER) * ef;
+                    sc_g = bc_f(&K_EG) * ef;
+                    sc_b = bc_f(&K_EB) * ef;
+                }
+
+                /* Exact Lux Blocklight: newLm = lm.x^10 * 1.5 + lm.x^2; blockLighting = blocklightCol * newLm^2 */
                 const v16f held_att = held_light_f * rcp23_f(fmadd_hw_f(hit_t * hit_t, bc_f(&K_HELD_ATT), vone));
-                const v16f blk_tot = (f_blk + held_att) * ao;
-                const v16f bl_r = blk_tot * bc_f(&K_BR);
-                const v16f bl_g = blk_tot * bc_f(&K_BG);
-                const v16f bl_b = blk_tot * bc_f(&K_BB);
+                const v16f lm_x = minnum_f(vone, lm_x_base + held_att);
+                const v16f lx2 = lm_x * lm_x;
+                const v16f lx4 = lx2 * lx2;
+                const v16f lx10 = lx4 * lx4 * lx2;
+                const v16f new_lm = fmadd_hw_f(lx10, bc_f(&K_15), lx2);
+                const v16f blk_sq = new_lm * new_lm;
+                const v16f bl_r = blk_sq * bc_f(&K_BLR);
+                const v16f bl_g = blk_sq * bc_f(&K_BLG);
+                const v16f bl_b = blk_sq * bc_f(&K_BLB);
 
-                v16f lit_r = alb_r * (dir_r + amb_r + bl_r);
-                v16f lit_g = alb_g * (dir_g + amb_g + bl_g);
-                v16f lit_b = alb_b * (dir_b + amb_b + bl_b);
+                /* Exact Lux Minlight + NightVision */
+                const v16f min_l = fmadd_hw_f(vone - ebs_f, bc_f(&K_MINL), nvis_f * bc_f(&K_NV35));
 
-                /* Backlit Foliage Subsurface Scattering (SH_FOLIAGE_SSS) */
-                if ((sh & SH_FOLIAGE_SSS) && mat_u32) {
-                    static const int32_t KSSS = MAT_F_FOLIAGE_SSS;
-                    const kmask is_sss = k_and(is_hit, k_lt_i(vi0, mflg & bc_i(&KSSS)));
-                    if (k_any(is_sss)) {
-                        static const float K_SSS_G = 0.65f;
-                        const v16f vdotl = maxnum_f(vz0, fmadd_hw_f(dx, ldx, fmadd_hw_f(dy, ldy, dz * ldz)));
-                        const v16f sss = vdotl * vdotl * vdotl * f_sky * clear_sun * day_f * bc_f(&K_SSS_G);
-                        lit_r = sel_f(is_sss, fmadd_hw_f(alb_r * sun_r, sss, lit_r), lit_r);
-                        lit_g = sel_f(is_sss, fmadd_hw_f(alb_g * sun_g, sss, lit_g), lit_g);
-                        lit_b = sel_f(is_sss, fmadd_hw_f(alb_b * sun_b, sss, lit_b), lit_b);
+                /* Exact Lux Emissive: emissive * 6.5 / quarterNdotU (tinted by material emission color) */
+                v16f em_r = vz0, em_g = vz0, em_b = vz0;
+                kmask is_em_m = k_zero();
+                if (mat_u32) {
+                    static const int32_t KEM = MAT_F_EMISSIVE | MAT_F_LAVA;
+                    is_em_m = k_and(is_hit, k_lt_i(vi0, mflg & bc_i(&KEM)));
+                    if (k_any(is_em_m)) {
+                        const v16f elvl = __builtin_convertvector((m_emit >> 24) & vff, v16f) * bc_f(&K_INV15);
+                        const v16f egain = elvl * bc_f(&K_EM65) * rcp23_f(q_ndotu);
+                        em_r = sel_f(is_em_m, __builtin_convertvector(m_emit & vff, v16f) * vinv255 * egain, vz0);
+                        em_g = sel_f(is_em_m, __builtin_convertvector((m_emit >> 8) & vff, v16f) * vinv255 * egain, vz0);
+                        em_b = sel_f(is_em_m, __builtin_convertvector((m_emit >> 16) & vff, v16f) * vinv255 * egain, vz0);
                     }
                 }
 
-                /* Cook-Torrance GGX PBR Specular Highlight (SH_PBR) */
+                /* Modulate by Lux directional quarterNdotU and AO */
+                const v16f ao_mod = q_ndotu * ao;
+                v16f lit_r = alb_r * (sc_r + bl_r + em_r + min_l) * ao_mod;
+                v16f lit_g = alb_g * (sc_g + bl_g + em_g + min_l) * ao_mod;
+                v16f lit_b = alb_b * (sc_b + bl_b + em_b + min_l) * ao_mod;
+
+                /* Exact Lux Night/Cave Cool Desaturation (DESATURATION in forwardLighting.glsl) */
+                if ((sh & SH_LUX_DESAT) && u->dimension_id == 0u) {
+                    static const float K_LR = 0.2125f, K_LG = 0.7154f, K_LB = 0.0721f;
+                    static const float K_DNR = 0.48f, K_DNG = 0.92f, K_DNB = 1.25f, K_DSTR = 0.58f;
+                    const v16f day_vis_s = u_sqrt_f(dir_clear) * lm_y * sun_vis;
+                    const v16f bright_w  = maxnum_f(day_vis_s, new_lm);
+                    const v16f desat_f   = sel_f(is_em_m, vz0, maxnum_f(vz0, vone - bright_w) * bc_f(&K_DSTR));
+                    const v16f llum = fmadd_hw_f(lit_r, bc_f(&K_LR), fmadd_hw_f(lit_g, bc_f(&K_LG), lit_b * bc_f(&K_LB)));
+                    const v16f inv_d = vone - desat_f;
+                    lit_r = fmadd_hw_f(inv_d, lit_r, desat_f * llum * bc_f(&K_DNR));
+                    lit_g = fmadd_hw_f(inv_d, lit_g, desat_f * llum * bc_f(&K_DNG));
+                    lit_b = fmadd_hw_f(inv_d, lit_b, desat_f * llum * bc_f(&K_DNB));
+                }
+
+                /* Exact Lux GGX Specular + Metallic Ore 10402 + Rain Wetness (lib/surface/ggx.glsl) */
                 if (sh & SH_PBR) {
+                    static const int32_t KSPEC = MAT_F_SPECULAR;
+                    const kmask is_met = mat_u32 ? k_and(is_hit, k_lt_i(vi0, mflg & bc_i(&KSPEC))) : k_zero();
                     const v16f hx_v = ldx - dx, hy_v = ldy - dy, hz_v = ldz - dz;
                     const v16f hil = rsqrt23_f(fmadd_hw_f(hx_v, hx_v, fmadd_hw_f(hy_v, hy_v, hz_v * hz_v + veps)));
                     const v16f ndoth = maxnum_f(vz0, fmadd_hw_f(nx, hx_v * hil, fmadd_hw_f(ny, hy_v * hil, nz * hz_v * hil)));
                     const v16f a2 = rough * rough;
                     const v16f d_den = fmadd_hw_f(ndoth * ndoth, a2 - vone, vone);
-                    static const float K_GGX_E = 0.008f, K_SMAX = 2.5f, K_F04 = 0.04f, K_SP35 = 0.35f, K_WT28 = 0.28f;
+                    static const float K_GGX_E = 0.008f, K_SMAX = 2.8f, K_F04 = 0.04f, K_SP35 = 0.35f, K_WT28 = 0.30f, K_MET6 = 0.55f;
                     const v16f ggx = a2 * rcp23_f(d_den * d_den + bc_f(&K_GGX_E));
-                    const v16f spec_s = minnum_f(bc_f(&K_SMAX), ggx * (bc_f(&K_F04) + pbr_spec * bc_f(&K_SP35) + wetness * bc_f(&K_WT28))) * dir_w;
-                    lit_r = fmadd_hw_f(spec_s, sun_r, lit_r);
-                    lit_g = fmadd_hw_f(spec_s, sun_g, lit_g);
-                    lit_b = fmadd_hw_f(spec_s, sun_b, lit_b);
-                }
-
-                /* Linear HDR Emissives (torches, lava, glowstone, lanterns -> >1.5 feeds Host Bloom!) */
-                if (mat_u32) {
-                    static const int32_t KEM = MAT_F_EMISSIVE | MAT_F_LAVA;
-                    const kmask is_em = k_and(is_hit, k_lt_i(vi0, mflg & bc_i(&KEM)));
-                    if (k_any(is_em)) {
-                        static const float K_EM22 = 0.22f;
-                        const v16f elvl = __builtin_convertvector((m_emit >> 24) & vff, v16f) * bc_f(&K_EM22);
-                        const v16f er = __builtin_convertvector(m_emit & vff, v16f) * vinv255 * elvl;
-                        const v16f eg = __builtin_convertvector((m_emit >> 8) & vff, v16f) * vinv255 * elvl;
-                        const v16f eb = __builtin_convertvector((m_emit >> 16) & vff, v16f) * vinv255 * elvl;
-                        lit_r = sel_f(is_em, lit_r + er, lit_r);
-                        lit_g = sel_f(is_em, lit_g + eg, lit_g);
-                        lit_b = sel_f(is_em, lit_b + eb, lit_b);
-                    }
+                    const v16f f0_s = bc_f(&K_F04) + pbr_spec * bc_f(&K_SP35) + wetness * bc_f(&K_WT28) + sel_f(is_met, bc_f(&K_MET6), vz0);
+                    const v16f spec_s = minnum_f(bc_f(&K_SMAX), ggx * f0_s) * dir_clear * (lm_y * lm_y);
+                    const v16f sr_c = sel_f(is_met, light_r * alb_r, light_r);
+                    const v16f sg_c = sel_f(is_met, light_g * alb_g, light_g);
+                    const v16f sb_c = sel_f(is_met, light_b * alb_b, light_b);
+                    lit_r = fmadd_hw_f(spec_s, sr_c, lit_r);
+                    lit_g = fmadd_hw_f(spec_s, sg_c, lit_g);
+                    lit_b = fmadd_hw_f(spec_s, sb_c, lit_b);
                 }
 
                 /* Targeted Block Selection Wireframe Outline directly on hit face border! */
@@ -1052,47 +1147,66 @@ void gfx_unified_slice(const struct gfx_head *h, const uint8_t *base, uint8_t *o
                 col_b = sel_f(is_hit, lit_b, sky_b);
             }
 
-            /* ==================== ANIMATED WATER & TRANSLUCENT SHADER (FRESNEL + BEER-LAMBERT + CAUSTICS) */
+            /* ==================== EXACT LUX WATER (5-ITER GERSTNER + WATERFOG + GGX) & STAINED GLASS/ICE (10301) */
             if (k_any(has_water)) {
-                static const float K_W32 = 32.0f, K_W17 = 1.7f, K_W13 = 1.3f, K_W24 = 2.4f;
-                static const float K_WM23 = -2.3f, K_W29 = 2.9f, K_WM31 = -3.1f, K_WC45 = 0.45f;
-                static const float K_WTR = 0.015f, K_WTG = 0.075f, K_WTB = 0.140f, K_RFY0 = 0.02f;
-                static const float K_RT0 = 1.5f, K_RTD = 1.8f, K_RMIN = 0.25f, K_FR92 = 0.92f, K_FR04 = 0.04f;
+                static const int32_t KW_BIT = MAT_F_WATER;
+                const v16i wmat = wat_vox & vmat_m;
+                const v16i wflg = mat_u32 ? u_gather_u32(mat_u32, (wmat << 3) | vi3, has_water) : bc_i(&KW_BIT);
+                const kmask is_real_w = k_and(has_water, k_lt_i(vi0, wflg & bc_i(&KW_BIT)));
+                const kmask is_glass  = k_and(has_water, k_not(is_real_w));
+
                 const v16f wpx = fmadd_hw_f(dx, wat_t, wox);
                 const v16f wpy = fmadd_hw_f(dy, wat_t, woy);
                 const v16f wpz = fmadd_hw_f(dz, wat_t, woz);
-                const v16f depth = maxnum_f(vz0, minnum_f(bc_f(&K_W32), hit_t - wat_t));
 
-                /* Multi-octave animated water ripple normals via pure-MVEX gfx_sin_f! */
-                const v16f ramp = u_bc_bits(&u->water_params[3]);
-                const v16f ph1 = fmadd_hw_f(wpx, bc_f(&K_W17), fmadd_hw_f(wpz, bc_f(&K_W13), wtime * bc_f(&K_W24)));
-                const v16f ph2 = fmadd_hw_f(wpx, bc_f(&K_WM23), fmadd_hw_f(wpz, bc_f(&K_W29), wtime * bc_f(&K_WM31)));
-                const v16f rip_x = (gfx_sin_f(ph1) + gfx_cos_f(ph2) * vhalf) * ramp;
-                const v16f rip_z = (gfx_cos_f(ph1) - gfx_sin_f(ph2) * vhalf) * ramp;
-                v16f wnx = rip_x, wny = vone, wnz = rip_z;
-                const v16f wnil = rsqrt23_f(fmadd_hw_f(wnx, wnx, fmadd_hw_f(wny, wny, wnz * wnz)));
-                wnx = wnx * wnil; wny = wny * wnil; wnz = wnz * wnil;
+                /* 1. Exact Lux Water Normals (gbuffers_water.glsl WATER_NORMALS=1: 5-iter Gerstner wave sum!) */
+                v16f wnx = vz0, wny = vone, wnz = vz0;
+                if (k_any(is_real_w)) {
+                    /* Exact Lux Gerstner parameters: wavelength=16, lacunarity=1.4, persistence=0.93,
+                     * dirSpread=0.42, coord*8.4, time*3.0, grad = amp*cos(x + cos(x)*0.8)*(1 - sin(x)*0.8) */
+                    static const float K_GDIR_X[5] = { 0.8944f,  0.6540f,  0.2980f, -0.1120f, -0.5020f };
+                    static const float K_GDIR_Z[5] = { 0.4472f,  0.7565f,  0.9546f,  0.9937f,  0.8649f };
+                    static const float K_GK[5]     = { 3.2987f,  4.6181f,  6.4654f,  9.0516f, 12.6722f };
+                    static const float K_GAMP[5]   = { 0.0220f,  0.0205f,  0.0190f,  0.0177f,  0.0164f };
+                    static const float K_TSPD = 3.0f, K_G08 = 0.80f;
 
-                /* Beer-Lambert exponential underwater depth absorption (hardware vexp223ps!) + seabed caustics */
-                const v16f abs_r = exp2_f(-depth * u_bc_bits(&u->water_params[0]));
-                const v16f abs_g = exp2_f(-depth * u_bc_bits(&u->water_params[1]));
-                const v16f abs_b = exp2_f(-depth * u_bc_bits(&u->water_params[2]));
-                const v16f caust = vone + maxnum_f(vz0, gfx_sin_f(ph1 * vtwo) * gfx_sin_f(ph2 * vtwo)) * abs_g * bc_f(&K_WC45) * day_f;
+                    v16f gx = vz0, gz = vz0;
+                    const v16f wt3 = wtime * bc_f(&K_TSPD);
+                    for (int gi = 0; gi < 5; gi++) {
+                        const v16f d_x = bc_f(&K_GDIR_X[gi]), d_z = bc_f(&K_GDIR_Z[gi]);
+                        const v16f x   = fmadd_hw_f(fmadd_hw_f(wpx, d_x, wpz * d_z), bc_f(&K_GK[gi]), -wt3);
+                        const v16f sx_g = gfx_sin_f(x);
+                        const v16f cx_g = gfx_cos_f(x);
+                        const v16f drv  = gfx_cos_f(fmadd_hw_f(cx_g, bc_f(&K_G08), x)) *
+                                          (vone - sx_g * bc_f(&K_G08)) * bc_f(&K_GAMP[gi]);
+                        gx = fmadd_hw_f(drv, d_x, gx);
+                        gz = fmadd_hw_f(drv, d_z, gz);
+                    }
+                    const v16f wnil = rsqrt23_f(fmadd_hw_f(gx, gx, fmadd_hw_f(gz, gz, vone)));
+                    wnx = sel_f(is_real_w, -gx * wnil, vz0);
+                    wny = sel_f(is_real_w, wnil, vone);
+                    wnz = sel_f(is_real_w, -gz * wnil, vz0);
+                }
+                if (k_any(is_glass)) {
+                    wnx = sel_f(is_glass, sel_f(k_eq_i(wat_face, vi0), vone, sel_f(k_eq_i(wat_face, vi1), -vone, vz0)), wnx);
+                    wny = sel_f(is_glass, sel_f(k_eq_i(wat_face, vi2), vone, sel_f(k_eq_i(wat_face, vi3), -vone, vz0)), wny);
+                    wnz = sel_f(is_glass, sel_f(k_eq_i(wat_face, vi4), vone, sel_f(k_eq_i(wat_face, vi5), -vone, vz0)), wnz);
+                }
 
-                const v16f refr_r = col_r * abs_r * caust + bc_f(&K_WTR) * (vone - abs_r) * day_f;
-                const v16f refr_g = col_g * abs_g * caust + bc_f(&K_WTG) * (vone - abs_g) * day_f;
-                const v16f refr_b = col_b * abs_b * caust + bc_f(&K_WTB) * (vone - abs_b) * day_f;
-
-                /* Reflection vector R = D - 2*dot(D, Nw)*Nw -> Sky + Optional Terrain Reflection! */
+                /* Reflection vector R = D - 2*dot(D, Nw)*Nw -> Exact Lux Sky + Terrain Reflection */
+                static const float K_RFY0 = 0.01f, K_RT0 = 1.5f, K_RTD = 1.8f, K_RMIN = 0.25f;
                 const v16f ddotn = fmadd_hw_f(dx, wnx, fmadd_hw_f(dy, wny, dz * wnz));
                 const v16f rfx = fmadd_hw_f(wnx, -vtwo * ddotn, dx);
                 const v16f rfy = maxnum_f(bc_f(&K_RFY0), fmadd_hw_f(wny, -vtwo * ddotn, dy));
                 const v16f rfz = fmadd_hw_f(wnz, -vtwo * ddotn, dz);
 
                 v16f refl_r, refl_g, refl_b;
-                gfx_eval_sky(&rfx, &rfy, &rfz, u, &refl_r, &refl_g, &refl_b);
+                gfx_eval_sky_lux(&rfx, &rfy, &rfz, &dither, u, &lux_env, &refl_r, &refl_g, &refl_b);
+                if (sh & SH_CLOUDS) {
+                    gfx_eval_clouds_lux(&wpx, &wpy, &wpz, &rfx, &rfy, &rfz, &vbig, &dither, k_zero(), u, &lux_env,
+                                        &refl_r, &refl_g, &refl_b);
+                }
 
-                /* Short 16-step MVEX terrain reflection ray on water (ignores fluid voxels so water never self-reflects!) */
                 if ((sh & SH_WATER_REFL) && ring) {
                     static const float K_WUP = 0.25f;
                     static const int32_t K_FLUID_BIT = (1 << 28);
@@ -1113,14 +1227,23 @@ void gfx_unified_slice(const struct gfx_head *h, const uint8_t *base, uint8_t *o
                             const v16f rr = __builtin_convertvector(rfb & vff, v16f) * vinv255;
                             const v16f rg = __builtin_convertvector((rfb >> 8) & vff, v16f) * vinv255;
                             const v16f rb = __builtin_convertvector((rfb >> 16) & vff, v16f) * vinv255;
-                            refl_r = sel_f(rhit, rr * rr * maxnum_f(bc_f(&K_RMIN), day_f), refl_r);
-                            refl_g = sel_f(rhit, rg * rg * maxnum_f(bc_f(&K_RMIN), day_f), refl_g);
-                            refl_b = sel_f(rhit, rb * rb * maxnum_f(bc_f(&K_RMIN), day_f), refl_b);
+                            refl_r = sel_f(rhit, rr * rr * maxnum_f(bc_f(&K_RMIN), sun_vis), refl_r);
+                            refl_g = sel_f(rhit, rg * rg * maxnum_f(bc_f(&K_RMIN), sun_vis), refl_g);
+                            refl_b = sel_f(rhit, rb * rb * maxnum_f(bc_f(&K_RMIN), sun_vis), refl_b);
                             r_alive = k_and(r_alive, k_not(rhit));
                         }
                         rt = rt + bc_f(&K_RTD);
                     }
                 }
+
+                /* Exact Lux GGX Sun Specular Glint on Gerstner Water Ripples! */
+                const v16f whx = ldx_env - dx, why = ldy_env - dy, whz = ldz_env - dz;
+                const v16f whil = rsqrt23_f(fmadd_hw_f(whx, whx, fmadd_hw_f(why, why, whz * whz + veps)));
+                const v16f wndh = maxnum_f(vz0, fmadd_hw_f(wnx, whx * whil, fmadd_hw_f(wny, why * whil, wnz * whz * whil)));
+                static const float K_WA2 = 0.0035f, K_WSP_MAX = 6.0f, K_FR92 = 0.92f, K_FR04 = 0.04f;
+                const v16f wd_d = fmadd_hw_f(wndh * wndh, bc_f(&K_WA2) - vone, vone);
+                const v16f wspec = minnum_f(bc_f(&K_WSP_MAX), bc_f(&K_WA2) * rcp23_f(wd_d * wd_d + bc_f(&K_WA2))) *
+                                   (vone - rain_f) * sh_fade_f;
 
                 /* Schlick Fresnel F0 = 0.04 + 0.92 * (1 - |NdotV|)^5 */
                 const v16f ndotv = maxnum_f(vz0, minnum_f(vone, -ddotn));
@@ -1129,64 +1252,114 @@ void gfx_unified_slice(const struct gfx_head *h, const uint8_t *base, uint8_t *o
                 const v16f fres = fmadd_hw_f(omv2 * omv2 * omv, bc_f(&K_FR92), bc_f(&K_FR04));
                 const v16f inv_fres = vone - fres;
 
-                col_r = sel_f(has_water, fmadd_hw_f(refr_r, inv_fres, refl_r * fres), col_r);
-                col_g = sel_f(has_water, fmadd_hw_f(refr_g, inv_fres, refl_g * fres), col_g);
-                col_b = sel_f(has_water, fmadd_hw_f(refr_b, inv_fres, refl_b * fres), col_b);
+                /* Exact Lux WaterFog (lib/atmospherics/waterFog.glsl):
+                 *   fog = 1 - exp(-3 * dist / 48.0), mix toward waterFogCol by fog * 0.9 */
+                if (k_any(is_real_w)) {
+                    static const float K_W48 = 48.0f, K_WFOG_K = -3.0f / 28.0f, K_WF90 = 0.90f, K_WFBASE = 0.18f;
+                    static const float K_WFR = 0.0398f, K_WFG = 0.0820f, K_WFB = 0.1180f;
+                    static const float K_C17 = 1.7f, K_C23 = 2.3f, K_WC28 = 0.28f;
+                    const v16f depth = maxnum_f(vz0, minnum_f(bc_f(&K_W48), hit_t - wat_t));
+                    const v16f wfog = minnum_f(bc_f(&K_WF90), fmadd_hw_f(vone - u_exp_f(depth * bc_f(&K_WFOG_K)), bc_f(&K_WF90), bc_f(&K_WFBASE)));
+                    const v16f inv_wf = vone - wfog;
+                    const v16f caust = vone + maxnum_f(vz0, gfx_sin_f(wpx * bc_f(&K_C17) + wtime * vtwo) *
+                                                            gfx_sin_f(wpz * bc_f(&K_C23) - wtime * vtwo)) *
+                                              inv_wf * bc_f(&K_WC28) * sun_vis;
+                    const v16f wday = maxnum_f(bc_f(&K_RMIN), sun_vis);
+                    const v16f refr_r = fmadd_hw_f(col_r * caust, inv_wf, bc_f(&K_WFR) * wday * wfog);
+                    const v16f refr_g = fmadd_hw_f(col_g * caust, inv_wf, bc_f(&K_WFG) * wday * wfog);
+                    const v16f refr_b = fmadd_hw_f(col_b * caust, inv_wf, bc_f(&K_WFB) * wday * wfog);
+                    col_r = sel_f(is_real_w, fmadd_hw_f(wspec, light_r, fmadd_hw_f(refr_r, inv_fres, refl_r * fres)), col_r);
+                    col_g = sel_f(is_real_w, fmadd_hw_f(wspec, light_g, fmadd_hw_f(refr_g, inv_fres, refl_g * fres)), col_g);
+                    col_b = sel_f(is_real_w, fmadd_hw_f(wspec, light_b, fmadd_hw_f(refr_b, inv_fres, refl_b * fres)), col_b);
+                }
+
+                /* Exact Lux Translucent Stained Glass / Ice / Slime / Honey (10301) */
+                if (k_any(is_glass) && mat_u32) {
+                    const v16f gfu = wpx - floor_f(wpx), gfv = wpy - floor_f(wpy), gfw = wpz - floor_f(wpz);
+                    const kmask gf_x = k_lt_i(wat_face, vi2);
+                    const kmask gf_y = k_and(k_not(gf_x), k_lt_i(wat_face, vi4));
+                    const v16f gu = sel_f(gf_x, gfw, gfu);
+                    const v16f gv = sel_f(gf_y, gfw, vone - gfv);
+                    v16i gtex = u_gather_u32(mat_u32, (wmat << 3) | vi4, is_glass);
+                    if (atlas_u32 && (sh & SH_TEXTURES)) {
+                        const v16i gfw_w = u_gather_u32(mat_u32, (wmat << 3) | (wat_face >> 1), is_glass);
+                        static const int32_t KFFFF = 0xFFFF;
+                        const v16i gtid = (gfw_w >> ((wat_face & vi1) << 4)) & bc_i(&KFFFF);
+                        gtex = u_sample_morton_albedo(atlas_u32, max_tiles, gtid, gu, gv, vi0, is_glass);
+                    }
+                    const v16f gr = __builtin_convertvector(gtex & vff, v16f) * vinv255;
+                    const v16f gg = __builtin_convertvector((gtex >> 8) & vff, v16f) * vinv255;
+                    const v16f gb = __builtin_convertvector((gtex >> 16) & vff, v16f) * vinv255;
+                    const v16f ga = maxnum_f(bc_f(&K_RMIN), __builtin_convertvector((gtex >> 24) & vff, v16f) * vinv255);
+                    const v16f inv_ga = vone - ga;
+                    const v16f tr_r = fmadd_hw_f(col_r, inv_ga, gr * gr * ga * maxnum_f(bc_f(&K_RMIN), sun_vis));
+                    const v16f tr_g = fmadd_hw_f(col_g, inv_ga, gg * gg * ga * maxnum_f(bc_f(&K_RMIN), sun_vis));
+                    const v16f tr_b = fmadd_hw_f(col_b, inv_ga, gb * gb * ga * maxnum_f(bc_f(&K_RMIN), sun_vis));
+                    col_r = sel_f(is_glass, fmadd_hw_f(wspec, light_r, fmadd_hw_f(tr_r, inv_fres, refl_r * fres)), col_r);
+                    col_g = sel_f(is_glass, fmadd_hw_f(wspec, light_g, fmadd_hw_f(tr_g, inv_fres, refl_g * fres)), col_g);
+                    col_b = sel_f(is_glass, fmadd_hw_f(wspec, light_b, fmadd_hw_f(tr_b, inv_fres, refl_b * fres)), col_b);
+                }
+
                 hit_t = sel_f(has_water, minnum_f(hit_t, wat_t), hit_t);
             }
 
-            /* Distance aerial-perspective fog + underwater camera tint */
+            /* Exact Lux Fog + BorderFog + LavaFog + BlindFog (lib/atmospherics/fog.glsl + borderFog.glsl) */
             const kmask any_geo = k_or(is_hit, has_water);
-            if (sh & SH_FOG) {
-                const v16f fog_t = maxnum_f(vz0, minnum_f(vone, hit_t * fog_inv));
-                const v16f fog_sq = fog_t * fog_t;
-                const v16f inv_f = vone - fog_sq;
-                col_r = sel_f(any_geo, fmadd_hw_f(col_r, inv_f, sky_r * fog_sq), col_r);
-                col_g = sel_f(any_geo, fmadd_hw_f(col_g, inv_f, sky_g * fog_sq), col_g);
-                col_b = sel_f(any_geo, fmadd_hw_f(col_b, inv_f, sky_b * fog_sq), col_b);
-            }
+            gfx_eval_lux_fog(&dx, &dy, &dz, &hit_t, &sky_r, &sky_g, &sky_b, any_geo, u, &lux_env, &col_r, &col_g, &col_b);
 
-            /* Volumetric 3D Cloud Layer (SH_CLOUDS) */
+            /* Exact Lux 6-Layer Volumetric Clouds (lib/atmospherics/clouds.glsl) */
             if (sh & SH_CLOUDS) {
-                gfx_eval_clouds(&wox, &woy, &woz, &dx, &dy, &dz, &hit_t, any_geo, u, &col_r, &col_g, &col_b);
+                gfx_eval_clouds_lux(&wox, &woy, &woz, &dx, &dy, &dz, &hit_t, &dither, any_geo, u, &lux_env,
+                                    &col_r, &col_g, &col_b);
             }
 
-            /* Volumetric Crepuscular Godrays (SH_GODRAYS: 6 Bayer-jittered coarse shadow samples) */
+            /* Exact Lux 7-Step Exponential Volumetric Light (volumetricLight.glsl + SunGlare phase!) */
             if ((sh & SH_GODRAYS) && ring && u->dimension_id == 0u) {
-                static const float K_GMIN = 0.01f, K_G48 = 48.0f, K_G6 = 6.0f, K_GINV6 = 1.0f / 6.0f;
-                static const float K_GS_TAB[6] = { 0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f };
-                const v16f sdot = maxnum_f(vz0, fmadd_hw_f(dx, sun_x, fmadd_hw_f(dy, sun_y, dz * sun_z)));
-                const v16f phase = sdot * sdot * sdot * sdot * u_bc_bits(&u->cloud_params[3]) * day_f * (vone - rain_f);
-                if (k_any(k_lt_f(bc_f(&K_GMIN), phase))) {
-                    const v16i bidx = ((bc_i(&py_i) & vi3) << 2) | (vpx_i & vi3);
-                    const v16f bj = perm_f(bidx, vbayer_lut) + vhalf;
-                    const v16f max_gt = minnum_f(hit_t, bc_f(&K_G48));
-                    const v16f dt = max_gt * bc_f(&K_GINV6);
-                    v16f acc_g = vz0;
-                    for (int gs = 0; gs < 6; gs++) {
-                        const v16f gt = (bc_f(&K_GS_TAB[gs]) + bj) * dt;
-                        const v16i gbx = floor_i_f(fmadd_hw_f(dx, gt, wox) + sun_x * bc_f(&K_G6));
-                        const v16i gby = floor_i_f(fmadd_hw_f(dy, gt, woy) + sun_y * bc_f(&K_G6));
-                        const v16i gbz = floor_i_f(fmadd_hw_f(dz, gt, woz) + sun_z * bc_f(&K_G6));
-                        const v16i gocc = u_probe_ring_lod4(ring, gbx, gby, gbz, k_lt_i(vi0, vi1));
-                        const kmask lit = k_eq_i(gocc & vmat_m, vi0);
-                        acc_g = sel_f(lit, acc_g + bc_f(&K_GINV6), acc_g);
+                static const float K_GMIN = 0.005f, K_G09 = 0.9f, K_G128 = 128.0f, K_G05 = 0.05f;
+                static const float K_08 = 0.80f, K_3 = 3.0f, K_1015 = 1.015f, K_0015 = 0.015f;
+                static const float K_025 = 0.25f, K_075 = 0.75f, K_0875 = 0.875f, K_VL_G = 0.048f, K_GSTEP = 7.0f;
+                static const float K_VL_I[7] = { 0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f };
+
+                const v16f cos_s = fmadd_hw_f(dx, ldx_env, fmadd_hw_f(dy, ldy_env, dz * ldz_env));
+                const v16f visf  = bc_f(&K_G05) * (vone - bc_f(&K_08) * time_br) * fmadd_hw_f(rain_f, bc_f(&K_3), vone);
+                const v16f ivf   = vone - visf;
+                v16f vis = maxnum_f(vz0, minnum_f(vone, fmadd_hw_f(cos_s, vhalf, vhalf)));
+                vis = visf * rcp23_f(maxnum_f(veps, vone - ivf * vis)) - visf;
+                vis = maxnum_f(vz0, minnum_f(vone, vis * bc_f(&K_1015) * rcp23_f(maxnum_f(veps, ivf)) - bc_f(&K_0015)));
+                const v16f ebs_m = fmadd_hw_f(ebs_f, bc_f(&K_025), bc_f(&K_075));
+                vis = fmadd_hw_f(ebs_m, vis - vone, vone) * (vone - rain_f * ebs_f * bc_f(&K_0875)) * sh_fade_f * bc_f(&K_075);
+
+                if (k_any(k_lt_f(bc_f(&K_GMIN), vis))) {
+                    v16f acc_vl = vz0;
+                    const v16f lim_t = minnum_f(hit_t, bc_f(&K_G128));
+                    for (int gs = 0; gs < 7; gs++) {
+                        const v16f gt = exp2_f(bc_f(&K_VL_I[gs]) + dither) - bc_f(&K_G09);
+                        const kmask in_r = k_and(k_lt_f(vz0, gt), k_lt_f(gt, lim_t));
+                        if (!k_any(in_r)) continue;
+                        const v16i gbx = floor_i_f(fmadd_hw_f(dx, gt, wox) + ldx_env * bc_f(&K_GSTEP));
+                        const v16i gby = floor_i_f(fmadd_hw_f(dy, gt, woy) + ldy_env * bc_f(&K_GSTEP));
+                        const v16i gbz = floor_i_f(fmadd_hw_f(dz, gt, woz) + ldz_env * bc_f(&K_GSTEP));
+                        const v16i gocc = u_probe_ring_lod4(ring, gbx, gby, gbz, in_r);
+                        const kmask lit = k_and(in_r, k_eq_i(gocc & vmat_m, vi0));
+                        acc_vl = sel_f(lit, acc_vl + vone, acc_vl);
                     }
-                    const v16f gw = acc_g * phase;
-                    col_r = fmadd_hw_f(gw, sun_r, col_r);
-                    col_g = fmadd_hw_f(gw, sun_g, col_g);
-                    col_b = fmadd_hw_f(gw, sun_b, col_b);
+                    const v16f gw = acc_vl * vis * bc_f(&K_VL_G);
+                    col_r = fmadd_hw_f(gw, light_r, col_r);
+                    col_g = fmadd_hw_f(gw, light_g, col_g);
+                    col_b = fmadd_hw_f(gw, light_b, col_b);
                 }
             }
 
-            /* Underwater camera full-screen absorption tint */
-            if (k_any(k_lt_f(vhalf, underwater_f))) {
-                static const float K_UF = 0.045f, K_UR = 0.45f, K_UG = 0.78f, K_UB = 0.95f;
-                static const float K_UR0 = 0.02f, K_UG0 = 0.11f, K_UB0 = 0.22f;
-                const v16f uf = maxnum_f(vz0, minnum_f(vone, hit_t * bc_f(&K_UF)));
-                col_r = fmadd_hw_f(col_r, (vone - uf) * bc_f(&K_UR), bc_f(&K_UR0) * uf);
-                col_g = fmadd_hw_f(col_g, (vone - uf) * bc_f(&K_UG), bc_f(&K_UG0) * uf);
-                col_b = fmadd_hw_f(col_b, (vone - uf) * bc_f(&K_UB), bc_f(&K_UB0) * uf);
+            /* Exact Lux Underwater Camera WaterFog (when isEyeInWater == 1) */
+            if (k_any(k_lt_f(vhalf, underwater_f)) || (lux_env.lux_flags & 1u)) {
+                static const float K_WFOG_U = -3.0f / 48.0f, K_WF90 = 0.90f;
+                static const float K_WFR = 0.0398f, K_WFG = 0.0618f, K_WFB = 0.0804f, K_WMIN = 0.25f;
+                const v16f uf = (vone - u_exp_f(hit_t * bc_f(&K_WFOG_U))) * bc_f(&K_WF90);
+                const v16f inv_u = vone - uf;
+                const v16f wday = maxnum_f(bc_f(&K_WMIN), sun_vis);
+                col_r = fmadd_hw_f(col_r, inv_u, bc_f(&K_WFR) * wday * uf);
+                col_g = fmadd_hw_f(col_g, inv_u, bc_f(&K_WFG) * wday * uf);
+                col_b = fmadd_hw_f(col_b, inv_u, bc_f(&K_WFB) * wday * uf);
             }
 
             /* Store into L1d tile Split-G-Buffer (linear z_view = hit_t * cos_fwd!) */

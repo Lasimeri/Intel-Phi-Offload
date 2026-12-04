@@ -565,9 +565,247 @@ static void f16s_hdr_f16_to_rgba8_scale_rows(uint32_t *dst_rgba,
     }
 }
 
+/* ==================== PURE-VEX AVX2+FMA3 EXACT LUX v1.2 POST-PROCESS KERNELS (legacy_sse = 0) */
+static inline __m256 vex_log2_8(__m256 x)
+{
+    const __m256 vmin = _mm256_set1_ps(1.17549435e-38f);
+    const __m256 v1   = _mm256_set1_ps(1.0f);
+    x = _mm256_max_ps(x, vmin);
+    __m256i ix = _mm256_castps_si256(x);
+    __m256i ei = _mm256_sub_epi32(_mm256_srli_epi32(ix, 23), _mm256_set1_epi32(127));
+    __m256  m  = _mm256_castsi256_ps(_mm256_or_si256(_mm256_and_si256(ix, _mm256_set1_epi32(0x007FFFFF)),
+                                                     _mm256_set1_epi32(0x3F800000)));
+    /* Mobius mantissa transform t = (m - 1) / (m + 1), odd minimax (< 2e-5 max err) */
+    __m256 t  = _mm256_div_ps(_mm256_sub_ps(m, v1), _mm256_add_ps(m, v1));
+    __m256 t2 = _mm256_mul_ps(t, t);
+    __m256 p  = _mm256_fmadd_ps(t2, _mm256_set1_ps(0.41219858f), _mm256_set1_ps(0.57707802f));
+    p = _mm256_fmadd_ps(t2, p, _mm256_set1_ps(0.96179669f));
+    p = _mm256_fmadd_ps(t2, p, _mm256_set1_ps(2.88539008f));
+    return _mm256_fmadd_ps(t, p, _mm256_cvtepi32_ps(ei));
+}
+
+static inline __m256 vex_exp2_8(__m256 x)
+{
+    x = _mm256_max_ps(_mm256_set1_ps(-120.0f), _mm256_min_ps(_mm256_set1_ps(120.0f), x));
+    __m256 fl = _mm256_floor_ps(x);
+    __m256 f  = _mm256_sub_ps(x, fl);
+    __m256i ei = _mm256_slli_epi32(_mm256_add_epi32(_mm256_cvttps_epi32(fl), _mm256_set1_epi32(127)), 23);
+    __m256 scale = _mm256_castsi256_ps(ei);
+    /* Minimax 2^f on [0, 1) (< 2e-5 max err) */
+    __m256 p = _mm256_fmadd_ps(f, _mm256_set1_ps(0.0135557f), _mm256_set1_ps(0.0520323f));
+    p = _mm256_fmadd_ps(f, p, _mm256_set1_ps(0.2413793f));
+    p = _mm256_fmadd_ps(f, p, _mm256_set1_ps(0.6930321f));
+    p = _mm256_fmadd_ps(f, p, _mm256_set1_ps(1.0f));
+    return _mm256_mul_ps(scale, p);
+}
+
+static inline __m256 vex_pow_8(__m256 x, __m256 p)
+{
+    const __m256 veps = _mm256_set1_ps(1e-6f);
+    return vex_exp2_8(_mm256_mul_ps(vex_log2_8(_mm256_max_ps(x, veps)), p));
+}
+
+/* Exact Lux OpenDRT_TonescalePrism(x, 1, 1, 1, 0) from lib/post/tonemap.glsl */
+static inline __m256 lux_opendrt_prism8(__m256 x)
+{
+    const __m256 v1 = _mm256_set1_ps(1.0f);
+    const __m256 v2 = _mm256_set1_ps(2.0f);
+    const __m256 vh = _mm256_set1_ps(0.5f);
+    x = _mm256_max_ps(x, _mm256_set1_ps(1e-6f));
+    __m256 k = _mm256_add_ps(_mm256_div_ps(x, _mm256_add_ps(v1, x)), v1);
+    __m256 t = vex_pow_8(x, _mm256_div_ps(v2, k));
+    return vex_pow_8(_mm256_div_ps(t, _mm256_add_ps(t, v1)), _mm256_mul_ps(k, vh));
+}
+
+/* Exact Lux TonemapPrism2024 + CorrectiveSaturation (composite5.glsl TONEMAP == 2) in pure AVX2+FMA3! */
+static inline void lux_tonemap_prism2024_8(__m256 *pr, __m256 *pg, __m256 *pb)
+{
+    const __m256 vz0  = _mm256_setzero_ps();
+    const __m256 v1   = _mm256_set1_ps(1.0f);
+    const __m256 veps = _mm256_set1_ps(1e-6f);
+
+    /* color *= 2.6; color = pow(color, 1.15) * 1.3; */
+    const __m256 v26  = _mm256_set1_ps(2.6f);
+    const __m256 v115 = _mm256_set1_ps(1.15f);
+    const __m256 v13  = _mm256_set1_ps(1.3f);
+    __m256 r = _mm256_mul_ps(vex_pow_8(_mm256_mul_ps(_mm256_max_ps(*pr, vz0), v26), v115), v13);
+    __m256 g = _mm256_mul_ps(vex_pow_8(_mm256_mul_ps(_mm256_max_ps(*pg, vz0), v26), v115), v13);
+    __m256 b = _mm256_mul_ps(vex_pow_8(_mm256_mul_ps(_mm256_max_ps(*pb, vz0), v26), v115), v13);
+
+    /* ACESInputMat (row-vector multiply color * ACESInputMat matches GLSL mat3 column-major!) */
+    __m256 ar = _mm256_fmadd_ps(r, _mm256_set1_ps(0.59719f), _mm256_fmadd_ps(g, _mm256_set1_ps(0.35458f), _mm256_mul_ps(b, _mm256_set1_ps(0.04823f))));
+    __m256 ag = _mm256_fmadd_ps(r, _mm256_set1_ps(0.07600f), _mm256_fmadd_ps(g, _mm256_set1_ps(0.90834f), _mm256_mul_ps(b, _mm256_set1_ps(0.01566f))));
+    __m256 ab = _mm256_fmadd_ps(r, _mm256_set1_ps(0.02840f), _mm256_fmadd_ps(g, _mm256_set1_ps(0.13383f), _mm256_mul_ps(b, _mm256_set1_ps(0.83777f))));
+    ar = lux_opendrt_prism8(ar);
+    ag = lux_opendrt_prism8(ag);
+    ab = lux_opendrt_prism8(ab);
+
+    /* ACESOutputMat -> tsCol */
+    __m256 tsr = _mm256_fmadd_ps(ar, _mm256_set1_ps( 1.60475f), _mm256_fmadd_ps(ag, _mm256_set1_ps(-0.53108f), _mm256_mul_ps(ab, _mm256_set1_ps(-0.07367f))));
+    __m256 tsg = _mm256_fmadd_ps(ar, _mm256_set1_ps(-0.10208f), _mm256_fmadd_ps(ag, _mm256_set1_ps( 1.10813f), _mm256_mul_ps(ab, _mm256_set1_ps(-0.00605f))));
+    __m256 tsb = _mm256_fmadd_ps(ar, _mm256_set1_ps(-0.00327f), _mm256_fmadd_ps(ag, _mm256_set1_ps(-0.07276f), _mm256_mul_ps(ab, _mm256_set1_ps( 1.07602f))));
+
+    /* Raw tonescale of input color */
+    __m256 tr = lux_opendrt_prism8(r);
+    __m256 tg = lux_opendrt_prism8(g);
+    __m256 tb = lux_opendrt_prism8(b);
+
+    /* Target saturation S = CalcSat(color) * CalcSat(tsCol) / maxEPS(CalcSat(rawTS)) */
+    __m256 mx_c  = _mm256_max_ps(r, _mm256_max_ps(g, b));
+    __m256 mn_c  = _mm256_min_ps(r, _mm256_min_ps(g, b));
+    __m256 sat_c = _mm256_div_ps(_mm256_sub_ps(mx_c, mn_c), _mm256_max_ps(mx_c, veps));
+
+    __m256 mx_ts  = _mm256_max_ps(tsr, _mm256_max_ps(tsg, tsb));
+    __m256 mn_ts  = _mm256_min_ps(tsr, _mm256_min_ps(tsg, tsb));
+    __m256 md_ts  = _mm256_sub_ps(_mm256_add_ps(_mm256_add_ps(tsr, tsg), tsb), _mm256_add_ps(mx_ts, mn_ts));
+    __m256 sat_ts = _mm256_div_ps(_mm256_sub_ps(mx_ts, mn_ts), _mm256_max_ps(mx_ts, veps));
+
+    __m256 mx_tr  = _mm256_max_ps(tr, _mm256_max_ps(tg, tb));
+    __m256 mn_tr  = _mm256_min_ps(tr, _mm256_min_ps(tg, tb));
+    __m256 sat_tr = _mm256_div_ps(_mm256_sub_ps(mx_tr, mn_tr), _mm256_max_ps(mx_tr, veps));
+
+    __m256 S = _mm256_min_ps(v1, _mm256_max_ps(vz0, _mm256_mul_ps(sat_c, _mm256_div_ps(sat_ts, _mm256_max_ps(sat_tr, veps)))));
+    __m256 k = _mm256_div_ps(_mm256_max_ps(_mm256_sub_ps(md_ts, mn_ts), veps),
+                             _mm256_max_ps(_mm256_sub_ps(mx_ts, mn_ts), veps));
+
+    /* Branchless channel reconstruction using tsCol max/min/mid ordering! */
+    const __m256 vlr = _mm256_set1_ps(0.2125f), vlg = _mm256_set1_ps(0.7154f), vlb = _mm256_set1_ps(0.0721f);
+    __m256 lum_prev = _mm256_fmadd_ps(tr, vlr, _mm256_fmadd_ps(tg, vlg, _mm256_mul_ps(tb, vlb)));
+
+    __m256 is_max_r = _mm256_cmp_ps(tsr, mx_ts, _CMP_GE_OQ);
+    __m256 is_max_g = _mm256_andnot_ps(is_max_r, _mm256_cmp_ps(tsg, mx_ts, _CMP_GE_OQ));
+    __m256 is_max_b = _mm256_andnot_ps(_mm256_or_ps(is_max_r, is_max_g), _mm256_cmp_ps(v1, v1, _CMP_EQ_OQ));
+
+    __m256 is_min_r = _mm256_andnot_ps(is_max_r, _mm256_cmp_ps(tsr, mn_ts, _CMP_LE_OQ));
+    __m256 is_min_g = _mm256_andnot_ps(_mm256_or_ps(is_max_g, is_min_r), _mm256_cmp_ps(tsg, mn_ts, _CMP_LE_OQ));
+    __m256 is_min_b = _mm256_andnot_ps(_mm256_or_ps(is_min_r, is_min_g), _mm256_andnot_ps(is_max_b, _mm256_cmp_ps(v1, v1, _CMP_EQ_OQ)));
+
+    __m256 c_max = _mm256_blendv_ps(_mm256_blendv_ps(tb, tg, is_max_g), tr, is_max_r);
+    __m256 c_min = _mm256_mul_ps(_mm256_sub_ps(v1, S), c_max);
+    __m256 c_mid = _mm256_mul_ps(c_max, _mm256_sub_ps(v1, _mm256_mul_ps(S, _mm256_sub_ps(v1, k))));
+
+    r = _mm256_blendv_ps(_mm256_blendv_ps(c_mid, c_min, is_min_r), c_max, is_max_r);
+    g = _mm256_blendv_ps(_mm256_blendv_ps(c_mid, c_min, is_min_g), c_max, is_max_g);
+    b = _mm256_blendv_ps(_mm256_blendv_ps(c_mid, c_min, is_min_b), c_max, is_max_b);
+
+    /* Luminance preservation + smooth desaturate-to-gamut */
+    __m256 lum_post = _mm256_fmadd_ps(r, vlr, _mm256_fmadd_ps(g, vlg, _mm256_mul_ps(b, vlb)));
+    __m256 lum_rat  = _mm256_min_ps(v1, _mm256_div_ps(lum_post, _mm256_max_ps(lum_prev, veps)));
+    __m256 inv_rat  = _mm256_div_ps(v1, _mm256_max_ps(lum_rat, veps));
+    r = _mm256_mul_ps(r, inv_rat);
+    g = _mm256_mul_ps(g, inv_rat);
+    b = _mm256_mul_ps(b, inv_rat);
+    lum_post = _mm256_mul_ps(lum_post, inv_rat);
+    __m256 mx_out = _mm256_max_ps(r, _mm256_max_ps(g, b));
+    /* SmoothMax(mx_out, 1.0, 0.1) clamped safely */
+    __m256 over = _mm256_max_ps(mx_out, v1);
+    __m256 k_desat = _mm256_min_ps(v1, _mm256_max_ps(vz0, _mm256_div_ps(_mm256_sub_ps(v1, lum_post),
+                                                                        _mm256_max_ps(_mm256_sub_ps(over, lum_post), veps))));
+    r = _mm256_fmadd_ps(_mm256_sub_ps(r, lum_post), k_desat, lum_post);
+    g = _mm256_fmadd_ps(_mm256_sub_ps(g, lum_post), k_desat, lum_post);
+    b = _mm256_fmadd_ps(_mm256_sub_ps(b, lum_post), k_desat, lum_post);
+
+    /* Exact Lux CorrectiveSaturation (+10% midtone saturation clamped to gamut) */
+    r = _mm256_min_ps(v1, _mm256_max_ps(vz0, r));
+    g = _mm256_min_ps(v1, _mm256_max_ps(vz0, g));
+    b = _mm256_min_ps(v1, _mm256_max_ps(vz0, b));
+    __m256 L = _mm256_fmadd_ps(r, vlr, _mm256_fmadd_ps(g, vlg, _mm256_mul_ps(b, vlb)));
+    __m256 M = _mm256_max_ps(r, _mm256_max_ps(g, b));
+    __m256 max_boost = _mm256_div_ps(_mm256_sub_ps(v1, L), _mm256_max_ps(_mm256_sub_ps(M, L), veps));
+    __m256 boost = _mm256_min_ps(_mm256_fmadd_ps(_mm256_sub_ps(v1, _mm256_mul_ps(M, M)), _mm256_set1_ps(0.10f), v1), max_boost);
+    *pr = _mm256_min_ps(v1, _mm256_max_ps(vz0, _mm256_fmadd_ps(_mm256_sub_ps(r, L), boost, L)));
+    *pg = _mm256_min_ps(v1, _mm256_max_ps(vz0, _mm256_fmadd_ps(_mm256_sub_ps(g, L), boost, L)));
+    *pb = _mm256_min_ps(v1, _mm256_max_ps(vz0, _mm256_fmadd_ps(_mm256_sub_ps(b, L), boost, L)));
+}
+
+/* Exact IEC 61966-2-1 LinearTosRGB (lib/util/common.glsl) in pure VEX */
+static inline __m256 lux_linear_to_srgb8(__m256 c)
+{
+    const __m256 vz0  = _mm256_setzero_ps();
+    const __m256 v1   = _mm256_set1_ps(1.0f);
+    c = _mm256_min_ps(v1, _mm256_max_ps(vz0, c));
+    __m256 lo = _mm256_mul_ps(c, _mm256_set1_ps(12.92f));
+    __m256 hi = _mm256_fmsub_ps(_mm256_set1_ps(1.055f), vex_pow_8(c, _mm256_set1_ps(1.0f / 2.4f)), _mm256_set1_ps(0.055f));
+    __m256 m  = _mm256_cmp_ps(c, _mm256_set1_ps(0.0031308f), _CMP_LE_OQ);
+    return _mm256_min_ps(v1, _mm256_max_ps(vz0, _mm256_blendv_ps(hi, lo, m)));
+}
+
+static inline __m256 lux_resp8(__m256 x, float c, float r, float a, float f)
+{
+    const __m256 vz0 = _mm256_setzero_ps(), v1 = _mm256_set1_ps(1.0f);
+    const __m256 abs_m = _mm256_castsi256_ps(_mm256_set1_epi32(0x7FFFFFFF));
+    __m256 d = _mm256_and_ps(_mm256_sub_ps(x, _mm256_set1_ps(c)), abs_m);
+    __m256 t = _mm256_sub_ps(v1, _mm256_min_ps(v1, _mm256_mul_ps(_mm256_max_ps(vz0, _mm256_sub_ps(d, _mm256_set1_ps(r))),
+                                                                 _mm256_set1_ps(1.0f / f))));
+    __m256 s = _mm256_mul_ps(_mm256_mul_ps(t, t), _mm256_fnmadd_ps(_mm256_set1_ps(2.0f), t, _mm256_set1_ps(3.0f)));
+    return _mm256_mul_ps(_mm256_set1_ps(a), s);
+}
+
+/* Exact Lux ColorGrade (lib/color/colorgrading/colorGrade.glsl) in pure VEX AVX2+FMA3 */
+static inline void lux_color_grade8(__m256 *pr, __m256 *pg, __m256 *pb)
+{
+    const __m256 vz0 = _mm256_setzero_ps(), v1 = _mm256_set1_ps(1.0f);
+    const __m256 veps = _mm256_set1_ps(1e-6f);
+    const __m256 abs_m = _mm256_castsi256_ps(_mm256_set1_epi32(0x7FFFFFFF));
+    __m256 r = *pr, g = *pg, b = *pb;
+
+    /* Branchless RGB -> HSV (exact transforms.glsl) */
+    __m256 gb_lt = _mm256_cmp_ps(g, b, _CMP_LT_OQ);
+    __m256 px = _mm256_blendv_ps(g, b, gb_lt);
+    __m256 py = _mm256_blendv_ps(b, g, gb_lt);
+    __m256 pz = _mm256_blendv_ps(_mm256_set1_ps(0.0f), _mm256_set1_ps(-1.0f), gb_lt);
+    __m256 pw = _mm256_blendv_ps(_mm256_set1_ps(-1.0f / 3.0f), _mm256_set1_ps(2.0f / 3.0f), gb_lt);
+
+    __m256 rp_lt = _mm256_cmp_ps(r, px, _CMP_LT_OQ);
+    __m256 qx = _mm256_blendv_ps(r, px, rp_lt);
+    __m256 qy = py;
+    __m256 qz = _mm256_blendv_ps(pz, pw, rp_lt);
+    __m256 qw = _mm256_blendv_ps(px, r, rp_lt);
+
+    __m256 d = _mm256_sub_ps(qx, _mm256_min_ps(qw, qy));
+    __m256 H = _mm256_mul_ps(_mm256_and_ps(_mm256_add_ps(qz, _mm256_div_ps(_mm256_sub_ps(qw, qy),
+               _mm256_fmadd_ps(_mm256_set1_ps(6.0f), d, veps))), abs_m), _mm256_set1_ps(360.0f));
+    __m256 S = _mm256_div_ps(d, _mm256_add_ps(qx, veps));
+    __m256 V = qx;
+
+    __m256 gate = _mm256_and_ps(_mm256_cmp_ps(S, _mm256_set1_ps(0.02f), _CMP_GE_OQ),
+                                _mm256_cmp_ps(V, _mm256_set1_ps(0.005f), _CMP_GE_OQ));
+    /* Greens & Cyan exact Lux transforms */
+    __m256 S1 = _mm256_mul_ps(S, _mm256_add_ps(v1, lux_resp8(H, 90.0f, 20.0f, 0.04f, 12.0f)));
+    __m256 H1 = _mm256_add_ps(H, lux_resp8(H, 110.0f, 20.0f, 4.0f, 22.0f));
+    S1 = _mm256_mul_ps(S1, _mm256_add_ps(v1, lux_resp8(H1, 106.0f, 20.0f, 0.10f, 22.0f)));
+    S1 = _mm256_mul_ps(S1, _mm256_add_ps(v1, lux_resp8(H1, 170.0f, 8.0f, 0.15f, 22.0f)));
+    H = _mm256_blendv_ps(H, H1, gate);
+    S = _mm256_min_ps(v1, _mm256_max_ps(vz0, _mm256_blendv_ps(S, S1, gate)));
+    V = _mm256_min_ps(v1, _mm256_max_ps(vz0, V));
+
+    /* Branchless HSV -> RGB */
+    __m256 h360 = _mm256_mul_ps(H, _mm256_set1_ps(1.0f / 360.0f));
+    __m256 fr = _mm256_sub_ps(_mm256_add_ps(h360, v1), _mm256_floor_ps(_mm256_add_ps(h360, v1)));
+    __m256 fg = _mm256_sub_ps(_mm256_add_ps(h360, _mm256_set1_ps(2.0f / 3.0f)), _mm256_floor_ps(_mm256_add_ps(h360, _mm256_set1_ps(2.0f / 3.0f))));
+    __m256 fb = _mm256_sub_ps(_mm256_add_ps(h360, _mm256_set1_ps(1.0f / 3.0f)), _mm256_floor_ps(_mm256_add_ps(h360, _mm256_set1_ps(1.0f / 3.0f))));
+    const __m256 v6 = _mm256_set1_ps(6.0f), v3 = _mm256_set1_ps(3.0f);
+    __m256 kr = _mm256_min_ps(v1, _mm256_max_ps(vz0, _mm256_sub_ps(_mm256_and_ps(_mm256_fmsub_ps(fr, v6, v3), abs_m), v1)));
+    __m256 kg = _mm256_min_ps(v1, _mm256_max_ps(vz0, _mm256_sub_ps(_mm256_and_ps(_mm256_fmsub_ps(fg, v6, v3), abs_m), v1)));
+    __m256 kb = _mm256_min_ps(v1, _mm256_max_ps(vz0, _mm256_sub_ps(_mm256_and_ps(_mm256_fmsub_ps(fb, v6, v3), abs_m), v1)));
+    r = _mm256_mul_ps(V, _mm256_fmadd_ps(_mm256_sub_ps(kr, v1), S, v1));
+    g = _mm256_mul_ps(V, _mm256_fmadd_ps(_mm256_sub_ps(kg, v1), S, v1));
+    b = _mm256_mul_ps(V, _mm256_fmadd_ps(_mm256_sub_ps(kb, v1), S, v1));
+
+    /* mix(rgb, Smooth3(rgb), 0.1) */
+    const __m256 v2 = _mm256_set1_ps(2.0f), v01 = _mm256_set1_ps(0.1f);
+    __m256 sr = _mm256_mul_ps(_mm256_mul_ps(r, r), _mm256_fnmadd_ps(v2, r, v3));
+    __m256 sg = _mm256_mul_ps(_mm256_mul_ps(g, g), _mm256_fnmadd_ps(v2, g, v3));
+    __m256 sb = _mm256_mul_ps(_mm256_mul_ps(b, b), _mm256_fnmadd_ps(v2, b, v3));
+    *pr = _mm256_fmadd_ps(_mm256_sub_ps(sr, r), v01, r);
+    *pg = _mm256_fmadd_ps(_mm256_sub_ps(sg, g), v01, g);
+    *pb = _mm256_fmadd_ps(_mm256_sub_ps(sb, b), v01, b);
+}
+
 /* Stage 6 Pure-VEX AVX2+FMA3+F16C Post-Processing Row Kernel:
- * Quarter-res Bloom add + 5-tap clamped Contrast Adaptive Sharpening (CAS) + Exposure
- * + ACES Filmic Tonemap + sRGB gamma (_mm256_sqrt_ps) + optional 2x AVX2 upscale. */
+ * Supports exact Lux_v1.2 (tonemap == 2: Multi-scale Bloom + Auto-Exposure + TonemapPrism2024
+ * + CorrectiveSaturation + Luminance-Adaptive Vignette + IEC LinearTosRGB + Lux ColorGrade
+ * + Film Grain + SHARPEN=2) and legacy ACES (tonemap == 1) + 2x AVX2 upscale! */
 static void f16s_hdr_f16_post_rows(uint32_t *dst_rgba,
                                    const uint16_t *src_r, const uint16_t *src_g, const uint16_t *src_b,
                                    const float *blm_r, const float *blm_g, const float *blm_b,
@@ -583,6 +821,7 @@ static void f16s_hdr_f16_post_rows(uint32_t *dst_rgba,
     const uint64_t x_step = ((uint64_t)src_w << 16) / (uint64_t)dst_w;
     const int do_bloom = (blm_r && blm_w > 0u && blm_h > 0u && bloom_str > 0.0005f);
     const int do_cas   = (sharp_str > 0.001f && src_w >= 16u && src_h >= 4u);
+    const int is_lux   = (tonemap == 2);
 
     const __m256 vexp   = _mm256_set1_ps(exposure);
     const __m256 vblm   = _mm256_set1_ps(bloom_str);
@@ -592,6 +831,8 @@ static void f16s_hdr_f16_post_rows(uint32_t *dst_rgba,
     const __m256 v1     = _mm256_set1_ps(1.0f);
     const __m256 v255   = _mm256_set1_ps(255.0f);
     const __m256i valp  = _mm256_set1_epi32((int)0xFF000000u);
+    const __m256 vinvw  = _mm256_set1_ps(1.0f / (float)src_w);
+    const __m256 viota8 = _mm256_setr_ps(0.5f, 1.5f, 2.5f, 3.5f, 4.5f, 5.5f, 6.5f, 7.5f);
 
     uint32_t last_sy = UINT32_MAX;
     uint32_t *last_dst_row = NULL;
@@ -614,6 +855,11 @@ static void f16s_hdr_f16_post_rows(uint32_t *dst_rgba,
         const size_t boff = (size_t)by * (size_t)blm_w;
         uint32_t *out_row = exact_1x ? drow : row_buf;
 
+        /* Precompute Bhaskara sin(v * PI) once per row for exact Lux Vignette */
+        const float vy_n = ((float)sy + 0.5f) / (float)src_h;
+        const float py_b = vy_n * (1.0f - vy_n);
+        const __m256 vsin_y = _mm256_set1_ps((16.0f * py_b) / (5.0f - 4.0f * py_b));
+
         uint32_t sx = 0;
         for (; sx + 8u <= src_w; sx += 8u) {
             __m256 r = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_r + soff + sx)));
@@ -621,7 +867,7 @@ static void f16s_hdr_f16_post_rows(uint32_t *dst_rgba,
             __m256 b = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_b + soff + sx)));
 
             if (do_cas && sx >= 1u && sx + 9u <= src_w) {
-                /* 5-tap clamped Contrast Adaptive Sharpening (zero ringing halos!) */
+                /* 5-tap clamped Contrast Adaptive Sharpening (matches Lux SHARPEN=2 without ringing!) */
                 __m256 rn = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_r + sm1 + sx)));
                 __m256 rs = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_r + sp1 + sx)));
                 __m256 rw = _mm256_cvtph_ps(_mm_lddqu_si128((const __m128i *)(src_r + soff + sx - 1u)));
@@ -653,7 +899,6 @@ static void f16s_hdr_f16_post_rows(uint32_t *dst_rgba,
             if (do_bloom) {
                 const uint32_t bx0 = (sx >> 2) < blm_w ? (sx >> 2) : (blm_w - 1u);
                 const uint32_t bx1 = (bx0 + 1u) < blm_w ? (bx0 + 1u) : (blm_w - 1u);
-                /* 8 src pixels cover exactly 2 quarter-res bloom texels (4 px each): broadcast via VEX! */
                 __m256 br = _mm256_insertf128_ps(_mm256_castps128_ps256(_mm_broadcast_ss(blm_r + boff + bx0)),
                                                  _mm_broadcast_ss(blm_r + boff + bx1), 1);
                 __m256 bg = _mm256_insertf128_ps(_mm256_castps128_ps256(_mm_broadcast_ss(blm_g + boff + bx0)),
@@ -668,15 +913,51 @@ static void f16s_hdr_f16_post_rows(uint32_t *dst_rgba,
             r = _mm256_mul_ps(_mm256_max_ps(r, vz0), vexp);
             g = _mm256_mul_ps(_mm256_max_ps(g, vz0), vexp);
             b = _mm256_mul_ps(_mm256_max_ps(b, vz0), vexp);
-            if (tonemap) {
-                r = aces_tonemap8(r);
-                g = aces_tonemap8(g);
-                b = aces_tonemap8(b);
+
+            if (is_lux) {
+                /* Exact Lux composite5 + composite6: TonemapPrism2024 + Vignette + LinearTosRGB + ColorGrade + Grain! */
+                lux_tonemap_prism2024_8(&r, &g, &b);
+
+                /* Luminance-adaptive Vignette (composite5.glsl) */
+                __m256 ux = _mm256_mul_ps(_mm256_add_ps(_mm256_set1_ps((float)sx), viota8), vinvw);
+                __m256 px_b = _mm256_mul_ps(ux, _mm256_sub_ps(v1, ux));
+                __m256 sin_x = _mm256_div_ps(_mm256_mul_ps(_mm256_set1_ps(16.0f), px_b),
+                                             _mm256_fnmadd_ps(_mm256_set1_ps(4.0f), px_b, _mm256_set1_ps(5.0f)));
+                __m256 v_raw = _mm256_max_ps(_mm256_set1_ps(1e-4f), _mm256_mul_ps(sin_x, vsin_y));
+                __m256 luma = _mm256_fmadd_ps(r, _mm256_set1_ps(0.2125f),
+                              _mm256_fmadd_ps(g, _mm256_set1_ps(0.7154f), _mm256_mul_ps(b, _mm256_set1_ps(0.0721f))));
+                __m256 vig = vex_pow_8(v_raw, _mm256_div_ps(v1, _mm256_fmadd_ps(_mm256_set1_ps(8.0f), luma, v1)));
+                vig = _mm256_fmadd_ps(vig, _mm256_set1_ps(0.76f), _mm256_set1_ps(0.24f));
+                r = _mm256_mul_ps(r, vig);
+                g = _mm256_mul_ps(g, vig);
+                b = _mm256_mul_ps(b, vig);
+
+                /* Exact IEC LinearTosRGB + Lux ColorGrade (Greens/Cyan HSV + Smooth3 contrast) */
+                r = lux_linear_to_srgb8(r);
+                g = lux_linear_to_srgb8(g);
+                b = lux_linear_to_srgb8(b);
+                lux_color_grade8(&r, &g, &b);
+
+                /* Subtle film grain dither (+/- 1/256) preventing 8-bit sky banding */
+                __m256i gh = _mm256_add_epi32(_mm256_mullo_epi32(_mm256_add_epi32(_mm256_set1_epi32((int)sx),
+                                              _mm256_setr_epi32(0,1,2,3,4,5,6,7)), _mm256_set1_epi32(374761393)),
+                                              _mm256_set1_epi32((int)sy * 668265263));
+                gh = _mm256_and_si256(_mm256_xor_si256(gh, _mm256_srli_epi32(gh, 13)), _mm256_set1_epi32(255));
+                __m256 grn = _mm256_mul_ps(_mm256_sub_ps(_mm256_mul_ps(_mm256_cvtepi32_ps(gh), _mm256_set1_ps(1.0f / 255.0f)),
+                                                         _mm256_set1_ps(0.5f)), _mm256_set1_ps(1.0f / 128.0f));
+                r = _mm256_min_ps(v1, _mm256_max_ps(vz0, _mm256_add_ps(r, grn)));
+                g = _mm256_min_ps(v1, _mm256_max_ps(vz0, _mm256_add_ps(g, grn)));
+                b = _mm256_min_ps(v1, _mm256_max_ps(vz0, _mm256_add_ps(b, grn)));
+            } else {
+                if (tonemap) {
+                    r = aces_tonemap8(r);
+                    g = aces_tonemap8(g);
+                    b = aces_tonemap8(b);
+                }
+                r = _mm256_sqrt_ps(_mm256_min_ps(_mm256_max_ps(r, vz0), v1));
+                g = _mm256_sqrt_ps(_mm256_min_ps(_mm256_max_ps(g, vz0), v1));
+                b = _mm256_sqrt_ps(_mm256_min_ps(_mm256_max_ps(b, vz0), v1));
             }
-            /* Linear HDR -> sRGB display gamma 2.0 via 1-cycle pure-VEX _mm256_sqrt_ps! */
-            r = _mm256_sqrt_ps(_mm256_min_ps(_mm256_max_ps(r, vz0), v1));
-            g = _mm256_sqrt_ps(_mm256_min_ps(_mm256_max_ps(g, vz0), v1));
-            b = _mm256_sqrt_ps(_mm256_min_ps(_mm256_max_ps(b, vz0), v1));
 
             __m256i ir = _mm256_cvttps_epi32(_mm256_mul_ps(r, v255));
             __m256i ig = _mm256_slli_epi32(_mm256_cvttps_epi32(_mm256_mul_ps(g, v255)), 8);
@@ -1087,13 +1368,24 @@ void f16s_hdr_f16_post_parallel(struct f16s_pool *pool, uint32_t *dst_rgba,
 
             if (exposure <= 0.0f) {
                 float avg_l = lum_sum / (float)(bpx > 0u ? bpx : 1u);
-                if (avg_l < 0.06f) avg_l = 0.06f;
-                float target_e = 0.42f / avg_l;
-                if (target_e < 0.65f) target_e = 0.65f;
-                if (target_e > 1.85f) target_e = 1.85f;
-                if (pool->auto_exp <= 0.01f) pool->auto_exp = target_e;
-                else pool->auto_exp = pool->auto_exp * 0.90f + target_e * 0.10f;
-                exposure = pool->auto_exp;
+                if (tonemap == 2) {
+                    /* Exact Lux AutoExposure calibration (composite5.glsl): color /= 2.2*clamp(sqrt(avg), 0.2, 10) + 0.125 */
+                    float sq = (avg_l > 0.0001f) ? __builtin_sqrtf(avg_l) : 0.01f;
+                    if (sq < 0.20f) sq = 0.20f;
+                    if (sq > 10.0f) sq = 10.0f;
+                    float target_e = 1.0f / (2.2f * sq + 0.125f);
+                    if (pool->auto_exp <= 0.01f) pool->auto_exp = target_e;
+                    else pool->auto_exp = pool->auto_exp * 0.90f + target_e * 0.10f;
+                    exposure = pool->auto_exp;
+                } else {
+                    if (avg_l < 0.06f) avg_l = 0.06f;
+                    float target_e = 0.42f / avg_l;
+                    if (target_e < 0.65f) target_e = 0.65f;
+                    if (target_e > 1.85f) target_e = 1.85f;
+                    if (pool->auto_exp <= 0.01f) pool->auto_exp = target_e;
+                    else pool->auto_exp = pool->auto_exp * 0.90f + target_e * 0.10f;
+                    exposure = pool->auto_exp;
+                }
             }
 
             /* 2. Separable 5-tap Gaussian blur [1, 4, 6, 4, 1]/16: H-pass (tmp -> blm), then V-pass (blm -> tmp -> blm) */

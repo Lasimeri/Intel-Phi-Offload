@@ -26,6 +26,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
@@ -195,6 +196,70 @@ public final class MvexAtlasPacker {
         return (matTable[matId * 8 + 3] & MAT_F_NON_CUBE) != 0;
     }
 
+    public int luxIdOf(int matId) {
+        if (matId <= 0 || matId >= MAX_MATERIALS) return 0;
+        return matTable[matId * 8 + 7];
+    }
+
+    /** True if this block material waves in Lux_v1.2 waving.glsl (grass/plants/crops/vines/fire/lanterns). */
+    public boolean isWaving(int matId) {
+        int lid = luxIdOf(matId);
+        return (lid >= 10100 && lid <= 10108) || lid == 10249 || lid == 10251 || lid == 10252 || lid == 10253;
+    }
+
+    /** Exact Lux_v1.2 block.properties material classification by vanilla/modded block registry path. */
+    private static int classifyLuxId(Block block) {
+        Identifier key = BuiltInRegistries.BLOCK.getKey(block);
+        String p = (key != null) ? key.getPath() : "";
+        if (p.equals("water")) return 10300;
+        if (p.equals("lava")) return 10248;
+        if (p.contains("stained_glass") || p.equals("glass") || p.equals("glass_pane") || p.equals("tinted_glass")
+            || p.contains("ice") || p.equals("slime_block") || p.equals("honey_block")) {
+            return 10301;
+        }
+        if (p.equals("short_grass") || p.equals("fern") || p.equals("seagrass") || p.equals("dead_bush") || p.equals("bush")) {
+            return 10100;
+        }
+        if (p.equals("tall_grass") || p.equals("large_fern") || p.equals("tall_seagrass")
+            || p.equals("sunflower") || p.equals("lilac") || p.equals("rose_bush") || p.equals("peony") || p.equals("pitcher_plant")) {
+            return 10103;
+        }
+        if (p.equals("wheat") || p.equals("carrots") || p.equals("potatoes") || p.equals("beetroots")
+            || p.equals("nether_wart") || p.contains("stem") || p.contains("berry_bush") || p.equals("sugar_cane")) {
+            return 10102;
+        }
+        if (p.contains("leaves")) return 10105;
+        if (p.contains("vine") || p.equals("hanging_roots")) return 10106;
+        if (p.equals("lily_pad")) return 10107;
+        if (p.contains("sapling") || p.contains("tulip") || p.equals("dandelion") || p.equals("poppy")
+            || p.equals("blue_orchid") || p.equals("allium") || p.equals("azure_bluet") || p.equals("oxeye_daisy")
+            || p.equals("cornflower") || p.equals("lily_of_the_valley") || p.equals("wither_rose")
+            || p.equals("torchflower") || p.contains("azalea") || p.equals("pink_petals") || p.contains("wildflower")) {
+            return 10101;
+        }
+        if (p.contains("soul_fire") || p.contains("soul_torch") || p.contains("soul_campfire") || p.contains("soul_lantern")) {
+            return 10252;
+        }
+        if (p.equals("fire") || p.equals("campfire") || p.equals("torch") || p.equals("wall_torch")) return 10249;
+        if (p.equals("lantern")) return 10251;
+        if (p.equals("sea_lantern") || p.equals("beacon") || p.equals("end_rod") || p.equals("pearlescent_froglight")) return 10250;
+        if (p.equals("glowstone") || p.equals("shroomlight") || p.equals("jack_o_lantern")
+            || p.equals("ochre_froglight") || p.equals("verdant_froglight") || p.equals("redstone_lamp")
+            || p.contains("redstone_torch") || p.equals("magma_block") || p.equals("crying_obsidian")
+            || p.equals("respawn_anchor") || p.contains("amethyst_cluster") || p.contains("amethyst_bud")
+            || p.equals("glow_lichen") || p.contains("sculk_")) {
+            return 10254;
+        }
+        if (p.endsWith("_ore") || p.equals("iron_block") || p.equals("gold_block") || p.equals("diamond_block")
+            || p.equals("emerald_block") || p.equals("lapis_block") || p.equals("redstone_block")
+            || p.contains("copper") || p.equals("netherite_block") || p.contains("quartz")
+            || p.equals("amethyst_block") || p.equals("obsidian") || p.equals("ancient_debris")
+            || p.equals("gilded_blackstone") || p.equals("raw_iron_block") || p.equals("raw_gold_block")) {
+            return 10402;
+        }
+        return 0;
+    }
+
     public int tileForFace(int matId, int faceIdx) {
         if (matId <= 0 || matId >= MAX_MATERIALS) return 0;
         int w = matTable[matId * 8 + (faceIdx >> 1)];
@@ -215,6 +280,7 @@ public final class MvexAtlasPacker {
         int alphaBase = 255;
 
         Block block = state.getBlock();
+        int luxId = classifyLuxId(block);
         FluidState fs = state.getFluidState();
         ModelManager mm = mc.getModelManager();
 
@@ -288,12 +354,12 @@ public final class MvexAtlasPacker {
                 if (faceTiles[f] < 0) faceTiles[f] = fallbackTile;
             }
 
-            if (block instanceof LeavesBlock) {
+            if (block instanceof LeavesBlock || luxId == 10105) {
                 flags |= MAT_F_CUTOUT | MAT_F_FOLIAGE_SSS | MAT_F_TINT_FOLIAGE;
                 rough = 225;
-            } else if (hasAnyTranslucent || block == Blocks.ICE || block == Blocks.GLASS || block == Blocks.TINTED_GLASS) {
+            } else if (hasAnyTranslucent || luxId == 10301 || block == Blocks.ICE || block == Blocks.GLASS || block == Blocks.TINTED_GLASS) {
                 flags |= (block == Blocks.GLASS ? MAT_F_CUTOUT : MAT_F_TRANSLUCENT) | MAT_F_SPECULAR;
-                rough = 28;
+                rough = 24;
                 alphaBase = 160;
             } else if (hasAnyCutout) {
                 flags |= MAT_F_CUTOUT;
@@ -301,32 +367,34 @@ public final class MvexAtlasPacker {
                 flags |= MAT_F_OPAQUE;
             }
 
-            if (block == Blocks.GRASS_BLOCK || block == Blocks.SHORT_GRASS || block == Blocks.TALL_GRASS
-                || block == Blocks.FERN || block == Blocks.LARGE_FERN) {
+            if (block == Blocks.GRASS_BLOCK || luxId == 10100 || luxId == 10103) {
                 flags |= MAT_F_TINT_GRASS;
                 if (block != Blocks.GRASS_BLOCK) {
                     flags |= MAT_F_CUTOUT | MAT_F_FOLIAGE_SSS | MAT_F_NON_CUBE;
                 }
+            } else if (luxId == 10101 || luxId == 10102 || luxId == 10106 || luxId == 10107) {
+                flags |= MAT_F_CUTOUT | MAT_F_FOLIAGE_SSS;
+                if (hasTint) flags |= MAT_F_TINT_FOLIAGE;
             } else if (hasTint) {
                 flags |= MAT_F_TINT_FOLIAGE;
             }
 
-            if (!state.canOcclude() && !(block instanceof LeavesBlock) && block != Blocks.GLASS && block != Blocks.ICE) {
+            if (!state.canOcclude() && !(block instanceof LeavesBlock) && luxId != 10301
+                && block != Blocks.GLASS && block != Blocks.ICE) {
                 flags |= MAT_F_NON_CUBE;
                 flags &= ~MAT_F_OPAQUE;
             }
 
-            if (lightEmit > 0) {
+            if (lightEmit > 0 || (luxId >= 10200 && luxId <= 10254)) {
                 flags |= MAT_F_EMISSIVE;
+                if (lightEmit == 0) lightEmit = 10;
             }
 
-            /* Specular metallic / ore / polished mineral boost */
-            if (block == Blocks.DIAMOND_BLOCK || block == Blocks.GOLD_BLOCK || block == Blocks.IRON_BLOCK
-                || block == Blocks.EMERALD_BLOCK || block == Blocks.QUARTZ_BLOCK
-                || block == Blocks.OBSIDIAN || block == Blocks.AMETHYST_BLOCK) {
+            /* Exact Lux 10402 specular metallic / ore / polished mineral PBR */
+            if (luxId == 10402) {
                 flags |= MAT_F_SPECULAR;
-                rough = 48;
-                metal = 200;
+                rough = 44;
+                metal = 210;
             }
         }
 
@@ -334,7 +402,10 @@ public final class MvexAtlasPacker {
         int er = (fallbackAbgr) & 0xFF;
         int eg = (fallbackAbgr >>> 8) & 0xFF;
         int eb = (fallbackAbgr >>> 16) & 0xFF;
-        if ((flags & MAT_F_LAVA) != 0) { er = 255; eg = 110; eb = 20; }
+        if ((flags & MAT_F_LAVA) != 0 || luxId == 10248) { er = 255; eg = 108; eb = 18; lightEmit = 15; }
+        else if (luxId == 10252) { er = 90; eg = 225; eb = 255; lightEmit = Math.max(lightEmit, 14); }
+        else if (luxId == 10249 || luxId == 10251) { er = 255; eg = 200; eb = 115; lightEmit = Math.max(lightEmit, 15); }
+        else if (luxId == 10250) { er = 215; eg = 248; eb = 255; lightEmit = Math.max(lightEmit, 15); }
         else if (lightEmit >= 12) { er = Math.min(255, er + 60); eg = Math.min(255, eg + 40); }
 
         int base = id * 8;
@@ -345,7 +416,7 @@ public final class MvexAtlasPacker {
         matTable[base + 4] = fallbackAbgr;
         matTable[base + 5] = (er & 0xFF) | ((eg & 0xFF) << 8) | ((eb & 0xFF) << 16) | ((lightEmit & 0xFF) << 24);
         matTable[base + 6] = (rough & 0xFF) | ((metal & 0xFF) << 8) | ((alphaBase & 0xFF) << 16) | (1 << 24);
-        matTable[base + 7] = 0;
+        matTable[base + 7] = luxId;
 
         stateToMat.put(state, id);
         dirtyMat = true;

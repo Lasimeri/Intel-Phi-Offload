@@ -349,16 +349,24 @@ public final class Pvc implements AutoCloseable {
         }
     }
 
-    /** Stage 6 complete 8-physical-core pure-VEX post-processor (Bloom + Auto-Exposure + CAS + ACES + sRGB + 2x upscale). */
-    @SuppressWarnings("restricted")
+    /** Stage 6 complete 8-physical-core pure-VEX post-processor (Bloom + Auto-Exposure + Lux Prism2024 + Vignette + IEC sRGB + ColorGrade + Sharpen2 + 2x upscale). */
     public void hdrF16Post(long dstRgbaPtr, MemorySegment srcR, MemorySegment srcG, MemorySegment srcB,
                            int srcW, int srcH, int dstW, int dstH,
                            float exposure, float bloomStrength, float sharpenStrength, boolean tonemap) {
+        hdrF16Post(dstRgbaPtr, srcR, srcG, srcB, srcW, srcH, dstW, dstH,
+            exposure, bloomStrength, sharpenStrength, tonemap ? 2 : 0);
+    }
+
+    /** Stage 6 post-processor with explicit tonemapMode: 0=raw sRGB, 1=ACES, 2=exact Lux_v1.2 Prism2024+ColorGrade. */
+    @SuppressWarnings("restricted")
+    public void hdrF16Post(long dstRgbaPtr, MemorySegment srcR, MemorySegment srcG, MemorySegment srcB,
+                           int srcW, int srcH, int dstW, int dstH,
+                           float exposure, float bloomStrength, float sharpenStrength, int tonemapMode) {
         F16_DISPATCH_LOCK.lock();
         try {
             MemorySegment dst = MemorySegment.ofAddress(dstRgbaPtr).reinterpret((long) dstW * (long) dstH * 4L);
             f16HdrPost.invokeExact(sharedF16Pool, dst, srcR, srcG, srcB, srcW, srcH, dstW, dstH,
-                exposure, bloomStrength, sharpenStrength, tonemap ? 1 : 0, 0);
+                exposure, bloomStrength, sharpenStrength, tonemapMode, 0);
         } catch (Throwable t) {
             throw new IllegalStateException(t);
         } finally {

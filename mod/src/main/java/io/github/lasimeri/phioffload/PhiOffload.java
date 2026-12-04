@@ -102,7 +102,12 @@ public final class PhiOffload implements ModInitializer {
                         }))
                         .then(Commands.literal("ultra").executes(context -> {
                             MvexRenderer.setPreset("ultra");
-                            context.getSource().sendSuccess(() -> Component.literal("phi gfx preset: ULTRA (+soft Bayer penumbra +volumetric godrays)"), false);
+                            context.getSource().sendSuccess(() -> Component.literal("phi gfx preset: ULTRA (+soft Bayer penumbra +volumetric godrays +aurora)"), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("lux").executes(context -> {
+                            MvexRenderer.setPreset("lux");
+                            context.getSource().sendSuccess(() -> Component.literal("phi gfx preset: LUX v1.2 (complete ground-truth Lux shader port in 512-bit MVEX + Prism2024 VEX post)"), false);
                             return 1;
                         })))
                     .then(Commands.literal("distance")
