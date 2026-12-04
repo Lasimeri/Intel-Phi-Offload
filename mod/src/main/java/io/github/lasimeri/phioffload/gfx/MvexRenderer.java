@@ -6,7 +6,9 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import io.github.lasimeri.phioffload.card.NativeLib;
 import io.github.lasimeri.phioffload.card.Pvc;
 import java.lang.foreign.MemorySegment;
@@ -200,12 +202,26 @@ public final class MvexRenderer {
         if (target == null || target.getColorTexture() == null) {
             return false;
         }
+        GpuTexture colorTex = target.getColorTexture();
+        if (colorTex.isClosed()
+            || (colorTex.usage() & GpuTexture.USAGE_COPY_DST) == 0
+            || colorTex.getFormat().componentType() != GpuFormat.ComponentType.UNORM_8) {
+            lastStatus = "mvex-gfx: incompatible MainRenderTarget format/usage (" + colorTex.getFormat() + ", usage=" + colorTex.usage() + ")";
+            LOG.warn("phioffload-gfx: {}", lastStatus);
+            enabled = false;
+            return false;
+        }
         if (!ensureCard()) {
             return false;
         }
 
-        int w = Math.max(16, Math.min(1920, target.width & ~15));
-        int h = Math.max(16, Math.min(1080, target.height & ~15));
+        int tw = colorTex.getWidth(0);
+        int th = colorTex.getHeight(0);
+        int w = Math.max(16, Math.min(1920, tw & ~15));
+        int h = Math.max(16, Math.min(1080, th & ~15));
+        if (w > tw || h > th) {
+            return false;
+        }
         if (fbImage == null || fbW != w || fbH != h) {
             if (fbImage != null) {
                 fbImage.close();
@@ -257,9 +273,10 @@ public final class MvexRenderer {
         win.set(JAVA_FLOAT, reqOff + 160, -left.x() * tanHalfH);
         win.set(JAVA_FLOAT, reqOff + 164, -left.y() * tanHalfH);
         win.set(JAVA_FLOAT, reqOff + 168, -left.z() * tanHalfH);
-        win.set(JAVA_FLOAT, reqOff + 176, up.x() * tanHalfV);
-        win.set(JAVA_FLOAT, reqOff + 180, up.y() * tanHalfV);
-        win.set(JAVA_FLOAT, reqOff + 184, up.z() * tanHalfV);
+        /* Negate cam_up because GlCommandEncoder.writeToTexture uploads row 0 to OpenGL v=0 (bottom) */
+        win.set(JAVA_FLOAT, reqOff + 176, -up.x() * tanHalfV);
+        win.set(JAVA_FLOAT, reqOff + 180, -up.y() * tanHalfV);
+        win.set(JAVA_FLOAT, reqOff + 184, -up.z() * tanHalfV);
 
         long seq = gfxCard.ringSubmit(slot, Pvc.K_MC_GFX, 119, 65536L, outLen, outOff, reqOff, reqLen);
         Pvc.Reply rep = gfxCard.ringWait(slot, seq, 2.0);
@@ -274,9 +291,9 @@ public final class MvexRenderer {
         gfxCard.hdrF16ToRgba8(fbImage.getPointer(), rPlane, gPlane, bPlane, npx, 1.15f, true);
         long tTm1 = System.nanoTime();
 
-        /* Single zero-3D-shader display upload onto Minecraft's MainRenderTarget */
+        /* Single zero-3D-shader display upload onto Minecraft's MainRenderTarget at (mip=0, layer=0, x=0, y=0) */
         CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
-        enc.writeToTexture(target.getColorTexture(), fbImage, 0, 0, w, h);
+        enc.writeToTexture(colorTex, fbImage, 0, 0, 0, 0);
 
         totalFrames++;
         lastCompMs = rep.computeNs() / 1e6;
