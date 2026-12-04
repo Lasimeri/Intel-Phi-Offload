@@ -92,6 +92,8 @@ public final class PhiFrameGen {
     private static NativeImage    midImage;
     private static GpuTexture     midTex;
     private static GpuTextureView midView;
+    private static GpuTexture     midPresentTex;
+    private static GpuTextureView midPresentView;
 
     /* CPU 64B-aligned RGBA8 staging ring */
     private static Arena cpuArena;
@@ -264,9 +266,10 @@ public final class PhiFrameGen {
                     long tw1 = System.nanoTime();
                     lastWarpMs = (tw1 - tw0) * 1e-6;
 
-                    /* Present generated mid-frame F_{A+0.5} right BEFORE full-res real frame F_B! */
+                    /* Upload fgW x fgH warped mid-frame -> GPU bilinear upscale to full window sw x sh -> present F_{A+0.5}! */
                     curEncoder.writeToTexture(midTex, midImage, 0, 0, 0, 0);
-                    surface.blitFromTexture(curEncoder, midView);
+                    blitWithTracy(curEncoder, midView, midPresentView);
+                    surface.blitFromTexture(curEncoder, midPresentView);
                     curEncoder.submit();
                     surface.present();
                     totalGenFrames++;
@@ -426,10 +429,11 @@ public final class PhiFrameGen {
     }
 
     private static void ensureGpuResources(int sw, int sh) {
-        int wantFgW = Math.max(480, Math.min(960, ((sw / 2) + 15) & ~15));
-        int wantFgH = Math.max(272, Math.min(544, ((sh / 2) + 15) & ~15));
-        int wantLw = highQuality ? wantFgW : Math.max(240, ((wantFgW / 2) + 15) & ~15);
-        int wantLh = highQuality ? wantFgH : Math.max(144, ((wantFgH / 2) + 15) & ~15);
+        /* 32-aligned fg dims guarantee exact 2x2 AVX2 box downsample (lw = fgW/2, lh = fgH/2, both 16-aligned). */
+        int wantFgW = Math.max(480, Math.min(960, ((sw / 2) + 31) & ~31));
+        int wantFgH = Math.max(256, Math.min(544, ((sh / 2) + 31) & ~31));
+        int wantLw = highQuality ? wantFgW : (wantFgW / 2);
+        int wantLh = highQuality ? wantFgH : (wantFgH / 2);
 
         if (winW == sw && winH == sh && fgW == wantFgW && fgH == wantFgH && lumaW == wantLw && lumaH == wantLh
             && downTex != null && midImage != null) {
@@ -447,7 +451,7 @@ public final class PhiFrameGen {
         GpuDevice dev = RenderSystem.getDevice();
         for (int i = 0; i < REAL_SLOTS; i++) {
             realHoldTex[i] = dev.createTexture("PhiFG realHold " + i,
-                GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING,
+                GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_SRC,
                 GpuFormat.RGBA8_UNORM, sw, sh, 1, 1);
             realHoldView[i] = dev.createTextureView(realHoldTex[i]);
             realHoldId[i] = 0L;
@@ -470,9 +474,14 @@ public final class PhiFrameGen {
 
         midImage = new NativeImage(NativeImage.Format.RGBA, fgW, fgH, false);
         midTex = dev.createTexture("PhiFG mid",
-            GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+            GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_SRC,
             GpuFormat.RGBA8_UNORM, fgW, fgH, 1, 1);
         midView = dev.createTextureView(midTex);
+
+        midPresentTex = dev.createTexture("PhiFG midPresent",
+            GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_SRC,
+            GpuFormat.RGBA8_UNORM, sw, sh, 1, 1);
+        midPresentView = dev.createTextureView(midPresentTex);
 
         cpuArena = Arena.ofShared();
         for (int i = 0; i < CPU_SLOTS; i++) {
@@ -505,6 +514,8 @@ public final class PhiFrameGen {
         for (int i = 0; i < PBO_SLOTS; i++) {
             if (pbo[i] != null) { pbo[i].close(); pbo[i] = null; }
         }
+        if (midPresentView != null) { midPresentView.close(); midPresentView = null; }
+        if (midPresentTex != null)  { midPresentTex.close();  midPresentTex = null; }
         if (midView != null)  { midView.close();  midView = null; }
         if (midTex != null)   { midTex.close();   midTex = null; }
         if (midImage != null) { midImage.close(); midImage = null; }
