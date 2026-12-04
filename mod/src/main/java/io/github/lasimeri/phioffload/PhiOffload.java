@@ -6,6 +6,7 @@ import io.github.lasimeri.phioffload.card.PolyGate;
 import io.github.lasimeri.phioffload.card.Pvc;
 import io.github.lasimeri.phioffload.dp.card.DensityCard;
 import io.github.lasimeri.phioffload.gfx.MvexRenderer;
+import io.github.lasimeri.phioffload.gfx.PhiFrameGen;
 import io.github.lasimeri.phioffload.limits.Limits;
 import io.github.lasimeri.phioffload.offload.Offload;
 import io.github.lasimeri.phioffload.trace.Recorder;
@@ -125,6 +126,54 @@ public final class PhiOffload implements ModInitializer {
                     .then(Commands.literal("stats").executes(context -> {
                         context.getSource().sendSuccess(() -> Component.literal(MvexRenderer.statsLine()), false);
                         return 1;
+                    })))
+                .then(Commands.literal("fg")
+                    .then(Commands.literal("on").executes(context -> {
+                        PhiFrameGen.setEnabled(true);
+                        context.getSource().sendSuccess(() -> Component.literal("phi fg: ON (Adaptive 2x MVEX Optical-Flow on Card 0 Partition 1)"), false);
+                        return 1;
+                    }))
+                    .then(Commands.literal("off").executes(context -> {
+                        PhiFrameGen.setEnabled(false);
+                        context.getSource().sendSuccess(() -> Component.literal("phi fg: OFF (native 1x GPU/Iris passthrough)"), false);
+                        return 1;
+                    }))
+                    .then(Commands.literal("smooth")
+                        .then(Commands.literal("on").executes(context -> {
+                            PhiFrameGen.setSmoothEnabled(true);
+                            context.getSource().sendSuccess(() -> Component.literal("phi fg smooth: ON (AMD 3x3 weighted MVEX vector smoothing)"), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("off").executes(context -> {
+                            PhiFrameGen.setSmoothEnabled(false);
+                            context.getSource().sendSuccess(() -> Component.literal("phi fg smooth: OFF"), false);
+                            return 1;
+                        })))
+                    .then(Commands.literal("quality")
+                        .then(Commands.literal("fast").executes(context -> {
+                            PhiFrameGen.setHighQuality(false);
+                            context.getSource().sendSuccess(() -> Component.literal("phi fg quality: FAST (2x luma field, ~7.2 ms Card 0, 47.7 dB PSNR)"), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("high").executes(context -> {
+                            PhiFrameGen.setHighQuality(true);
+                            context.getSource().sendSuccess(() -> Component.literal("phi fg quality: HIGH (1x full-res luma field, ~10.2 ms Card 0)"), false);
+                            return 1;
+                        })))
+                    .then(Commands.literal("mode")
+                        .then(Commands.literal("adaptive").executes(context -> {
+                            PhiFrameGen.setAdaptiveMode(true);
+                            context.getSource().sendSuccess(() -> Component.literal("phi fg mode: ADAPTIVE (auto-skips on scene cuts, static frames, and >285 FPS)"), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("always").executes(context -> {
+                            PhiFrameGen.setAdaptiveMode(false);
+                            context.getSource().sendSuccess(() -> Component.literal("phi fg mode: ALWAYS (2x generation active at all native FPS, still guards scene cuts & static)"), false);
+                            return 1;
+                        })))
+                    .then(Commands.literal("stats").executes(context -> {
+                        context.getSource().sendSuccess(() -> Component.literal(PhiFrameGen.statsLine()), false);
+                        return 1;
                     })))));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> CardLink.stopping(false));
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
@@ -142,7 +191,8 @@ public final class PhiOffload implements ModInitializer {
         Thread writer = new Thread(PhiOffload::writeForever, "phioffload-profile-writer");
         writer.setDaemon(true);
         writer.start();
-        LOG.info("phioffload 0.12.0 (Dual 118+1 KNC: MC cores 0..29 + optional MVEX GFX Renderer cores 30..59 [gfx={}, toggle via /phi gfx on|off]): offload mode {}, {}; view distance limit {}; {}; density volumes from the card: {}; the profile goes to {} in the game folder",
+        LOG.info("phioffload 0.12.0 (Dual 118+1 KNC: MC cores 0..29 + Partition 1 cores 30..59 [fg={}, optional gfx={}, toggle via /phi fg|gfx]): offload mode {}, {}; view distance limit {}; {}; density volumes from the card: {}; the profile goes to {} in the game folder",
+            PhiFrameGen.isEnabled() ? "ON (Adaptive 2x Optical Flow)" : "off",
             MvexRenderer.isEnabled() ? "ON" : "off (GPU/Iris native)",
             Offload.mode().name().toLowerCase(Locale.ROOT),
             Offload.hostFallback() ? "fallback to the host's code allowed" : "the host waits for the card, no fallback to its own code",
@@ -171,7 +221,9 @@ public final class PhiOffload implements ModInitializer {
                     "# maxViewDistance: the view distance the server accepts, 32 (the game's limit) to 124",
                     "maxViewDistance=32",
                     "# gfx = off | on: optional Card 0 Partition 1 MVEX renderer (default off; toggle in-game with /phi gfx on|off)",
-                    "gfx=off"));
+                    "gfx=off",
+                    "# fg = on | off: Adaptive 2x MVEX Optical-Flow Frame Generation on Card 0 Partition 1 (toggle via /phi fg on|off)",
+                    "fg=on"));
             }
             Properties p = new Properties();
             try (Reader in = Files.newBufferedReader(file)) {
@@ -184,6 +236,7 @@ public final class PhiOffload implements ModInitializer {
             }
             Offload.configure(Offload.Mode.valueOf(p.getProperty("offload", "check").trim().toUpperCase(Locale.ROOT)), fallback.equals("host"));
             MvexRenderer.setEnabled("on".equalsIgnoreCase(p.getProperty("gfx", "off").trim()));
+            PhiFrameGen.setEnabled(!"off".equalsIgnoreCase(p.getProperty("fg", "on").trim()));
         } catch (IOException | IllegalArgumentException e) {
             LOG.warn("phioffload: {} is unreadable or holds a value it does not know; the offload stays off, the view distance limit 32", file, e);
             Offload.configure(Offload.Mode.OFF, true);

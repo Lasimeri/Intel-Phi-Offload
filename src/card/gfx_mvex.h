@@ -42,7 +42,8 @@ enum gfx_op {
     GFX_OP_QUAD_PIPELINE   = 4u,
     GFX_OP_WORLD_VOXEL_F16 = 5u,
     GFX_OP_WORLD_DELTA     = 6u,
-    GFX_OP_UNIFIED_SCENE   = 7u
+    GFX_OP_UNIFIED_SCENE   = 7u,
+    GFX_OP_OPTICAL_FLOW    = 8u  /* Adaptive 2x MVEX-OpticalFlow (AMD FSR 3 7-level pyramid + SAD search + mid vectors) */
 };
 
 /* Output pixel & mode flags (h->flags) */
@@ -334,10 +335,51 @@ struct gfx_lux_env {
     uint32_t light_dz, shadow_fade, lux_flags, dim_id;
 } __attribute__((aligned(64)));
 
-/* World ring & Lux v1.2 atmosphere module entry points */
+/* Adaptive 2x Optical-Flow Frame Generation ABI (GFX_OP_OPTICAL_FLOW = 8, Partition 1 118+1 MVEX cores).
+ * Ported directly from MVEX-OpticalFlow (AMD FSR 3 7-level Q6 pyramid + 16x16 SAD search + 3x3 filter
+ * + 4-candidate upscale + optional AMD 3x3 weighted smoothing + middle-instant bidirectional vectors). */
+#define FLOW_F_RESET    (1u << 0) /* Reset double-buffered pyramid history (first frame / resize) */
+#define FLOW_F_SMOOTH   (1u << 1) /* Apply AMD 3x3 weighted vector smoothing before mid-vector pick */
+#define FLOW_F_ADAPTIVE (1u << 2) /* Compute adaptive recommend_gen verdict from scene-cut & motion stats */
+
+struct gfx_flow_vec {
+    int16_t x, y; /* Motion vector in field-resolution pixels (newer -> older; half applied each way at mid-frame) */
+};
+_Static_assert(sizeof(struct gfx_flow_vec) == 4, "gfx_flow_vec is 4 bytes");
+
+/* Optical-flow request payload (64 bytes, located at base + sizeof(struct gfx_head) = base + 192). */
+struct gfx_flow_req {
+    uint32_t lw, lh;        /* Luma field width & height (multiples of 16, 64..1920 x 64..1088) */
+    uint32_t flags;         /* FLOW_F_* */
+    uint32_t luma_off;      /* 64B-aligned byte offset from base to lw * lh uint8_t luma bytes */
+    uint32_t enough_bits;   /* float32 bits: Level-0 early-out SAD threshold (0 -> default 8192.0f) */
+    uint32_t scene_l1_q16;  /* Scene-change L1 histogram threshold in Q16 (0 -> default 32768 = 0.50) */
+    uint32_t pad[10];
+};
+_Static_assert(sizeof(struct gfx_flow_req) == 64, "gfx_flow_req is 1 cache line");
+
+/* Optical-flow reply header (64 bytes at out + 0; followed at out + 64 by bw * bh struct gfx_flow_vec). */
+struct gfx_flow_out_hdr {
+    uint32_t status;        /* 0 = OK */
+    uint32_t lw, lh;        /* Luma field dims */
+    uint32_t bw, bh;        /* Block grid dims: (lw + 7) / 8, (lh + 7) / 8 */
+    uint32_t has_prev;      /* 1 = >= 2 frames landed and mid vectors valid; 0 = first frame */
+    uint32_t scene_changed; /* 1 = 9-section histogram L1 exceeded threshold (skip synthetic frame!) */
+    uint32_t moved_blocks;  /* Count of blocks with non-zero mid vector */
+    uint32_t total_blocks;  /* bw * bh */
+    uint32_t avg_mag_q4;    /* Mean vector magnitude (Q4 fixed-point) over moved blocks */
+    uint32_t recommend_gen; /* 1 = adaptive gate approves inserting generated mid-frame; 0 = skip */
+    uint32_t pad[5];
+};
+_Static_assert(sizeof(struct gfx_flow_out_hdr) == 64, "gfx_flow_out_hdr is 1 cache line");
+
+/* World ring, Optical-Flow & Lux v1.2 atmosphere module entry points */
 int  gfx_world_check(const struct gfx_head *h, const uint8_t *base);
 void gfx_world_delta_slice(const struct gfx_head *h, const uint8_t *base, uint8_t *out, int slice, int nslices);
 const struct gfx_world_ring *gfx_world_get(void);
+
+int  gfx_flow_check(const struct gfx_head *h, const uint8_t *base);
+void gfx_flow_slice(const struct gfx_head *h, const uint8_t *base, uint8_t *out, int slice, int nslices);
 
 void gfx_sin_v(const v16f *x, v16f *out);
 void gfx_cos_v(const v16f *x, v16f *out);

@@ -1,0 +1,8 @@
+NativeLib extracted: /tmp/phioffload-libpvc-5272224820705843018.so
+Partition 0 PolyGate: n 65536, slices 103, status 0, wrong 0, control 1 (want 1); ms compute 0.882 pull 1.744 push 0.375 total 3.006 wall 5.235
+Step 0: luma=1.12 ms card=5.78 ms hasPrev=0 scene=0 moved=0/2040 rec=0
+Step 1: luma=0.11 ms card=11.98 ms hasPrev=1 scene=0 moved=2040/2040 rec=1
+8C Warp: 2.56 ms | center_vec=(6,2) want=(6,2) | PSNR warp=99.99 dB vs repeat=13.86 dB (gain=+86.13 dB)
+Step 2: luma=0.20 ms card=16.53 ms hasPrev=1 scene=0 moved=0/2040 rec=0
+Partition 1 PMU lanes: 14.57/16
+SMOKE_FLOW2X_JAVA25_PASS

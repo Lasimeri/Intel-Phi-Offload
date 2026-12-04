@@ -42,6 +42,8 @@ public final class Pvc implements AutoCloseable {
     public static final int K_MC_PIPELINE = 51;
     public static final int K_MC_GAMEPLAY = 52;
     public static final int K_MC_GFX = 55;
+    public static final int FG_WARP_DISOCC = 1;
+    public static final int FG_WARP_HUD_ZERO = 2;
     public static final int RING_SLOTS = 4;
     /** Disjoint 4 x 60 MiB async ring regions in [128..368) MiB, clear of legacy [1..128) MiB. */
     public static final long RING_BASE = 128L << 20;
@@ -80,6 +82,8 @@ public final class Pvc implements AutoCloseable {
     private final MethodHandle f16HdrToRgba8;
     private final MethodHandle f16HdrToRgba8Scale;
     private final MethodHandle f16HdrPost;
+    private final MethodHandle f16RgbaToLuma;
+    private final MethodHandle f16FgWarp;
     private boolean held;
 
     private static volatile MemorySegment sharedF16Pool = MemorySegment.NULL;
@@ -89,7 +93,8 @@ public final class Pvc implements AutoCloseable {
     private Pvc(Arena arena, MemorySegment handle, MemorySegment window, MethodHandle call, MethodHandle callLocked,
         MethodHandle ringSubmit, MethodHandle ringPoll, MethodHandle ringWait, MethodHandle readPmu,
         MethodHandle lock, MethodHandle unlock, MethodHandle close,
-        MethodHandle f16Unpack, MethodHandle f16HdrToRgba8, MethodHandle f16HdrToRgba8Scale, MethodHandle f16HdrPost) {
+        MethodHandle f16Unpack, MethodHandle f16HdrToRgba8, MethodHandle f16HdrToRgba8Scale, MethodHandle f16HdrPost,
+        MethodHandle f16RgbaToLuma, MethodHandle f16FgWarp) {
         this.arena = arena;
         this.handle = handle;
         this.window = window;
@@ -106,6 +111,8 @@ public final class Pvc implements AutoCloseable {
         this.f16HdrToRgba8 = f16HdrToRgba8;
         this.f16HdrToRgba8Scale = f16HdrToRgba8Scale;
         this.f16HdrPost = f16HdrPost;
+        this.f16RgbaToLuma = f16RgbaToLuma;
+        this.f16FgWarp = f16FgWarp;
     }
 
     /** Opens the default MC worker control page (offset 0) and waits for readiness. */
@@ -164,6 +171,11 @@ public final class Pvc implements AutoCloseable {
                 FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT,
                     java.lang.foreign.ValueLayout.JAVA_FLOAT, java.lang.foreign.ValueLayout.JAVA_FLOAT,
                     java.lang.foreign.ValueLayout.JAVA_FLOAT, JAVA_INT, JAVA_INT));
+            MethodHandle f16RgbaToLuma = linker.downcallHandle(lib.find("f16s_rgba_to_luma_parallel").orElseThrow(),
+                FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
+            MethodHandle f16FgWarp = linker.downcallHandle(lib.find("f16s_fg_warp_rgba8_parallel").orElseThrow(),
+                FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT,
+                    JAVA_INT, JAVA_INT));
             MemorySegment path = arena.allocateFrom(windowPath);
             MemorySegment handle = (MemorySegment) openAt.invokeExact(path, ctrlOff, 5.0);
             if (handle.equals(MemorySegment.NULL)) {
@@ -179,7 +191,7 @@ public final class Pvc implements AutoCloseable {
                 }
             }
             return new Pvc(arena, handle, window, call, callLocked, ringSubmit, ringPoll, ringWait, readPmu,
-                lock, unlock, close, f16Unpack, f16HdrToRgba8, f16HdrToRgba8Scale, f16HdrPost);
+                lock, unlock, close, f16Unpack, f16HdrToRgba8, f16HdrToRgba8Scale, f16HdrPost, f16RgbaToLuma, f16FgWarp);
         } catch (RuntimeException e) {
             arena.close();
             throw e;
@@ -367,6 +379,40 @@ public final class Pvc implements AutoCloseable {
             MemorySegment dst = MemorySegment.ofAddress(dstRgbaPtr).reinterpret((long) dstW * (long) dstH * 4L);
             f16HdrPost.invokeExact(sharedF16Pool, dst, srcR, srcG, srcB, srcW, srcH, dstW, dstH,
                 exposure, bloomStrength, sharpenStrength, tonemapMode, 0);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        } finally {
+            F16_DISPATCH_LOCK.unlock();
+        }
+    }
+
+    /** 8-physical-core pure-VEX RGBA8 -> 8-bit BT.601 luma (1:1 or 2x2 box downsample) directly into DMA hostmem. */
+    public void rgbaToLuma(MemorySegment dstLuma, MemorySegment srcRgba, int srcW, int srcH,
+                           int dstW, int dstH, boolean nonTemporal) {
+        F16_DISPATCH_LOCK.lock();
+        try {
+            f16RgbaToLuma.invokeExact(sharedF16Pool, dstLuma, srcRgba, srcW, srcH, dstW, dstH, nonTemporal ? 1 : 0);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        } finally {
+            F16_DISPATCH_LOCK.unlock();
+        }
+    }
+
+    /** 8-physical-core pure-VEX bidirectional optical-flow mid-frame synthesis into dstRgbaPtr (NativeImage). */
+    @SuppressWarnings("restricted")
+    public void fgWarpRgba8(long dstRgbaPtr, MemorySegment frameA, MemorySegment frameB, MemorySegment vecsXy,
+                            int w, int h, int lw, int lh, int flags) {
+        MemorySegment dst = MemorySegment.ofAddress(dstRgbaPtr).reinterpret((long) w * (long) h * 4L);
+        fgWarpRgba8(dst, frameA, frameB, vecsXy, w, h, lw, lh, flags);
+    }
+
+    /** 8-physical-core pure-VEX bidirectional optical-flow mid-frame synthesis into dstRgba MemorySegment. */
+    public void fgWarpRgba8(MemorySegment dstRgba, MemorySegment frameA, MemorySegment frameB, MemorySegment vecsXy,
+                            int w, int h, int lw, int lh, int flags) {
+        F16_DISPATCH_LOCK.lock();
+        try {
+            f16FgWarp.invokeExact(sharedF16Pool, dstRgba, frameA, frameB, vecsXy, w, h, lw, lh, flags, 0);
         } catch (Throwable t) {
             throw new IllegalStateException(t);
         } finally {

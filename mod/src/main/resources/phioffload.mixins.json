@@ -18,6 +18,7 @@
 	"client": [
 		"GameRendererMvex",
 		"LevelRendererMvex",
+		"MinecraftFrameGen",
 		"SpriteContentsAccessor",
 		"ParticleEngineAccessor",
 		"ParticleGroupAccessor",

@@ -1,0 +1,28 @@
+Loaded real Lux 1080p frames: day=1920x1080 night=1920x1080
+Baselines (960x544 pan dx=12 dy=4 + static HUD): repeat_F0=18.07 dB | naive_50_50=20.04 dB
+
+=== FLOW FIELD 480x272 (grid 60x34, exp_v=(6.0,2.0)) ===
+  Timing: card_avg=9.17 ms (best=7.17 ms, 109.1 FPS cap) | host_luma=0.690 ms | host_warp=2.582 ms | PMU=11.81/16 lanes
+  Motion: has_prev=1 scene=0 moved=1975/2040 avg_mag=7.00 px recommend_gen=1 | vec_acc=99.9% (1342/1344)
+  Quality: warp(DISOCC)=47.66 dB | warp(PLAIN)=47.66 dB | gain_vs_naive=+27.63 dB | hud_err_px=0
+  Static test: moved=0 scene=0 recommend_gen=0 (expect moved==0, rec==0)
+  Scene-cut test: scene=1 recommend_gen=0 (expect scene==1, rec==0)
+  VERDICT(480x272): PASS
+
+=== FLOW FIELD 640x368 (grid 80x46, exp_v=(8.0,2.7)) ===
+  Timing: card_avg=10.37 ms (best=7.89 ms, 96.4 FPS cap) | host_luma=1.906 ms | host_warp=10.079 ms | PMU=14.93/16 lanes
+  Motion: has_prev=1 scene=0 moved=3558/3680 avg_mag=9.31 px recommend_gen=1 | vec_acc=93.2% (2550/2736)
+  Quality: warp(DISOCC)=37.29 dB | warp(PLAIN)=37.29 dB | gain_vs_naive=+17.25 dB | hud_err_px=0
+  Static test: moved=0 scene=0 recommend_gen=0 (expect moved==0, rec==0)
+  Scene-cut test: scene=1 recommend_gen=0 (expect scene==1, rec==0)
+  VERDICT(640x368): PASS
+
+=== FLOW FIELD 960x544 (grid 120x68, exp_v=(12.0,4.0)) ===
+  Timing: card_avg=12.01 ms (best=10.19 ms, 83.2 FPS cap) | host_luma=1.991 ms | host_warp=2.365 ms | PMU=15.67/16 lanes
+  Motion: has_prev=1 scene=0 moved=7911/8160 avg_mag=13.94 px recommend_gen=1 | vec_acc=99.9% (6722/6728)
+  Quality: warp(DISOCC)=46.80 dB | warp(PLAIN)=46.80 dB | gain_vs_naive=+26.76 dB | hud_err_px=0
+  Static test: moved=0 scene=0 recommend_gen=0 (expect moved==0, rec==0)
+  Scene-cut test: scene=1 recommend_gen=0 (expect scene==1, rec==0)
+  VERDICT(960x544): PASS
+
+OVERALL GATE VERDICT: GATE_FLOW_2X_PASS

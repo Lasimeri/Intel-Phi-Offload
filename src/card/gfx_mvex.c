@@ -79,6 +79,10 @@ int gfx_check(const uint8_t *base, uint64_t len, uint64_t out_bytes, uint64_t sc
         return gfx_world_check(h, base);
     }
 
+    if (h->op == GFX_OP_OPTICAL_FLOW) {
+        return gfx_flow_check(h, base);
+    }
+
     if (h->width == 0u || h->height == 0u || h->width > 4096u || h->height > 2160u) return -1;
     if ((h->width & 15u) != 0u || (h->height & 15u) != 0u) return -1;
     const uint64_t fb_b = gfx_fb_bytes(h->width, h->height, h->flags);
@@ -707,6 +711,10 @@ void gfx_slice(void *arg, int slice, int nslices)
         run_voxel_dda_core(h, c->base, c->out, slice, nslices, 1);
     } else if (h->op == GFX_OP_WORLD_DELTA) {
         gfx_world_delta_slice(h, c->base, c->out, slice, nslices);
+        dpw_pmu_end(pmu_slot, pmu_fd, pmu_p0, 1u, 0u);
+        return;
+    } else if (h->op == GFX_OP_OPTICAL_FLOW) {
+        gfx_flow_slice(h, c->base, c->out, slice, nslices);
         dpw_pmu_end(pmu_slot, pmu_fd, pmu_p0, 1u, 0u);
         return;
     } else if (h->op == GFX_OP_UNIFIED_SCENE) {

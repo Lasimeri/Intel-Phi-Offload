@@ -104,6 +104,25 @@ void f16s_hdr_f16_post_parallel(struct f16s_pool *pool, uint32_t *dst_rgba,
                                 float exposure, float bloom_strength, float sharpen_strength,
                                 int tonemap, int non_temporal);
 
+/* Adaptive 2x MVEX Optical-Flow Frame Generation host kernels (8-physical-core pure-VEX AVX2+FMA3):
+ *   1. f16s_rgba_to_luma_parallel: RGBA8888 -> BT.601 8-bit luma (1:1 or 2x2 box downsample) into DMA hostmem.
+ *   2. f16s_fg_warp_rgba8_parallel: bidirectional triangle-weighted mid-frame synthesis from Card 0 mid vectors. */
+#define F16S_FG_WARP_DISOCC   (1u << 0) /* Branchless AVX2 disocclusion guard (suppresses edge ghosting) */
+#define F16S_FG_WARP_HUD_ZERO (1u << 1) /* Zero-vector tiles copy frame_b verbatim (crisp HUD/text) */
+
+void f16s_rgba_to_luma_parallel(struct f16s_pool *pool, uint8_t *dst_luma,
+                                const uint32_t *src_rgba,
+                                uint32_t src_w, uint32_t src_h,
+                                uint32_t dst_w, uint32_t dst_h,
+                                int non_temporal);
+
+void f16s_fg_warp_rgba8_parallel(struct f16s_pool *pool, uint32_t *dst_rgba,
+                                 const uint32_t *frame_a, const uint32_t *frame_b,
+                                 const int16_t *vecs_xy,
+                                 uint32_t w, uint32_t h,
+                                 uint32_t lw, uint32_t lh,
+                                 uint32_t flags, int non_temporal);
+
 /* Lock-free 4-slot multi-image ring coordinator over a live struct pvc (/dev/shm/phi-hostmem).
  * Allows completely out-of-order acquire -> parallel pack -> async KNC submit -> OOO poll ->
  * parallel unpack -> release with zero lock-step ordering and zero async collisions. */

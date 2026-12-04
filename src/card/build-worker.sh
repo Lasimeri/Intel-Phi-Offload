@@ -46,7 +46,7 @@ done
 # (src/card/dp, written on kncv.h) and the request's check and slice runner. Needs the worker source
 # patched by patch-wrapper-kind49.sh. The same refusal of x87 code applies.
 if grep -q 'K_MC_DP' "$vpu/worker.S"; then
-    for c in dp/flatten dp/link dp/arith dp/interp dp/noise dp/spline dp/aquifer dp/blocks dp/terrain dp/surface dp/carve dp/dp_features worldstore dpworker pipeline sim_entity sim_mob sim_path sim_fluid sim_econ sim_f16stream gameplay gfx_world gfx_atmo gfx_unified gfx_mvex; do
+    for c in dp/flatten dp/link dp/arith dp/interp dp/noise dp/spline dp/aquifer dp/blocks dp/terrain dp/surface dp/carve dp/dp_features worldstore dpworker pipeline sim_entity sim_mob sim_path sim_fluid sim_econ sim_f16stream gameplay gfx_world gfx_atmo gfx_unified gfx_flow gfx_mvex; do
         b=$(basename "$c")
         "$VCC" "${flags[@]}" -DKNCV_CARD -I"$here/dp" -S -o "$obj/$b.s" "$here/$c.c"
         n=$(grep -c -P '^\tf(ld|st|add|sub|mul|div|ild|ist|xch|chs|abs|com|ucom|sqrt|rndint|prem|scale|xam|tst|init|wait|nop)' "$obj/$b.s" || true)

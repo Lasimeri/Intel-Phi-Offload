@@ -345,7 +345,9 @@ enum f16s_task_op {
     F16S_TASK_HDR_RGBA8       = 3,
     F16S_TASK_HDR_RGBA8_SCALE = 4,
     F16S_TASK_HDR_POST        = 5,
-    F16S_TASK_STOP            = 6
+    F16S_TASK_RGBA_LUMA       = 6,
+    F16S_TASK_FG_WARP         = 7,
+    F16S_TASK_STOP            = 8
 };
 
 struct f16s_worker_slot {
@@ -990,6 +992,374 @@ static void f16s_hdr_f16_post_rows(uint32_t *dst_rgba,
     }
 }
 
+/* ================================================================ 8-CORE PURE-VEX OPTICAL-FLOW LUMA & BIDIRECTIONAL WARP */
+
+static inline __m256i f16s_luma16_u16_avx2(const uint32_t *p, __m256i w_rgb)
+{
+    /* 16 RGBA8 pixels -> 16 BT.601 luma values in [0..32640] (38*R + 75*G + 15*B), exact sequential order. */
+    __m256i p0 = _mm256_loadu_si256((const __m256i *)(p + 0u));
+    __m256i p1 = _mm256_loadu_si256((const __m256i *)(p + 8u));
+    __m256i q0 = _mm256_maddubs_epi16(p0, w_rgb);
+    __m256i q1 = _mm256_maddubs_epi16(p1, w_rgb);
+    return _mm256_permute4x64_epi64(_mm256_hadd_epi16(q0, q1), 0xD8);
+}
+
+static void f16s_rgba_to_luma_rows(uint8_t *dst_luma, const uint32_t *src_rgba,
+                                   uint32_t src_w, uint32_t src_h,
+                                   uint32_t dst_w, uint32_t dst_h,
+                                   uint32_t y0, uint32_t y1, int non_temporal)
+{
+    if (src_w == 0u || src_h == 0u || dst_w == 0u || dst_h == 0u) return;
+    /* Signed byte weights [38, 75, 15, 0] sum to 128 -> BT.601 (0.2969, 0.5859, 0.1172). */
+    const __m256i w_rgb = _mm256_set1_epi32(0x000F4B26);
+    const __m256i v64   = _mm256_set1_epi16(64);
+    const __m256i v128  = _mm256_set1_epi16(128);
+    const int exact_1x = (dst_w == src_w && dst_h == src_h);
+    const int exact_2x = (dst_w * 2u == src_w && dst_h * 2u == src_h);
+    const int use_nt = non_temporal && (((uintptr_t)dst_luma & 31u) == 0u) && ((dst_w & 31u) == 0u);
+
+    if (exact_1x) {
+        for (uint32_t y = y0; y < y1; y++) {
+            const uint32_t *srow = src_rgba + (size_t)y * (size_t)src_w;
+            uint8_t *drow = dst_luma + (size_t)y * (size_t)dst_w;
+            uint32_t x = 0;
+            for (; x + 32u <= dst_w; x += 32u) {
+                __m256i l0 = _mm256_srli_epi16(_mm256_add_epi16(f16s_luma16_u16_avx2(srow + x, w_rgb), v64), 7);
+                __m256i l1 = _mm256_srli_epi16(_mm256_add_epi16(f16s_luma16_u16_avx2(srow + x + 16u, w_rgb), v64), 7);
+                __m256i pk = _mm256_permute4x64_epi64(_mm256_packus_epi16(l0, l1), 0xD8);
+                if (use_nt) _mm256_stream_si256((__m256i *)(drow + x), pk);
+                else        _mm256_storeu_si256((__m256i *)(drow + x), pk);
+            }
+            for (; x < dst_w; x++) {
+                uint32_t px = srow[x];
+                uint32_t r = px & 0xFFu, g = (px >> 8) & 0xFFu, b = (px >> 16) & 0xFFu;
+                drow[x] = (uint8_t)((38u * r + 75u * g + 15u * b + 64u) >> 7);
+            }
+        }
+    } else if (exact_2x) {
+        for (uint32_t y = y0; y < y1; y++) {
+            const uint32_t *r0 = src_rgba + (size_t)(y * 2u) * (size_t)src_w;
+            const uint32_t *r1 = r0 + (size_t)src_w;
+            uint8_t *drow = dst_luma + (size_t)y * (size_t)dst_w;
+            uint32_t x = 0;
+            for (; x + 32u <= dst_w; x += 32u) {
+                const uint32_t sx = x * 2u;
+                __m256i va0 = _mm256_avg_epu16(f16s_luma16_u16_avx2(r0 + sx +  0u, w_rgb),
+                                               f16s_luma16_u16_avx2(r1 + sx +  0u, w_rgb));
+                __m256i va1 = _mm256_avg_epu16(f16s_luma16_u16_avx2(r0 + sx + 16u, w_rgb),
+                                               f16s_luma16_u16_avx2(r1 + sx + 16u, w_rgb));
+                __m256i h0  = _mm256_permute4x64_epi64(_mm256_hadd_epi16(va0, va1), 0xD8);
+                __m256i u0  = _mm256_srli_epi16(_mm256_add_epi16(h0, v128), 8);
+
+                __m256i vb0 = _mm256_avg_epu16(f16s_luma16_u16_avx2(r0 + sx + 32u, w_rgb),
+                                               f16s_luma16_u16_avx2(r1 + sx + 32u, w_rgb));
+                __m256i vb1 = _mm256_avg_epu16(f16s_luma16_u16_avx2(r0 + sx + 48u, w_rgb),
+                                               f16s_luma16_u16_avx2(r1 + sx + 48u, w_rgb));
+                __m256i h1  = _mm256_permute4x64_epi64(_mm256_hadd_epi16(vb0, vb1), 0xD8);
+                __m256i u1  = _mm256_srli_epi16(_mm256_add_epi16(h1, v128), 8);
+
+                __m256i pk  = _mm256_permute4x64_epi64(_mm256_packus_epi16(u0, u1), 0xD8);
+                if (use_nt) _mm256_stream_si256((__m256i *)(drow + x), pk);
+                else        _mm256_storeu_si256((__m256i *)(drow + x), pk);
+            }
+            for (; x < dst_w; x++) {
+                uint32_t sx = x * 2u;
+                uint32_t p00 = r0[sx], p01 = r0[sx + 1u], p10 = r1[sx], p11 = r1[sx + 1u];
+                uint32_t r = (p00 & 0xFFu) + (p01 & 0xFFu) + (p10 & 0xFFu) + (p11 & 0xFFu);
+                uint32_t g = ((p00 >> 8) & 0xFFu) + ((p01 >> 8) & 0xFFu) + ((p10 >> 8) & 0xFFu) + ((p11 >> 8) & 0xFFu);
+                uint32_t b = ((p00 >> 16) & 0xFFu) + ((p01 >> 16) & 0xFFu) + ((p10 >> 16) & 0xFFu) + ((p11 >> 16) & 0xFFu);
+                drow[x] = (uint8_t)((38u * r + 75u * g + 15u * b + 256u) >> 9);
+            }
+        }
+    } else {
+        const uint64_t x_step = ((uint64_t)src_w << 16) / (uint64_t)dst_w;
+        for (uint32_t y = y0; y < y1; y++) {
+            uint32_t sy = (uint32_t)(((uint64_t)y * (uint64_t)src_h) / (uint64_t)dst_h);
+            if (sy >= src_h) sy = src_h - 1u;
+            const uint32_t *srow = src_rgba + (size_t)sy * (size_t)src_w;
+            uint8_t *drow = dst_luma + (size_t)y * (size_t)dst_w;
+            uint64_t xf = 0;
+            for (uint32_t x = 0; x < dst_w; x++) {
+                uint32_t sx = (uint32_t)(xf >> 16);
+                if (sx >= src_w) sx = src_w - 1u;
+                uint32_t px = srow[sx];
+                uint32_t r = px & 0xFFu, g = (px >> 8) & 0xFFu, b = (px >> 16) & 0xFFu;
+                drow[x] = (uint8_t)((38u * r + 75u * g + 15u * b + 64u) >> 7);
+                xf += x_step;
+            }
+        }
+    }
+    if (use_nt) _mm_sfence();
+}
+
+static inline int32_t fg_clamp_i32(int32_t v, int32_t lo, int32_t hi)
+{
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+
+static inline void fg_split_vec(int16_t vx, int16_t vy, int32_t sx_q8, int32_t sy_q8,
+                                int32_t *ax, int32_t *ay, int32_t *bx, int32_t *by)
+{
+    int32_t fx = ((int32_t)vx * sx_q8) / 256;
+    int32_t fy = ((int32_t)vy * sy_q8) / 256;
+    int32_t hx = fx / 2;
+    int32_t hy = fy / 2;
+    *ax = hx;
+    *bx = fx - hx;
+    *ay = hy;
+    *by = fy - hy;
+}
+
+static inline uint32_t fg_max_rgb_diff(uint32_t pa, uint32_t pb)
+{
+    uint32_t ra = pa & 0xFFu, ga = (pa >> 8) & 0xFFu, ba = (pa >> 16) & 0xFFu;
+    uint32_t rb = pb & 0xFFu, gb = (pb >> 8) & 0xFFu, bb = (pb >> 16) & 0xFFu;
+    uint32_t dr = ra > rb ? ra - rb : rb - ra;
+    uint32_t dg = ga > gb ? ga - gb : gb - ga;
+    uint32_t db = ba > bb ? ba - bb : bb - ba;
+    uint32_t m = dr > dg ? dr : dg;
+    return m > db ? m : db;
+}
+
+static inline uint32_t fg_blend_px_scalar(uint32_t pa, uint32_t pb, uint32_t sa_at_b, uint32_t sb_at_a,
+                                          uint32_t cur_a, uint32_t cur_b, int disocc, int hud_zero)
+{
+    uint32_t wd = fg_max_rgb_diff(pa, pb);
+    if (hud_zero && wd > 16u) {
+        if ((cur_a & 0x00FFFFFFu) == (cur_b & 0x00FFFFFFu)) return cur_b | 0xFF000000u;
+        if (wd > 32u) {
+            int a_is_hud = ((pa & 0x00FFFFFFu) == (sb_at_a & 0x00FFFFFFu));
+            int b_is_hud = ((pb & 0x00FFFFFFu) == (sa_at_b & 0x00FFFFFFu));
+            if (a_is_hud && !b_is_hud) return pb | 0xFF000000u;
+            if (b_is_hud && !a_is_hud) return pa | 0xFF000000u;
+        }
+    }
+    if (disocc && wd > 96u) return pb | 0xFF000000u;
+    uint32_t rr = ((pa & 0xFFu) + (pb & 0xFFu) + 1u) >> 1;
+    uint32_t gg = (((pa >> 8) & 0xFFu) + ((pb >> 8) & 0xFFu) + 1u) >> 1;
+    uint32_t bb = (((pa >> 16) & 0xFFu) + ((pb >> 16) & 0xFFu) + 1u) >> 1;
+    return 0xFF000000u | (bb << 16) | (gg << 8) | rr;
+}
+
+static void f16s_fg_warp_rgba8_tiles(uint32_t *dst_rgba, const uint32_t *frame_a, const uint32_t *frame_b,
+                                     const int16_t *vecs_xy, uint32_t w, uint32_t h,
+                                     uint32_t lw, uint32_t lh, uint32_t ty0, uint32_t ty1,
+                                     uint32_t flags, int non_temporal)
+{
+    if (w == 0u || h == 0u || lw == 0u || lh == 0u) return;
+    const uint32_t bw = (lw + 7u) / 8u;
+    const uint32_t bh = (lh + 7u) / 8u;
+    if (bw == 0u || bh == 0u) return;
+
+    const int32_t iw = (int32_t)w, ih = (int32_t)h;
+    const int32_t sx_q8 = (int32_t)(((uint64_t)w * 256ULL + (uint64_t)(lw >> 1)) / (uint64_t)lw);
+    const int32_t sy_q8 = (int32_t)(((uint64_t)h * 256ULL + (uint64_t)(lh >> 1)) / (uint64_t)lh);
+    const int disocc   = (flags & F16S_FG_WARP_DISOCC) != 0u;
+    const int hud_zero = (flags & F16S_FG_WARP_HUD_ZERO) != 0u;
+    const __m256i valp   = _mm256_set1_epi32((int)0xFF000000u);
+    const __m256i vrgb   = _mm256_set1_epi32(0x00FFFFFF);
+    const __m256i vthr96 = _mm256_set1_epi8(96);
+    const __m256i vthr32 = _mm256_set1_epi8(32);
+    const __m256i vthr16 = _mm256_set1_epi8(16);
+    const __m256i vz0    = _mm256_setzero_si256();
+    (void)non_temporal;
+
+    for (uint32_t by = ty0; by < ty1; by++) {
+        const uint32_t py0 = (uint32_t)(((uint64_t)by * (uint64_t)h) / (uint64_t)bh);
+        const uint32_t py1 = (uint32_t)(((uint64_t)(by + 1u) * (uint64_t)h) / (uint64_t)bh);
+        const uint32_t th  = py1 - py0;
+        const uint32_t th_half = (th > 1u) ? (th >> 1) : 1u;
+
+        for (uint32_t bx = 0; bx < bw; bx++) {
+            const uint32_t px0 = (uint32_t)(((uint64_t)bx * (uint64_t)w) / (uint64_t)bw);
+            const uint32_t px1 = (uint32_t)(((uint64_t)(bx + 1u) * (uint64_t)w) / (uint64_t)bw);
+            const uint32_t tw  = px1 - px0;
+            const uint32_t tw_half = (tw > 1u) ? (tw >> 1) : 1u;
+
+            /* Gather 3x3 surrounding motion vectors */
+            int16_t nx[3][3], ny[3][3];
+            int same = 1;
+            int16_t ref_x = 0, ref_y = 0;
+            for (int dy = 0; dy < 3; dy++) {
+                int32_t syb = fg_clamp_i32((int32_t)by + dy - 1, 0, (int32_t)bh - 1);
+                for (int dx = 0; dx < 3; dx++) {
+                    int32_t sxb = fg_clamp_i32((int32_t)bx + dx - 1, 0, (int32_t)bw - 1);
+                    size_t vi = ((size_t)syb * (size_t)bw + (size_t)sxb) * 2u;
+                    nx[dy][dx] = vecs_xy[vi + 0u];
+                    ny[dy][dx] = vecs_xy[vi + 1u];
+                    if (dy == 0 && dx == 0) {
+                        ref_x = nx[0][0];
+                        ref_y = ny[0][0];
+                    } else if (nx[dy][dx] != ref_x || ny[dy][dx] != ref_y) {
+                        same = 0;
+                    }
+                }
+            }
+
+            if (same) {
+                if (ref_x == 0 && ref_y == 0 && hud_zero) {
+                    /* Static / HUD tile: exact frame_b passthrough (zero text/crosshair ghosting) */
+                    for (uint32_t y = py0; y < py1; y++) {
+                        const uint32_t *sb = frame_b + (size_t)y * (size_t)w + px0;
+                        uint32_t *dst = dst_rgba + (size_t)y * (size_t)w + px0;
+                        uint32_t c = 0;
+                        for (; c + 8u <= tw; c += 8u) {
+                            __m256i vb = _mm256_loadu_si256((const __m256i *)(sb + c));
+                            _mm256_storeu_si256((__m256i *)(dst + c), _mm256_or_si256(vb, valp));
+                        }
+                        for (; c < tw; c++) dst[c] = sb[c] | 0xFF000000u;
+                    }
+                    continue;
+                }
+                int32_t ax, ay, bvx, bvy;
+                fg_split_vec(ref_x, ref_y, sx_q8, sy_q8, &ax, &ay, &bvx, &bvy);
+                const int interior_x = ((int32_t)px0 + ax >= 0) && ((int32_t)px1 + ax <= iw)
+                                    && ((int32_t)px0 - bvx >= 0) && ((int32_t)px1 - bvx <= iw);
+                for (uint32_t y = py0; y < py1; y++) {
+                    const uint32_t ya = (uint32_t)fg_clamp_i32((int32_t)y + ay, 0, ih - 1);
+                    const uint32_t yb = (uint32_t)fg_clamp_i32((int32_t)y - bvy, 0, ih - 1);
+                    const uint32_t *ra  = frame_a + (size_t)ya * (size_t)w;
+                    const uint32_t *rb  = frame_b + (size_t)yb * (size_t)w;
+                    const uint32_t *rba = frame_b + (size_t)ya * (size_t)w;
+                    const uint32_t *rab = frame_a + (size_t)yb * (size_t)w;
+                    const uint32_t *ca  = frame_a + (size_t)y * (size_t)w + px0;
+                    const uint32_t *cb  = frame_b + (size_t)y * (size_t)w + px0;
+                    uint32_t *dst = dst_rgba + (size_t)y * (size_t)w + px0;
+
+                    if (interior_x) {
+                        const uint32_t *sa  = ra  + ((int32_t)px0 + ax);
+                        const uint32_t *sb  = rb  + ((int32_t)px0 - bvx);
+                        const uint32_t *sba = rba + ((int32_t)px0 + ax);
+                        const uint32_t *sab = rab + ((int32_t)px0 - bvx);
+                        uint32_t c = 0;
+                        for (; c + 8u <= tw; c += 8u) {
+                            __m256i va  = _mm256_loadu_si256((const __m256i *)(sa + c));
+                            __m256i vb  = _mm256_loadu_si256((const __m256i *)(sb + c));
+                            __m256i out = _mm256_avg_epu8(va, vb);
+                            if (disocc || hud_zero) {
+                                __m256i diff = _mm256_or_si256(_mm256_subs_epu8(va, vb), _mm256_subs_epu8(vb, va));
+                                if (disocc) {
+                                    __m256i o96 = _mm256_and_si256(_mm256_subs_epu8(diff, vthr96), vrgb);
+                                    __m256i ok  = _mm256_cmpeq_epi32(o96, vz0);
+                                    out = _mm256_blendv_epi8(vb, out, ok);
+                                }
+                                if (hud_zero) {
+                                    /* Branchless Static-HUD Pixel Rescue + Ghost-Echo Suppression:
+                                     * 1) If warped lookup hit static HUD pixel in A (va == B[x+ax]), pick clean vb.
+                                     * 2) If warped lookup hit static HUD pixel in B (vb == A[x-bx]), pick clean va.
+                                     * 3) If current unshifted pixel (x,y) is exact static HUD (ca == cb) and warped differs, keep cb. */
+                                    __m256i o32 = _mm256_and_si256(_mm256_subs_epu8(diff, vthr32), vrgb);
+                                    __m256i m32 = _mm256_andnot_si256(_mm256_cmpeq_epi32(o32, vz0), _mm256_set1_epi32(-1));
+                                    if (!_mm256_testz_si256(m32, m32)) {
+                                        __m256i vsba = _mm256_loadu_si256((const __m256i *)(sba + c));
+                                        __m256i vsab = _mm256_loadu_si256((const __m256i *)(sab + c));
+                                        __m256i ahud = _mm256_cmpeq_epi32(_mm256_and_si256(va, vrgb), _mm256_and_si256(vsba, vrgb));
+                                        __m256i bhud = _mm256_cmpeq_epi32(_mm256_and_si256(vb, vrgb), _mm256_and_si256(vsab, vrgb));
+                                        __m256i pick_b = _mm256_and_si256(m32, _mm256_andnot_si256(bhud, ahud));
+                                        __m256i pick_a = _mm256_and_si256(m32, _mm256_andnot_si256(ahud, bhud));
+                                        out = _mm256_blendv_epi8(out, vb, pick_b);
+                                        out = _mm256_blendv_epi8(out, va, pick_a);
+                                    }
+                                    __m256i o16 = _mm256_and_si256(_mm256_subs_epu8(diff, vthr16), vrgb);
+                                    __m256i m16 = _mm256_andnot_si256(_mm256_cmpeq_epi32(o16, vz0), _mm256_set1_epi32(-1));
+                                    if (!_mm256_testz_si256(m16, m16)) {
+                                        __m256i vca = _mm256_loadu_si256((const __m256i *)(ca + c));
+                                        __m256i vcb = _mm256_loadu_si256((const __m256i *)(cb + c));
+                                        __m256i cur_stat = _mm256_cmpeq_epi32(_mm256_and_si256(vca, vrgb), _mm256_and_si256(vcb, vrgb));
+                                        out = _mm256_blendv_epi8(out, vcb, _mm256_and_si256(m16, cur_stat));
+                                    }
+                                }
+                            }
+                            _mm256_storeu_si256((__m256i *)(dst + c), _mm256_or_si256(out, valp));
+                        }
+                        for (; c < tw; c++) {
+                            dst[c] = fg_blend_px_scalar(sa[c], sb[c], sab[c], sba[c], ca[c], cb[c], disocc, hud_zero);
+                        }
+                    } else {
+                        for (uint32_t c = 0; c < tw; c++) {
+                            int32_t x = (int32_t)(px0 + c);
+                            int32_t xa = fg_clamp_i32(x + ax, 0, iw - 1);
+                            int32_t xb = fg_clamp_i32(x - bvx, 0, iw - 1);
+                            dst[c] = fg_blend_px_scalar(ra[xa], rb[xb], rab[xb], rba[xa], ca[c], cb[c], disocc, hud_zero);
+                        }
+                    }
+                }
+                continue;
+            }
+
+            /* Motion-boundary tile: seamless 4-block triangle-weighted bilinear warp (exact MVEX-OpticalFlow math) */
+            int32_t ax3[3][3], ay3[3][3], bx3[3][3], by3[3][3];
+            for (int dy = 0; dy < 3; dy++) {
+                for (int dx = 0; dx < 3; dx++) {
+                    fg_split_vec(nx[dy][dx], ny[dy][dx], sx_q8, sy_q8,
+                                 &ax3[dy][dx], &ay3[dy][dx], &bx3[dy][dx], &by3[dy][dx]);
+                }
+            }
+            for (uint32_t y = py0; y < py1; y++) {
+                const uint32_t ry = y - py0;
+                const int y_other = (ry < th_half) ? 0 : 2;
+                const uint32_t wy_other = (ry < th_half)
+                    ? (((th_half - ry) * 128u) / th_half)
+                    : (((ry - th_half) * 128u) / (th - th_half > 0u ? th - th_half : 1u));
+                const uint32_t wy_self = 256u - wy_other;
+                const int y_idx[2] = { 1, y_other };
+                const uint32_t wy[2] = { wy_self, wy_other };
+                uint32_t *dst = dst_rgba + (size_t)y * (size_t)w;
+
+                for (uint32_t x = px0; x < px1; x++) {
+                    const uint32_t cur_a = frame_a[(size_t)y * (size_t)w + x];
+                    const uint32_t cur_b = frame_b[(size_t)y * (size_t)w + x];
+                    if (hud_zero && ((cur_a & 0x00FFFFFFu) == (cur_b & 0x00FFFFFFu))) {
+                        /* Exact static HUD pixel on motion boundary -> crisp zero-ghost passthrough */
+                        dst[x] = cur_b | 0xFF000000u;
+                        continue;
+                    }
+                    const uint32_t rx = x - px0;
+                    const int x_other = (rx < tw_half) ? 0 : 2;
+                    const uint32_t wx_other = (rx < tw_half)
+                        ? (((tw_half - rx) * 128u) / tw_half)
+                        : (((rx - tw_half) * 128u) / (tw - tw_half > 0u ? tw - tw_half : 1u));
+                    const uint32_t wx_self = 256u - wx_other;
+                    const int x_idx[2] = { 1, x_other };
+                    const uint32_t wx[2] = { wx_self, wx_other };
+
+                    uint32_t acc_r = 0, acc_g = 0, acc_b = 0;
+                    for (int ky = 0; ky < 2; ky++) {
+                        int iy = y_idx[ky];
+                        for (int kx = 0; kx < 2; kx++) {
+                            int ix = x_idx[kx];
+                            uint32_t w_q8 = (wy[ky] * wx[kx]) >> 8;
+                            int32_t xa = fg_clamp_i32((int32_t)x + ax3[iy][ix], 0, iw - 1);
+                            int32_t ya = fg_clamp_i32((int32_t)y + ay3[iy][ix], 0, ih - 1);
+                            int32_t xb = fg_clamp_i32((int32_t)x - bx3[iy][ix], 0, iw - 1);
+                            int32_t yb = fg_clamp_i32((int32_t)y - by3[iy][ix], 0, ih - 1);
+                            size_t ia = (size_t)ya * (size_t)w + (size_t)xa;
+                            size_t ib = (size_t)yb * (size_t)w + (size_t)xb;
+                            uint32_t pa = frame_a[ia], pb = frame_b[ib];
+                            uint32_t wd = fg_max_rgb_diff(pa, pb);
+                            if (hud_zero && wd > 32u) {
+                                int a_hud = ((pa & 0x00FFFFFFu) == (frame_b[ia] & 0x00FFFFFFu));
+                                int b_hud = ((pb & 0x00FFFFFFu) == (frame_a[ib] & 0x00FFFFFFu));
+                                if (a_hud && !b_hud) pa = pb;
+                                else if (b_hud && !a_hud) pb = pa;
+                            } else if (disocc && wd > 96u) {
+                                pa = pb;
+                            }
+                            acc_r += w_q8 * ((pa & 0xFFu) + (pb & 0xFFu));
+                            acc_g += w_q8 * (((pa >> 8) & 0xFFu) + ((pb >> 8) & 0xFFu));
+                            acc_b += w_q8 * (((pa >> 16) & 0xFFu) + ((pb >> 16) & 0xFFu));
+                        }
+                    }
+                    uint32_t rr = (acc_r + 256u) >> 9; if (rr > 255u) rr = 255u;
+                    uint32_t gg = (acc_g + 256u) >> 9; if (gg > 255u) gg = 255u;
+                    uint32_t bb = (acc_b + 256u) >> 9; if (bb > 255u) bb = 255u;
+                    dst[x] = 0xFF000000u | (bb << 16) | (gg << 8) | rr;
+                }
+            }
+        }
+    }
+}
+
 static inline void f16s_wake_worker(struct f16s_worker_slot *w, uint64_t next_ep)
 {
     __atomic_store_n(&w->epoch, next_ep, __ATOMIC_RELEASE);
@@ -1071,6 +1441,15 @@ static void *f16s_worker_main(void *arg)
                                    w->src_w, w->src_h, w->dst_w, w->dst_h,
                                    w->dst_y0, w->dst_y1, w->scale, w->bloom_str, w->sharp_str,
                                    w->tonemap, w->non_temporal);
+        } else if (op == F16S_TASK_RGBA_LUMA) {
+            f16s_rgba_to_luma_rows((uint8_t *)w->dst, (const uint32_t *)w->src,
+                                   w->src_w, w->src_h, w->dst_w, w->dst_h,
+                                   w->dst_y0, w->dst_y1, w->non_temporal);
+        } else if (op == F16S_TASK_FG_WARP) {
+            f16s_fg_warp_rgba8_tiles((uint32_t *)w->dst, (const uint32_t *)w->src,
+                                     (const uint32_t *)w->src2, (const int16_t *)w->src3,
+                                     w->src_w, w->src_h, w->dst_w, w->dst_h,
+                                     w->dst_y0, w->dst_y1, (uint32_t)w->tonemap, w->non_temporal);
         }
         w->partial_sum = psum;
         __atomic_store_n(&w->done_epoch, seen, __ATOMIC_RELEASE);
@@ -1467,6 +1846,96 @@ void f16s_hdr_f16_post_parallel(struct f16s_pool *pool, uint32_t *dst_rgba,
         f16s_wait_worker_done(&pool->workers[i], targets[i]);
     }
     __atomic_add_fetch(&pool->stat_unpack_elems, (uint64_t)src_w * (uint64_t)src_h * 3ULL, __ATOMIC_RELAXED);
+}
+
+void f16s_rgba_to_luma_parallel(struct f16s_pool *pool, uint8_t *dst_luma,
+                                const uint32_t *src_rgba,
+                                uint32_t src_w, uint32_t src_h,
+                                uint32_t dst_w, uint32_t dst_h,
+                                int non_temporal)
+{
+    if (!dst_luma || !src_rgba || src_w == 0u || src_h == 0u || dst_w == 0u || dst_h == 0u) return;
+    if (!pool || pool->n_workers <= 1u || dst_h < 16u) {
+        f16s_rgba_to_luma_rows(dst_luma, src_rgba, src_w, src_h, dst_w, dst_h, 0u, dst_h, non_temporal);
+        return;
+    }
+    const uint32_t nw = pool->n_workers;
+    const uint32_t rows_per = (dst_h + nw - 1u) / nw;
+    uint32_t launched = 0;
+    uint64_t targets[F16S_MAX_WORKERS];
+    for (uint32_t i = 0; i < nw; i++) {
+        uint32_t y0 = i * rows_per;
+        if (y0 >= dst_h) break;
+        uint32_t y1 = y0 + rows_per;
+        if (y1 > dst_h) y1 = dst_h;
+        struct f16s_worker_slot *w = &pool->workers[i];
+        w->op = F16S_TASK_RGBA_LUMA;
+        w->non_temporal = non_temporal;
+        w->dst = dst_luma;
+        w->src = src_rgba;
+        w->src_w = src_w;
+        w->src_h = src_h;
+        w->dst_w = dst_w;
+        w->dst_h = dst_h;
+        w->dst_y0 = y0;
+        w->dst_y1 = y1;
+        w->want_sum = 0;
+        uint64_t next_ep = w->epoch + 1u;
+        targets[i] = next_ep;
+        f16s_wake_worker(w, next_ep);
+        launched++;
+    }
+    for (uint32_t i = 0; i < launched; i++) {
+        f16s_wait_worker_done(&pool->workers[i], targets[i]);
+    }
+}
+
+void f16s_fg_warp_rgba8_parallel(struct f16s_pool *pool, uint32_t *dst_rgba,
+                                 const uint32_t *frame_a, const uint32_t *frame_b,
+                                 const int16_t *vecs_xy,
+                                 uint32_t w, uint32_t h,
+                                 uint32_t lw, uint32_t lh,
+                                 uint32_t flags, int non_temporal)
+{
+    if (!dst_rgba || !frame_a || !frame_b || !vecs_xy || w == 0u || h == 0u || lw == 0u || lh == 0u) return;
+    const uint32_t bh = (lh + 7u) / 8u;
+    if (bh == 0u) return;
+    if (!pool || pool->n_workers <= 1u || bh < 8u) {
+        f16s_fg_warp_rgba8_tiles(dst_rgba, frame_a, frame_b, vecs_xy, w, h, lw, lh, 0u, bh, flags, non_temporal);
+        return;
+    }
+    const uint32_t nw = pool->n_workers;
+    const uint32_t rows_per = (bh + nw - 1u) / nw;
+    uint32_t launched = 0;
+    uint64_t targets[F16S_MAX_WORKERS];
+    for (uint32_t i = 0; i < nw; i++) {
+        uint32_t ty0 = i * rows_per;
+        if (ty0 >= bh) break;
+        uint32_t ty1 = ty0 + rows_per;
+        if (ty1 > bh) ty1 = bh;
+        struct f16s_worker_slot *wk = &pool->workers[i];
+        wk->op = F16S_TASK_FG_WARP;
+        wk->non_temporal = non_temporal;
+        wk->tonemap = (int)flags;
+        wk->dst = dst_rgba;
+        wk->src = frame_a;
+        wk->src2 = frame_b;
+        wk->src3 = vecs_xy;
+        wk->src_w = w;
+        wk->src_h = h;
+        wk->dst_w = lw;
+        wk->dst_h = lh;
+        wk->dst_y0 = ty0;
+        wk->dst_y1 = ty1;
+        wk->want_sum = 0;
+        uint64_t next_ep = wk->epoch + 1u;
+        targets[i] = next_ep;
+        f16s_wake_worker(wk, next_ep);
+        launched++;
+    }
+    for (uint32_t i = 0; i < launched; i++) {
+        f16s_wait_worker_done(&pool->workers[i], targets[i]);
+    }
 }
 
 /* ================================================================ LOCK-FREE 4-IMAGE OUT-OF-ORDER RING */
