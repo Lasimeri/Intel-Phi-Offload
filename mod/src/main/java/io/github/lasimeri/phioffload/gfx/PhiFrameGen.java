@@ -2,22 +2,18 @@ package io.github.lasimeri.phioffload.gfx;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
-import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.device.GpuSurface;
-import com.mojang.renderpearl.api.device.SurfaceException;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.backend.opengl.GlTexture;
 import io.github.lasimeri.phioffload.card.NativeLib;
 import io.github.lasimeri.phioffload.card.Pvc;
-import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -26,21 +22,19 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Adaptive 2x MVEX Optical-Flow Frame Generation on Xeon Phi 7120A Card 0 Partition 1
- * (phi-vpu-worker-gfx: 118+1 KNC MVEX threads on cores 30..59, -W 16384, GFX_OP_OPTICAL_FLOW = 8)
- * + 8-Physical-Core Pure-VEX Ryzen Host Warp (f16s_rgba_to_luma_parallel & f16s_fg_warp_rgba8_parallel).
+ * MVEX-OpticalFLow Vectors-Only Architecture for Minecraft 26.3 on Xeon Phi 7120A Card 0 Partition 1
+ * (phi-vpu-worker-gfx: 118+1 KNC MVEX threads on cores 30..59, -W 16384, GFX_OP_OPTICAL_FLOW = 8):
  *
- * Split-Cadence, Strictly Monotonic, Zero-Stall Pipeline:
- *   1. beforeGameRender() [right after RenderSystem.executePendingTasks(), BEFORE GameRenderer.render()]:
- *        a) Polls the PREVIOUS frame's Card 0 optical flow (F_{N-3}, F_{N-2}) -- already finished
- *           10+ ms ago while GPU rendered F_{N-1}, eliminating busy-wait sawtooth!
- *        b) Runs 8-core pure-VEX warp (~0.6 ms) + GPU upscale -> presents Gen F_{N-2.5} mid-frame
- *           and re-acquires the swapchain cleanly before GameRenderer.render() runs.
- *        c) Harvests completed async PBO (F_{N-1}) -> 8-core luma (~0.05 ms) -> launches Card 0
- *           optical flow (F_{N-2}, F_{N-1}) so Xeon Phi computes 100% in parallel with GPU render.
- *   2. onSwapchainBlit() [at END of GameRenderer.render()]:
- *        a) Captures full-res real F_N into realHold[4] + async PBO readback for F_N.
- *        b) Blits strictly monotonic full-res real frame F_{N-2.0} (never jumps backwards!).
+ *   - Full-resolution native frames (e.g. 3840x2104) STAY 100% ON THE GPU in realHoldTex[6] (GL_RGBA8).
+ *   - GPU FS_LUMA packs 4 BT.601 luma bytes/texel -> async PBO reads ONLY 8-bit luma (127.5 KiB for 480x272)
+ *     via non-blocking glFenceSync straight into /dev/shm/phi-hostmem Partition 1.
+ *   - Card 0 Partition 1 computes 7-level AMD FSR 3 MVEX optical flow (~6 ms) in parallel with GPU render
+ *     and returns ONLY compact int16 (vx, vy) vectors (8..32 KiB).
+ *   - GPU FS_MID uploads vectors into GL_RG16I and synthesizes FULL-RESOLUTION NATIVE mid-frame F_{N-2.5}
+ *     directly into FBO 0 (<0.15 ms on 3090 Ti) with Static-HUD Pixel Rescue + Ghost-Echo Suppression,
+ *     then presents via SDL_GL_SwapWindow WITHOUT calling GlCommandEncoder.submit() or rotating
+ *     GlTransientMemory!
+ *   - Strict monotonic half-frame cursor (lastPresentedHalf) guarantees zero backwards camera jumps.
  */
 public final class PhiFrameGen {
     private static final Logger LOG = LoggerFactory.getLogger("phioffload-fg");
@@ -60,60 +54,39 @@ public final class PhiFrameGen {
     private static final long FLOW_OUT_DELTA   = 4L << 20;
     private static final int  FLOW_LUMA_OFF    = 256; /* sizeof(gfx_head)=192 + sizeof(gfx_flow_req)=64 */
 
-    private static final int REAL_SLOTS = 4;
-    private static final int PBO_SLOTS  = 2;
-    private static final int CPU_SLOTS  = 4;
+    /* 6-slot full-res GPU texture ring (matching MVEX-OpticalFLow FR_N = 6) */
+    private static final int REAL_SLOTS = 6;
 
     private static volatile boolean enabled = true;
     private static volatile boolean smoothEnabled = true;
-    private static volatile boolean highQuality = false; /* false = 2x luma (480x272, ~6 ms); true = 1x (960x544) */
-    private static volatile boolean adaptiveMode = true; /* skip gen if real GPU already >285 FPS (<3.5 ms) */
+    private static volatile boolean highQuality = false; /* false = 480x272 luma (~6 ms); true = 960x544 (~10 ms) */
+    private static volatile boolean adaptiveMode = true;
     private static volatile double  adaptiveMinRealMs = 3.5;
 
     private static Pvc card;
     private static boolean cardFailed;
     private static long lastCardRetryNs;
 
-    /* GPU resources (allocated on render thread, resized cleanly on window resize) */
+    private static final PhiFrameGenGl GL = new PhiFrameGenGl();
+
+    /* Full-res native GPU ring (realHoldTex[i] is a RenderPearl GlTexture with USAGE_COPY_SRC!) */
     private static int winW, winH;
-    private static int fgW, fgH;
     private static int lumaW, lumaH;
     private static final GpuTexture[]     realHoldTex  = new GpuTexture[REAL_SLOTS];
     private static final GpuTextureView[] realHoldView = new GpuTextureView[REAL_SLOTS];
+    private static final int[]            realHoldGlId = new int[REAL_SLOTS];
     private static final long[]           realHoldId   = new long[REAL_SLOTS];
 
-    private static GpuTexture     downTex;
-    private static GpuTextureView downView;
-    private static final GpuBuffer[] pbo         = new GpuBuffer[PBO_SLOTS];
-    private static final boolean[]   pboInFlight = new boolean[PBO_SLOTS];
-    private static final boolean[]   pboReady    = new boolean[PBO_SLOTS];
-    private static final long[]      pboFrameId  = new long[PBO_SLOTS];
-    private static int pboWriteIdx;
-
-    private static NativeImage    midImage;
-    private static GpuTexture     midTex;
-    private static GpuTextureView midView;
-    private static GpuTexture     midPresentTex;
-    private static GpuTextureView midPresentView;
-
-    /* CPU 64B-aligned RGBA8 staging ring */
-    private static Arena cpuArena;
-    private static final MemorySegment[] cpuSlot    = new MemorySegment[CPU_SLOTS];
-    private static final long[]          cpuFrameId = new long[CPU_SLOTS];
-    private static int cpuWriteIdx;
-    private static int lastCpuSlot = -1;
-
-    /* Card 0 Partition 1 async optical-flow tracking */
+    /* Card 0 Partition 1 async optical-flow state */
     private static boolean flowInFlight;
     private static int     flowRingSlot;
     private static long    flowSeq;
     private static long    flowFrameAId;
     private static long    flowFrameBId;
-    private static int     flowSlotA;
-    private static int     flowSlotB;
+    private static long    lastSentFrameId;
     private static boolean needCardReset = true;
 
-    /* Strictly monotonic presentation cursor (half-frame units: frameId * 2; mid = frameId * 2 - 1) */
+    /* Strictly monotonic half-frame presentation cursor */
     private static long frameSeq;
     private static long lastPresentedHalf;
     private static long pendingRealFrameId;
@@ -122,6 +95,7 @@ public final class PhiFrameGen {
     private static long lastAnyPresentNs;
     private static double emaRealMs = 16.67;
     private static double emaDisplayMs = 16.67;
+    private static double maxDisplayMs = 0.0;
 
     private static volatile long totalRealFrames;
     private static volatile long totalGenFrames;
@@ -135,7 +109,7 @@ public final class PhiFrameGen {
     private static volatile double lastAvgLanes;
     private static volatile int    lastMovedBlocks;
     private static volatile int    lastTotalBlocks;
-    private static volatile String lastStatus = "phi-fg: armed (Adaptive 2x MVEX Optical-Flow on Card 0 Partition 1)";
+    private static volatile String lastStatus = "phi-fg: armed (MVEX-OpticalFLow Native-4K GPU Vectors-Only)";
 
     private PhiFrameGen() {}
 
@@ -154,7 +128,7 @@ public final class PhiFrameGen {
         } else {
             cardFailed = false;
             needCardReset = true;
-            lastStatus = "phi-fg: armed (Adaptive 2x MVEX Optical-Flow on Card 0 Partition 1)";
+            lastStatus = "phi-fg: armed (MVEX-OpticalFLow Native-4K GPU Vectors-Only)";
         }
     }
 
@@ -174,37 +148,38 @@ public final class PhiFrameGen {
         double realFps = emaRealMs > 0.05 ? 1000.0 / emaRealMs : 0.0;
         double dispFps = emaDisplayMs > 0.05 ? 1000.0 / emaDisplayMs : realFps;
         double ratio = realFps > 0.1 ? dispFps / realFps : 1.0;
+        double maxGap = maxDisplayMs;
+        maxDisplayMs = 0.0;
         return String.format(
-            "%s | real=%.1f FPS -> display=%.1f FPS (%.2fx) | fg=%dx%d flow=%dx%d smooth=%s mode=%s | gen=%d real=%d cuts=%d static=%d busy=%d fast=%d | card=%.2f ms luma=%.2f ms warp=%.2f ms moved=%d/%d lanes=%.2f/16",
-            lastStatus, realFps, dispFps, ratio,
-            fgW, fgH, lumaW, lumaH, smoothEnabled ? "on" : "off", adaptiveMode ? "adaptive" : "always",
+            "%s | real=%.1f FPS -> display=%.1f FPS (%.2fx, gap_max=%.1f ms) | native=%dx%d flow=%dx%d smooth=%s mode=%s | gen=%d real=%d cuts=%d static=%d busy=%d fast=%d | card=%.2f ms pbo=%.2f ms gl_mid=%.2f ms moved=%d/%d lanes=%.2f/16",
+            lastStatus, realFps, dispFps, ratio, maxGap,
+            winW, winH, lumaW, lumaH, smoothEnabled ? "on" : "off", adaptiveMode ? "adaptive" : "always",
             totalGenFrames, totalRealFrames, totalSceneCuts, totalStaticSkips, totalCardBusySkips, totalFastSkips,
             lastCardMs, lastLumaMs, lastWarpMs, lastMovedBlocks, lastTotalBlocks, lastAvgLanes);
     }
 
     private static boolean shouldRun(Minecraft mc, GpuSurface surface) {
-        return enabled && !MvexRenderer.isEnabled() && mc.level != null && !mc.isPaused()
-            && mc.mouseHandler.isMouseGrabbed() && surface != null && surface.isAcquired();
+        return enabled && !MvexRenderer.isEnabled() && !GL.isFailed()
+            && mc.level != null && !mc.isPaused() && mc.mouseHandler.isMouseGrabbed()
+            && surface != null && surface.isAcquired();
     }
 
     /**
-     * Hook 1: Called inside Minecraft.renderFrame(boolean) right AFTER RenderSystem.executePendingTasks()
-     * and right BEFORE GameRenderer.render().
-     *   1) Polls the PREVIOUS frame's Card 0 optical flow (already finished while GPU rendered last frame!)
-     *   2) Presents generated mid-frame F_{N-2.5} at the midpoint between real presents, then re-acquires surface
-     *   3) Harvests the newly completed PBO (F_{N-1}) and launches Card 0 optical flow (F_{N-2}, F_{N-1})
-     *      so Card 0 runs 100% in parallel with GameRenderer.render()!
+     * Hook 1: Immediately before GameRenderer.render() (right after RenderSystem.executePendingTasks()).
+     *   1) Polls previous frame's Card 0 optical flow (already done while GPU rendered last frame!)
+     *   2) Synthesizes native full-res mid-frame F_{N-2.5} on GPU via FS_MID (<0.15 ms) and presents
+     *      directly via SDL_GL_SwapWindow (ZERO GlCommandEncoder.submit(), ZERO GlTransientMemory.rotate()!)
+     *   3) Harvests completed 127 KiB async luma PBO -> submits next Card 0 optical flow BEFORE GPU render!
      */
     public static void beforeGameRender(Minecraft mc, GpuSurface surface) {
-        if (!shouldRun(mc, surface) || !activePipeline || card == null || midImage == null || midPresentView == null) {
+        if (!shouldRun(mc, surface) || !activePipeline || card == null || winW < 128) {
             return;
         }
 
-        /* Step 1: Poll already-in-flight Card 0 optical flow from previous frame (submitted 15..25 ms ago!) */
+        /* Step 1: Poll already-in-flight Card 0 optical flow from previous frame */
         if (flowInFlight) {
             Pvc.Reply rep = card.ringPoll(flowRingSlot, flowSeq);
             if (rep == null) {
-                /* Wait up to 1.5 ms grace only if Card 0 is right at the finish line, never stall long */
                 long deadline = System.nanoTime() + 1_500_000L;
                 while (rep == null && System.nanoTime() < deadline) {
                     Thread.onSpinWait();
@@ -220,24 +195,23 @@ public final class PhiFrameGen {
 
                 long outOff = slotBase(flowRingSlot) + FLOW_OUT_DELTA;
                 MemorySegment win = card.window();
-                int st        = win.get(JAVA_INT, outOff + 0);
-                int hasPrev   = win.get(JAVA_INT, outOff + 20);
-                int sceneCut  = win.get(JAVA_INT, outOff + 24);
-                int moved     = win.get(JAVA_INT, outOff + 28);
-                int totalBlk  = win.get(JAVA_INT, outOff + 32);
-                int recGen    = win.get(JAVA_INT, outOff + 40);
+                int st       = win.get(JAVA_INT, outOff + 0);
+                int hasPrev  = win.get(JAVA_INT, outOff + 20);
+                int sceneCut = win.get(JAVA_INT, outOff + 24);
+                int moved    = win.get(JAVA_INT, outOff + 28);
+                int totalBlk = win.get(JAVA_INT, outOff + 32);
+                int recGen   = win.get(JAVA_INT, outOff + 40);
                 lastMovedBlocks = moved;
                 lastTotalBlocks = totalBlk;
 
+                int holdIdxA = findRealHold(flowFrameAId);
                 int holdIdxB = findRealHold(flowFrameBId);
                 long midHalf = flowFrameBId * 2L - 1L;
                 boolean monotonicOk = (midHalf > lastPresentedHalf);
                 boolean fastSkip = adaptiveMode && (emaRealMs < adaptiveMinRealMs);
                 boolean canGen = (rep.status() == 0) && (st == 0) && (hasPrev == 1)
                     && (sceneCut == 0) && (recGen == 1) && !fastSkip
-                    && monotonicOk && (holdIdxB >= 0)
-                    && (cpuFrameId[flowSlotA] == flowFrameAId)
-                    && (cpuFrameId[flowSlotB] == flowFrameBId);
+                    && monotonicOk && (holdIdxA >= 0) && (holdIdxB >= 0);
 
                 if (canGen) {
                     long bw = (lumaW + 7) / 8;
@@ -245,34 +219,18 @@ public final class PhiFrameGen {
                     MemorySegment vecs = win.asSlice(outOff + 64L, bw * bh * 4L);
 
                     long tw0 = System.nanoTime();
-                    card.fgWarpRgba8(midImage.getPointer(), cpuSlot[flowSlotA], cpuSlot[flowSlotB], vecs,
-                        fgW, fgH, lumaW, lumaH, Pvc.FG_WARP_DISOCC | Pvc.FG_WARP_HUD_ZERO);
+                    GL.renderAndPresentMid(realHoldGlId[holdIdxA], realHoldGlId[holdIdxB], vecs, mc.getWindow().handle());
                     long tw1 = System.nanoTime();
                     lastWarpMs = (tw1 - tw0) * 1e-6;
 
-                    CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
-                    enc.writeToTexture(midTex, midImage, 0, 0, 0, 0);
-                    blitWithTracy(enc, midView, midPresentView);
-                    surface.blitFromTexture(enc, midPresentView);
-                    enc.submit();
-                    surface.present();
-
-                    recordDisplayPresent(System.nanoTime());
+                    recordDisplayPresent(tw1);
                     lastPresentedHalf = midHalf;
                     pendingRealFrameId = flowFrameBId;
                     totalGenFrames++;
                     if (totalGenFrames == 1L) {
-                        LOG.info("phioffload-fg: FIRST SPLIT-CADENCE 2x MVEX FRAME PRESENTED! fg={}x{} flow={}x{} card={}ms warp={}ms moved={}/{}",
-                            fgW, fgH, lumaW, lumaH, String.format("%.2f", lastCardMs), String.format("%.2f", lastWarpMs),
+                        LOG.info("phioffload-fg: FIRST NATIVE-RES GPU MVEX FRAME PRESENTED! native={}x{} flow={}x{} card={}ms gl_mid={}ms moved={}/{}",
+                            winW, winH, lumaW, lumaH, String.format("%.2f", lastCardMs), String.format("%.2f", lastWarpMs),
                             moved, totalBlk);
-                    }
-
-                    /* Re-acquire swapchain cleanly BEFORE GameRenderer.render() runs */
-                    try {
-                        surface.acquireNextTexture();
-                    } catch (SurfaceException e) {
-                        resetHistory();
-                        return;
                     }
                 } else {
                     if (hasPrev == 1) {
@@ -289,16 +247,16 @@ public final class PhiFrameGen {
             }
         }
 
-        /* Step 2: Harvest completed async PBO (F_{N-1}) & launch NEXT Card 0 optical flow BEFORE GPU render! */
+        /* Step 2: Harvest completed async 8-bit luma PBO & launch NEXT Card 0 optical flow BEFORE GPU render! */
         if (!flowInFlight) {
-            harvestPboAndLaunchFlow();
+            harvestLumaAndLaunchFlow();
         }
     }
 
     /**
-     * Hook 2: Called via @Redirect on GpuSurface.blitFromTexture at the END of Minecraft.renderFrame(boolean).
-     * Captures full-res real frame F_N into realHold[4] + async PBO, and presents strictly monotonic
-     * full-res real frame F_{N-2.0} (so Minecraft's own submit() + present() finishes cleanly).
+     * Hook 2: @Redirect on GpuSurface.blitFromTexture at the END of Minecraft.renderFrame(boolean).
+     * Captures full-res native real frame F_N into realHoldTex[6] + async GPU FS_LUMA PBO readback,
+     * and presents strictly monotonic full-res real frame F_{N-2.0}.
      */
     public static void onSwapchainBlit(Minecraft mc, GpuSurface surface, CommandEncoder encoder, GpuTextureView srcView) {
         if (!shouldRun(mc, surface)) {
@@ -312,6 +270,12 @@ public final class PhiFrameGen {
             return;
         }
 
+        if (!(srcView.texture() instanceof GlTexture)) {
+            /* Non-OpenGL backend safety passthrough */
+            surface.blitFromTexture(encoder, srcView);
+            return;
+        }
+
         if (!ensureCard()) {
             surface.blitFromTexture(encoder, srcView);
             return;
@@ -319,12 +283,10 @@ public final class PhiFrameGen {
 
         int sw = srcView.getWidth(0);
         int sh = srcView.getHeight(0);
-        if (sw < 128 || sh < 128) {
+        if (sw < 128 || sh < 128 || !ensureGpuResources(sw, sh)) {
             surface.blitFromTexture(encoder, srcView);
             return;
         }
-
-        ensureGpuResources(sw, sh);
 
         long nowNs = System.nanoTime();
         if (lastRealPresentNs != 0L) {
@@ -338,24 +300,14 @@ public final class PhiFrameGen {
         activePipeline = true;
         totalRealFrames++;
 
-        /* Step 3: Capture current real frame F_N into full-res realHold[4] + downsampled async PBO */
+        /* Step 3: Capture full-res native real frame F_N into realHoldTex[6] + launch 127 KiB GPU FS_LUMA PBO */
         long curId = ++frameSeq;
         int curHold = (int) (curId % REAL_SLOTS);
         blitWithTracy(encoder, srcView, realHoldView[curHold]);
         realHoldId[curHold] = curId;
+        GL.enqueueLumaReadback(realHoldGlId[curHold], curId);
 
-        int pSlot = pboWriteIdx & (PBO_SLOTS - 1);
-        if (!pboInFlight[pSlot]) {
-            pboWriteIdx++;
-            blitWithTracy(encoder, srcView, downView);
-            pboInFlight[pSlot] = true;
-            pboReady[pSlot] = false;
-            pboFrameId[pSlot] = curId;
-            final int capturedSlot = pSlot;
-            encoder.copyTextureToBuffer(downTex, pbo[pSlot], 0L, () -> pboReady[capturedSlot] = true, 0);
-        }
-
-        /* Step 4: Choose strictly monotonic full-res real frame to present (NEVER jump backwards!) */
+        /* Step 4: Present strictly monotonic full-res real frame (ZERO backwards jumps!) */
         GpuTextureView realToPresent = null;
 
         if (pendingRealFrameId > 0L) {
@@ -368,11 +320,8 @@ public final class PhiFrameGen {
         }
 
         if (realToPresent == null) {
-            /* During 2-frame startup priming or rare card-busy frame: hold last presented real frame
-             * (or present F_1 on the very first frame) so we NEVER jump ahead of an in-flight mid-frame! */
             long holdTarget = lastPresentedHalf / 2L;
             if (holdTarget <= 0L) {
-                /* Very first frame F_1: present immediately and anchor cursor */
                 realToPresent = realHoldView[curHold];
                 lastPresentedHalf = curId * 2L;
             } else {
@@ -380,7 +329,6 @@ public final class PhiFrameGen {
                 if (idx >= 0) {
                     realToPresent = realHoldView[idx];
                 } else {
-                    /* Fallback only if ring wrapped: advance monotonically to oldest valid held frame */
                     long oldestId = findOldestHeldAfter(holdTarget);
                     int oidx = findRealHold(oldestId);
                     if (oidx >= 0) {
@@ -402,35 +350,13 @@ public final class PhiFrameGen {
             double dtMs = (nowNs - lastAnyPresentNs) * 1e-6;
             if (dtMs > 0.2 && dtMs < 500.0) {
                 emaDisplayMs = emaDisplayMs * 0.85 + dtMs * 0.15;
+                if (dtMs > maxDisplayMs) maxDisplayMs = dtMs;
             }
         }
         lastAnyPresentNs = nowNs;
     }
 
-    private static void harvestPboAndLaunchFlow() {
-        /* Pick the oldest ready PBO first so frames always flow to Card 0 in strict chronological order */
-        int bestIdx = -1;
-        long bestId = Long.MAX_VALUE;
-        for (int i = 0; i < PBO_SLOTS; i++) {
-            if (pboInFlight[i] && pboReady[i] && pboFrameId[i] < bestId) {
-                bestId = pboFrameId[i];
-                bestIdx = i;
-            }
-        }
-        if (bestIdx < 0) return;
-
-        long fId = pboFrameId[bestIdx];
-        int dstSlot = cpuWriteIdx & (CPU_SLOTS - 1);
-        cpuWriteIdx++;
-        try (GpuBufferSlice.MappedView view = pbo[bestIdx].map(true, false)) {
-            MemorySegment mapped = MemorySegment.ofBuffer(view.data());
-            long bytes = (long) fgW * (long) fgH * 4L;
-            MemorySegment.copy(mapped, 0L, cpuSlot[dstSlot], 0L, Math.min(bytes, mapped.byteSize()));
-        }
-        cpuFrameId[dstSlot] = fId;
-        pboInFlight[bestIdx] = false;
-        pboReady[bestIdx] = false;
-
+    private static void harvestLumaAndLaunchFlow() {
         int nextRing = (flowRingSlot + 1) & 3;
         long baseOff = slotBase(nextRing);
         long outOff  = baseOff + FLOW_OUT_DELTA;
@@ -441,6 +367,12 @@ public final class PhiFrameGen {
         int totalOut = (64 + bw * bh * 4 + 63) & ~63;
 
         MemorySegment win = card.window();
+        long tl0 = System.nanoTime();
+        long fId = GL.harvestReadyLuma(win.asSlice(baseOff + FLOW_LUMA_OFF, lumaBytes));
+        if (fId <= 0L) return;
+        long tl1 = System.nanoTime();
+        lastLumaMs = (tl1 - tl0) * 1e-6;
+
         win.asSlice(baseOff, FLOW_LUMA_OFF).fill((byte) 0);
         win.set(JAVA_INT, baseOff + 0,  GFX_MAGIC);
         win.set(JAVA_INT, baseOff + 4,  GFX_VERSION);
@@ -450,30 +382,23 @@ public final class PhiFrameGen {
         win.set(JAVA_INT, baseOff + 32, totalIn);
         win.set(JAVA_INT, baseOff + 36, totalOut);
 
+        boolean doReset = needCardReset || lastSentFrameId <= 0L;
         int fFlags = FLOW_F_ADAPTIVE
             | (smoothEnabled ? FLOW_F_SMOOTH : 0)
-            | (needCardReset || lastCpuSlot < 0 ? FLOW_F_RESET : 0);
+            | (doReset ? FLOW_F_RESET : 0);
         win.set(JAVA_INT, baseOff + 192 + 0,  lumaW);
         win.set(JAVA_INT, baseOff + 192 + 4,  lumaH);
         win.set(JAVA_INT, baseOff + 192 + 8,  fFlags);
         win.set(JAVA_INT, baseOff + 192 + 12, FLOW_LUMA_OFF);
 
-        long tl0 = System.nanoTime();
-        card.rgbaToLuma(win.asSlice(baseOff + FLOW_LUMA_OFF, lumaBytes),
-            cpuSlot[dstSlot], fgW, fgH, lumaW, lumaH, true);
-        long tl1 = System.nanoTime();
-        lastLumaMs = (tl1 - tl0) * 1e-6;
-
         flowRingSlot = nextRing;
         flowSeq = card.ringSubmit(flowRingSlot, Pvc.K_MC_GFX, 119, 65536L,
             totalOut, outOff, baseOff, totalIn);
-        flowSlotA = (lastCpuSlot >= 0) ? lastCpuSlot : dstSlot;
-        flowSlotB = dstSlot;
-        flowFrameAId = cpuFrameId[flowSlotA];
+        flowFrameAId = doReset ? fId : lastSentFrameId;
         flowFrameBId = fId;
+        lastSentFrameId = fId;
         flowInFlight = true;
         needCardReset = false;
-        lastCpuSlot = dstSlot;
     }
 
     private static void blitWithTracy(CommandEncoder encoder, GpuTextureView src, GpuTextureView dst) {
@@ -507,25 +432,22 @@ public final class PhiFrameGen {
         return FLOW_SLOT_BASE + (long) (slot & 3) * FLOW_SLOT_STRIDE;
     }
 
-    private static void ensureGpuResources(int sw, int sh) {
-        /* 32-aligned fg dims guarantee exact 2x2 AVX2 box downsample (lw = fgW/2, lh = fgH/2, both 16-aligned). */
-        int wantFgW = Math.max(480, Math.min(960, ((sw / 2) + 31) & ~31));
-        int wantFgH = Math.max(256, Math.min(544, ((sh / 2) + 31) & ~31));
-        int wantLw = highQuality ? wantFgW : (wantFgW / 2);
-        int wantLh = highQuality ? wantFgH : (wantFgH / 2);
+    private static boolean ensureGpuResources(int sw, int sh) {
+        /* Target optical-flow luma dims (multiples of 16): fast = ~480x272 (~6 ms Card 0), high = ~960x544 (~10 ms Card 0) */
+        int targetW = highQuality ? Math.min(960, Math.max(480, ((sw / 2) + 15) & ~15))
+                                  : Math.min(480, Math.max(240, ((sw / 4) + 15) & ~15));
+        int targetH = highQuality ? Math.min(544, Math.max(272, ((sh / 2) + 15) & ~15))
+                                  : Math.min(272, Math.max(144, ((sh / 4) + 15) & ~15));
 
-        if (winW == sw && winH == sh && fgW == wantFgW && fgH == wantFgH && lumaW == wantLw && lumaH == wantLh
-            && downTex != null && midImage != null) {
-            return;
+        if (winW == sw && winH == sh && lumaW == targetW && lumaH == targetH && realHoldTex[0] != null) {
+            return true;
         }
 
         closeGpuResources();
         winW = sw;
         winH = sh;
-        fgW = wantFgW;
-        fgH = wantFgH;
-        lumaW = wantLw;
-        lumaH = wantLh;
+        lumaW = targetW;
+        lumaH = targetH;
 
         GpuDevice dev = RenderSystem.getDevice();
         for (int i = 0; i < REAL_SLOTS; i++) {
@@ -533,76 +455,41 @@ public final class PhiFrameGen {
                 GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_SRC,
                 GpuFormat.RGBA8_UNORM, sw, sh, 1, 1);
             realHoldView[i] = dev.createTextureView(realHoldTex[i]);
+            realHoldGlId[i] = ((GlTexture) realHoldTex[i]).glId();
             realHoldId[i] = 0L;
         }
 
-        downTex = dev.createTexture("PhiFG down",
-            GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_COPY_SRC,
-            GpuFormat.RGBA8_UNORM, fgW, fgH, 1, 1);
-        downView = dev.createTextureView(downTex);
-
-        long fgBytes = (long) fgW * (long) fgH * 4L;
-        for (int i = 0; i < PBO_SLOTS; i++) {
-            final int idx = i;
-            pbo[i] = dev.createBuffer(() -> "PhiFG pbo " + idx,
-                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, fgBytes);
-            pboInFlight[i] = false;
-            pboReady[i] = false;
-            pboFrameId[i] = 0L;
-        }
-
-        midImage = new NativeImage(NativeImage.Format.RGBA, fgW, fgH, false);
-        midTex = dev.createTexture("PhiFG mid",
-            GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_SRC,
-            GpuFormat.RGBA8_UNORM, fgW, fgH, 1, 1);
-        midView = dev.createTextureView(midTex);
-
-        midPresentTex = dev.createTexture("PhiFG midPresent",
-            GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_SRC,
-            GpuFormat.RGBA8_UNORM, sw, sh, 1, 1);
-        midPresentView = dev.createTextureView(midPresentTex);
-
-        cpuArena = Arena.ofShared();
-        for (int i = 0; i < CPU_SLOTS; i++) {
-            cpuSlot[i] = cpuArena.allocate(fgBytes, 64L);
-            cpuFrameId[i] = 0L;
+        if (!GL.ensureInit(sw, sh, lumaW, lumaH)) {
+            closeGpuResources();
+            return false;
         }
         resetHistory();
-        LOG.info("phioffload-fg: initialized Split-Cadence Adaptive 2x MVEX pipeline win={}x{} fg={}x{} flow={}x{} (Card 0 Partition 1)",
-            winW, winH, fgW, fgH, lumaW, lumaH);
+        LOG.info("phioffload-fg: initialized Native-Res GPU Vectors-Only 2x pipeline win={}x{} flow={}x{} (Card 0 Partition 1)",
+            winW, winH, lumaW, lumaH);
+        return true;
     }
 
     private static void resetHistory() {
         activePipeline = false;
         flowInFlight = false;
         needCardReset = true;
-        lastCpuSlot = -1;
+        lastSentFrameId = 0L;
         lastPresentedHalf = 0L;
         pendingRealFrameId = 0L;
         lastRealPresentNs = 0L;
         lastAnyPresentNs = 0L;
+        GL.resetPboState();
         for (int i = 0; i < REAL_SLOTS; i++) realHoldId[i] = 0L;
-        for (int i = 0; i < PBO_SLOTS; i++) { pboInFlight[i] = false; pboReady[i] = false; pboFrameId[i] = 0L; }
-        for (int i = 0; i < CPU_SLOTS; i++) cpuFrameId[i] = 0L;
     }
 
     private static void closeGpuResources() {
+        GL.close();
         for (int i = 0; i < REAL_SLOTS; i++) {
             if (realHoldView[i] != null) { realHoldView[i].close(); realHoldView[i] = null; }
             if (realHoldTex[i] != null)  { realHoldTex[i].close();  realHoldTex[i] = null; }
+            realHoldGlId[i] = 0;
+            realHoldId[i] = 0L;
         }
-        if (downView != null) { downView.close(); downView = null; }
-        if (downTex != null)  { downTex.close();  downTex = null; }
-        for (int i = 0; i < PBO_SLOTS; i++) {
-            if (pbo[i] != null) { pbo[i].close(); pbo[i] = null; }
-        }
-        if (midPresentView != null) { midPresentView.close(); midPresentView = null; }
-        if (midPresentTex != null)  { midPresentTex.close();  midPresentTex = null; }
-        if (midView != null)  { midView.close();  midView = null; }
-        if (midTex != null)   { midTex.close();   midTex = null; }
-        if (midImage != null) { midImage.close(); midImage = null; }
-        if (cpuArena != null) { cpuArena.close(); cpuArena = null; }
-        for (int i = 0; i < CPU_SLOTS; i++) cpuSlot[i] = null;
     }
 
     private static void closeCardOnly() {
@@ -629,7 +516,7 @@ public final class PhiFrameGen {
             card = Pvc.openAt(lib, WINDOW, Pvc.GFX_CTRL_OFF);
             cardFailed = false;
             needCardReset = true;
-            lastStatus = "phi-fg: ON Partition 1 (118+1 MVEX cores 30..59, Adaptive 2x Optical Flow)";
+            lastStatus = "phi-fg: ON Partition 1 (MVEX-OpticalFLow Native-Res GPU Vectors-Only)";
             LOG.info("phioffload-fg: {}", lastStatus);
             return true;
         } catch (RuntimeException e) {
